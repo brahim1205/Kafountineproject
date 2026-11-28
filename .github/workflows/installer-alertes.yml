@@ -15,8 +15,10 @@ on:
 permissions:
   contents: read
 
+# Groupe distinct des déploiements : GitHub ne garde qu'une exécution en attente par groupe et
+# annulerait sinon un déploiement en attente. L'installation ne touche ni l'application ni la base.
 concurrency:
-  group: production-mutation
+  group: production-alertes-installation
   cancel-in-progress: false
 
 jobs:

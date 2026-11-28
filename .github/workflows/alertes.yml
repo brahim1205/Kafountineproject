@@ -1,12 +1,19 @@
 name: Alertes production
 
-# Toutes les heures : le site répond-il, et le backend a-t-il journalisé des erreurs
-# (serveur ou navigateur) ? Si oui, un e-mail est envoyé à ALERT_EMAIL. Sans configuration
-# SMTP, la tâche échoue et GitHub prévient par son propre e-mail de notification.
+# Filet de sécurité de la surveillance horaire. La surveillance elle-même tourne sur le serveur
+# (minuteur kafontine-alertes.timer, workflow « Installer les alertes ») : GitHub espace ses
+# tâches planifiées de plusieurs heures. Ici, on prévient si le serveur est injoignable ou si ce
+# minuteur ne tourne plus. Tant qu'il n'est pas installé, ce workflow lit lui-même les logs.
+# Sans configuration SMTP, la tâche échoue et GitHub prévient par son propre e-mail.
 on:
   schedule:
     - cron: '7 * * * *'
   workflow_dispatch:
+    inputs:
+      test:
+        description: Envoyer un e-mail de test depuis GitHub
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,19 +50,41 @@ jobs:
           known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
       - name: Préparer l'alerte
         id: alerte
+        env:
+          TEST: ${{ inputs.test == true }}
         run: |
           set -uo pipefail
           [[ "$APP_DIR" =~ ^/[a-zA-Z0-9/_-]+$ ]]
           : > alerte.txt
-          if [[ "${{ steps.dispo.outputs.ok }}" != true ]]; then
+          if [[ "$TEST" == true ]]; then
+            printf 'E-mail de test envoyé par GitHub Actions le %s.\nSi vous le recevez, les alertes fonctionnent.\n' "$(date -u '+%F %T UTC')" > alerte.txt
+            echo "envoyer=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          minuteur_actif=false
+          if [[ "${{ steps.ssh.outcome }}" == success ]]; then
+            derniere=$(ssh kafontine-production "cat '$APP_DIR/.alertes-derniere-execution' 2>/dev/null" || true)
+            if [[ "$derniere" =~ ^[0-9]+$ ]]; then
+              age=$(( $(date -u +%s) - derniere ))
+              if (( age > 7200 )); then
+                printf 'Le minuteur d alertes du serveur ne tourne plus depuis %d h : systemctl status kafontine-alertes.timer\n\n' $(( age / 3600 )) >> alerte.txt
+              else
+                minuteur_actif=true
+                echo "Minuteur du serveur actif (dernier passage il y a $(( age / 60 )) min) : il surveille lui-même le site et les logs."
+              fi
+            fi
+          fi
+          if [[ "$minuteur_actif" != true && "${{ steps.dispo.outputs.ok }}" != true ]]; then
             printf 'Le site ne répond pas : %s\nVérifier le serveur (RUNBOOK_PRODUCTION.md).\n\n' "$HEALTH_URL" >> alerte.txt
           fi
           if [[ "${{ steps.ssh.outcome }}" != success ]]; then
             printf 'Connexion SSH au serveur impossible : logs non lus.\n' >> alerte.txt
-          elif ! ssh kafontine-production "cd '$APP_DIR' && docker compose --env-file .env.prod -f docker-compose.prod.yml logs --no-log-prefix --since 61m backend" > logs.txt 2>/dev/null; then
-            printf 'Lecture des logs du backend impossible.\n' >> alerte.txt
-          else
-            python3 scripts/resume-erreurs.py < logs.txt >> alerte.txt
+          elif [[ "$minuteur_actif" != true ]]; then
+            if ssh kafontine-production "cd '$APP_DIR' && docker compose --env-file .env.prod -f docker-compose.prod.yml logs --no-log-prefix --since 61m backend" > logs.txt 2>/dev/null; then
+              python3 scripts/resume-erreurs.py < logs.txt >> alerte.txt
+            else
+              printf 'Lecture des logs du backend impossible.\n' >> alerte.txt
+            fi
           fi
           rm -f logs.txt
           if [[ -s alerte.txt ]]; then
@@ -63,7 +92,7 @@ jobs:
             echo "envoyer=true" >> "$GITHUB_OUTPUT"
             cat alerte.txt >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Aucune erreur sur la dernière heure."
+            echo "Rien à signaler."
           fi
       - name: Envoyer l'e-mail
         if: steps.alerte.outputs.envoyer == 'true'
@@ -73,7 +102,7 @@ jobs:
           ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD }}
           ALERT_SMTP_HOST: ${{ vars.ALERT_SMTP_HOST }}
           ALERT_SMTP_PORT: ${{ vars.ALERT_SMTP_PORT }}
-          ALERT_SUBJECT: "[Kafountine] Alerte production"
+          ALERT_SUBJECT: ${{ inputs.test == true && '[Kafountine] Test des alertes' || '[Kafountine] Alerte production' }}
         run: |
           if [[ -z "$ALERT_EMAIL" || -z "$ALERT_SMTP_USER" || -z "$ALERT_SMTP_PASSWORD" ]]; then
             echo "::error::Alerte non envoyée par e-mail : secrets ALERT_EMAIL, ALERT_SMTP_USER, ALERT_SMTP_PASSWORD absents."

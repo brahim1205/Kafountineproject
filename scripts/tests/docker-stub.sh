@@ -16,4 +16,8 @@ case " $* " in
     dir=$(mktemp -d); printf 'photo\n' > "$dir/upload-1.jpg"; tar -C "$dir" -czf - . ; rm -rf "$dir"
     ;;
   *'/ready'*) [[ "${STUB_FAIL:-}" != readiness ]] ;;
+  *' logs '*)
+    [[ "${STUB_FAIL:-}" != logs ]]
+    printf '%s\n' "${STUB_LOGS:-}"
+    ;;
 esac

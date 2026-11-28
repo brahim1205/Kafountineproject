@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly Kafontine production alerts (availability and logged errors)
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+# Voir l'en-tête de scripts/alertes-production.sh.
+ExecStart=/bin/bash /opt/kafontine/scripts/alertes-production.sh /opt/kafontine
+TimeoutStartSec=300

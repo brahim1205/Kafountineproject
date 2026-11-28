@@ -49,4 +49,37 @@ if grep -q 'prisma migrate deploy' "$STUB_LOG"; then exit 1; fi
 cp "$tmp/app/.compose-images.yml" "$tmp/last-success.yml"
 if STUB_FAIL=readiness bash "$repo/scripts/deploy-images.sh" "$tmp/app" registry/app-backend:broken registry/app-frontend:broken; then exit 1; fi
 cmp "$tmp/last-success.yml" "$tmp/app/.compose-images.yml"
+# Alertes du serveur : un e-mail seulement s'il y a quelque chose à signaler.
+mkdir -p "$tmp/app/scripts"
+cp "$repo/scripts/alertes-production.sh" "$repo/scripts/resume-erreurs.py" "$tmp/app/scripts/"
+cat > "$tmp/app/scripts/envoyer-alerte.py" <<'PY'
+import os, sys
+with open(os.environ["STUB_MAILS"], "a", encoding="utf-8") as sortie:
+    sortie.write(os.environ["ALERT_SUBJECT"] + "\n" + open(sys.argv[-1], encoding="utf-8").read())
+PY
+cat > "$tmp/bin/curl" <<'SH'
+#!/usr/bin/env bash
+[[ "${STUB_FAIL:-}" != site ]]
+SH
+chmod +x "$tmp/bin/curl"
+export STUB_MAILS="$tmp/mails.txt"
+if bash "$repo/scripts/alertes-production.sh" "$tmp/app"; then exit 1; fi # configuration absente
+printf 'ALERT_EMAIL=a@example.test\nHEALTH_URL=https://example.test/ready\n' > "$tmp/app/.alertes.env"
+: > "$STUB_MAILS"
+bash "$repo/scripts/alertes-production.sh" "$tmp/app"
+test ! -s "$STUB_MAILS"
+test -s "$tmp/app/.alertes-derniere-execution"
+STUB_LOGS='{"type":"error","path":"/api/v1/tickets","message":"panne"}' bash "$repo/scripts/alertes-production.sh" "$tmp/app"
+grep -q 'Alerte production' "$STUB_MAILS"
+grep -q 'panne' "$STUB_MAILS"
+: > "$STUB_MAILS"
+STUB_FAIL=site bash "$repo/scripts/alertes-production.sh" "$tmp/app"
+grep -q 'Le site ne répond pas' "$STUB_MAILS"
+: > "$STUB_MAILS"
+STUB_FAIL=logs bash "$repo/scripts/alertes-production.sh" "$tmp/app"
+grep -q 'Lecture des logs du backend impossible' "$STUB_MAILS"
+: > "$STUB_MAILS"
+bash "$repo/scripts/alertes-production.sh" "$tmp/app" test
+grep -q 'Test des alertes' "$STUB_MAILS"
+if bash "$repo/scripts/alertes-production.sh" "$tmp/app" inconnu; then exit 1; fi
 printf 'PRODUCTION_SCRIPT_TESTS=ok\n'

@@ -49,6 +49,18 @@ Le transfert vers les artifacts GitHub est assure par le workflow quotidien.
 Une copie distincte des uploads est egalement
 necessaire pour une reprise complete de tous les fichiers de l'application.
 
+## Alertes
+
+`Installer les alertes` copie les scripts d'alerte sur le serveur, ecrit
+`.alertes.env` a partir des secrets `ALERT_*` et active `kafontine-alertes.timer`
+(toutes les heures, independant de GitHub). `Alertes production` sert de filet de
+securite : serveur injoignable ou minuteur arrete depuis plus de 2 h.
+
+```bash
+systemctl list-timers kafontine-alertes.timer
+journalctl -u kafontine-alertes.service -n 50
+```
+
 ## Restauration et deploiement
 
 - `Disaster Recovery / status` verifie les sauvegardes et la disponibilite.

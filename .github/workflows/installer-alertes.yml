@@ -1,0 +1,97 @@
+name: Installer les alertes
+
+# Installe (ou met à jour) la surveillance horaire sur le serveur : scripts, configuration SMTP
+# lue dans les secrets de l'environnement production, minuteur systemd kafontine-alertes.timer.
+# À relancer après une modification de scripts/alertes-production.sh, resume-erreurs.py,
+# envoyer-alerte.py ou des secrets ALERT_*. Ne touche ni à l'application ni à la base.
+on:
+  workflow_dispatch:
+    inputs:
+      envoyer_test:
+        description: Envoyer un e-mail de test depuis le serveur après l'installation
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-mutation
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 10
+    env:
+      APP_DIR: ${{ vars.APP_DIR || '/opt/kafontine' }}
+      HEALTH_URL: ${{ secrets.HEALTH_URL || 'https://orbyteconsulting.tech/ready' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier la configuration e-mail
+        env:
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
+          ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[a-zA-Z0-9/_-]+$ ]]
+          for cle in ALERT_EMAIL ALERT_SMTP_USER ALERT_SMTP_PASSWORD; do
+            if [[ -z "${!cle}" ]]; then
+              echo "::error::Secret $cle absent de l'environnement production (voir RUNBOOK_PRODUCTION.md, étape 6)."
+              exit 1
+            fi
+            if [[ "${!cle}" == *$'\n'* ]]; then
+              echo "::error::Le secret $cle ne doit pas contenir de retour à la ligne."
+              exit 1
+            fi
+          done
+      - uses: ./.github/actions/production-ssh
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - name: Copier les scripts
+        run: |
+          set -euo pipefail
+          ssh kafontine-production "command -v python3 >/dev/null && command -v curl >/dev/null" \
+            || { echo "::error::python3 et curl sont nécessaires sur le serveur."; exit 1; }
+          for script in alertes-production.sh resume-erreurs.py envoyer-alerte.py; do
+            ssh kafontine-production "install -d -m 700 '$APP_DIR/scripts' && cat > '$APP_DIR/scripts/.$script.new' && chmod 700 '$APP_DIR/scripts/.$script.new' && mv '$APP_DIR/scripts/.$script.new' '$APP_DIR/scripts/$script'" < "scripts/$script"
+          done
+      - name: Écrire la configuration e-mail
+        env:
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
+          ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD }}
+          ALERT_SMTP_HOST: ${{ vars.ALERT_SMTP_HOST }}
+          ALERT_SMTP_PORT: ${{ vars.ALERT_SMTP_PORT }}
+        run: |
+          set -euo pipefail
+          # Transmis par l'entrée standard : les secrets n'apparaissent jamais dans une ligne de commande.
+          {
+            printf 'ALERT_EMAIL=%s\n' "$ALERT_EMAIL"
+            printf 'ALERT_SMTP_USER=%s\n' "$ALERT_SMTP_USER"
+            printf 'ALERT_SMTP_PASSWORD=%s\n' "$ALERT_SMTP_PASSWORD"
+            printf 'ALERT_SMTP_HOST=%s\n' "$ALERT_SMTP_HOST"
+            printf 'ALERT_SMTP_PORT=%s\n' "$ALERT_SMTP_PORT"
+            printf 'HEALTH_URL=%s\n' "$HEALTH_URL"
+          } | ssh kafontine-production "umask 077 && cat > '$APP_DIR/.alertes.env.new' && mv '$APP_DIR/.alertes.env.new' '$APP_DIR/.alertes.env'"
+      - name: Installer le minuteur systemd
+        run: |
+          set -euo pipefail
+          # Root ou sudo sans mot de passe : les unités systemd vont dans /etc/systemd/system.
+          prefixe='if [ "$(id -u)" -eq 0 ]; then S=; elif sudo -n true 2>/dev/null; then S="sudo -n"; else echo "root ou sudo requis" >&2; exit 1; fi'
+          for unite in kafontine-alertes.service kafontine-alertes.timer; do
+            sed "s#/opt/kafontine#$APP_DIR#g" "infra/systemd/$unite" \
+              | ssh kafontine-production "$prefixe; \$S install -m 644 /dev/stdin /etc/systemd/system/$unite"
+          done
+          ssh kafontine-production "$prefixe; \$S systemctl daemon-reload && \$S systemctl enable --now kafontine-alertes.timer && systemctl list-timers kafontine-alertes.timer --no-pager"
+      - name: Envoyer un e-mail de test
+        if: inputs.envoyer_test
+        run: ssh kafontine-production "bash '$APP_DIR/scripts/alertes-production.sh' '$APP_DIR' test"
+      - name: Supprimer la clé SSH temporaire
+        if: always()
+        run: rm -f ~/.ssh/kafontine_actions

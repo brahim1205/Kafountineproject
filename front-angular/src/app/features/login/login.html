@@ -5,7 +5,7 @@
   <div class="relative z-10 mx-auto flex h-full max-w-6xl flex-col px-4 py-5 sm:px-8 short:py-3 tiny:py-2">
     <header class="flex shrink-0 items-center justify-between">
       <div class="flex items-center gap-3">
-        <img src="/logo.jpeg" alt="Logo Commune de Kafountine" class="h-11 w-11 rounded-xl bg-white object-contain p-1 shadow-md short:h-9 short:w-9 tiny:h-7 tiny:w-7 tiny:rounded-lg" />
+        <img src="/logo.jpeg" alt="Logo Commune de Kafountine" class="lg:hidden h-11 w-11 rounded-xl bg-white object-contain p-1 shadow-md short:h-9 short:w-9 tiny:h-7 tiny:w-7 tiny:rounded-lg" />
         <span class="text-xl font-semibold tracking-tight text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.7)] short:text-lg tiny:text-base">Kafountine</span>
       </div>
       <p class="hidden text-xs font-semibold tracking-wide text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.7)] sm:block">Transparence <span class="mx-2 text-white/60">/</span> Traçabilité</p>
@@ -15,7 +15,7 @@
       <!-- Panneau officiel de la commune (écrans larges), selon la maquette fournie par la mairie. -->
       <section class="relative hidden min-h-0 overflow-hidden rounded-3xl border border-white/40 shadow-2xl lg:block" aria-label="Présentation de la plateforme">
         <!-- Même photo que le fond de page, floutée et éclaircie pour garder le texte lisible. -->
-        <img src="/login-peche.jpg" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-110 object-cover object-[8%_center] blur-[2px]" />
+        <img src="/login-peche.jpg" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 h-full w-full scale-110 object-cover object-[8%_center] blur-[2px]" />
         <div class="absolute inset-0 bg-white/45" aria-hidden="true"></div>
         <div class="relative flex h-full flex-col items-center justify-center px-8 py-6 text-center short:py-4 tiny:py-3">
           <p class="text-sm font-bold text-gray-900 tiny:text-xs">République du Sénégal</p>
@@ -38,8 +38,8 @@
           <p class="mt-4 w-full max-w-md bg-[#2E75B6] px-4 py-2.5 text-sm font-bold uppercase leading-snug tracking-wide text-white shadow-md short:mt-3 short:py-2 tiny:py-1.5 tiny:text-xs">
             Plateforme de gestion<br />des taxes et redevances municipales
           </p>
-          <!-- Photo détourée (fond transparent). -->
-          <img src="/login-pieces-tas.png" alt="" aria-hidden="true" class="mt-5 min-h-0 w-[26rem] max-w-full flex-shrink object-contain drop-shadow-lg short:mt-3 short:w-72 tiny:hidden" />
+          <!-- Photo détourée (fond transparent, WebP). « lazy » : non téléchargée tant que le panneau est masqué (mobile). -->
+          <img src="/login-pieces-tas.webp" alt="" aria-hidden="true" loading="lazy" width="733" height="280" class="mt-5 min-h-0 w-[26rem] max-w-full flex-shrink object-contain drop-shadow-lg short:mt-3 short:w-72 tiny:hidden" />
         </div>
       </section>
 
@@ -60,7 +60,7 @@
             </div>
             <form (submit)="$event.preventDefault(); sendReset(resetEmail)" novalidate class="mt-8 space-y-4 short:mt-5 short:space-y-3 tiny:mt-3">
               <div class="relative">
-                <label for="reset-email" class="sr-only">Adresse email</label>
+                <label for="reset-email" class="mb-1.5 block px-4 text-sm font-medium text-gray-700 tiny:sr-only">Adresse email</label>
                 <i class="ri-mail-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
                 <input #resetEmail id="reset-email" type="email" autocomplete="email" [value]="forgotEmail()" (input)="resetEmail.setCustomValidity(''); forgotEmail.set(resetEmail.value)" class="w-full rounded-full border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm outline-none transition-all focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 tiny:py-2" placeholder="exemple@kafountine.gouv.sn" />
               </div>
@@ -84,23 +84,24 @@
           } @else {
             <div class="mt-4 short:mt-2 tiny:mt-0">
               <h1 class="text-3xl font-medium tracking-tight text-gray-900 short:text-2xl tiny:text-xl">
-                Bon retour,<br />
-                <span class="text-emerald-700">connectez-vous à votre espace.</span>
+                Connexion à <span class="text-emerald-700">votre espace</span>
               </h1>
               <p class="mt-2 text-sm text-gray-600 [@media(max-width:639px)_and_(max-height:760px)]:hidden tiny:hidden">Plateforme de gestion municipale de la commune de Kafountine.</p>
             </div>
 
             <form [formGroup]="form" (submit)="$event.preventDefault(); submit($event)" (input)="clearFieldError($event)" novalidate class="mt-8 space-y-4 short:mt-5 short:space-y-3 tiny:mt-3">
-              <div class="relative">
-                <label for="email" class="sr-only">Adresse email</label>
-                <i class="ri-mail-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
-                <input type="email" id="email" autocomplete="username" formControlName="email" class="w-full rounded-full border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm outline-none transition-all focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 tiny:py-2" placeholder="Adresse email" data-required="true" />
+              <div>
+                <label for="email" class="mb-1.5 block px-4 text-sm font-medium text-gray-700 tiny:sr-only">Adresse email</label>
+                <div class="relative">
+                  <i class="ri-mail-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
+                  <input type="email" id="email" autocomplete="username" formControlName="email" class="w-full rounded-full border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm outline-none transition-all focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 tiny:py-2" placeholder="exemple@kafountine.gouv.sn" data-required="true" />
+                </div>
               </div>
               <div>
+                <label for="password" class="mb-1.5 block px-4 text-sm font-medium text-gray-700 tiny:sr-only">Mot de passe</label>
                 <div class="relative">
-                  <label for="password" class="sr-only">Mot de passe</label>
                   <i class="ri-lock-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
-                  <input [type]="showPassword() ? 'text' : 'password'" id="password" formControlName="password" autocomplete="current-password" (keydown)="checkCapsLock($event)" (keyup)="checkCapsLock($event)" (blur)="capsLock.set(false)" [attr.aria-describedby]="capsLock() ? 'caps-lock' : null" class="w-full rounded-full border border-gray-200 bg-white py-3 pl-11 pr-12 text-sm outline-none transition-all focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 tiny:py-2" placeholder="Mot de passe" data-required="true" />
+                  <input [type]="showPassword() ? 'text' : 'password'" id="password" formControlName="password" autocomplete="current-password" (keydown)="checkCapsLock($event)" (keyup)="checkCapsLock($event)" (blur)="capsLock.set(false)" [attr.aria-describedby]="capsLock() ? 'caps-lock' : null" class="w-full rounded-full border border-gray-200 bg-white py-3 pl-11 pr-12 text-sm outline-none transition-all focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 tiny:py-2" placeholder="Votre mot de passe" data-required="true" />
                   <button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-pressed]="showPassword()" class="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" aria-label="Afficher ou masquer la saisie">
                     <i [class]="showPassword() ? 'ri-eye-off-line text-lg' : 'ri-eye-line text-lg'" aria-hidden="true"></i>
                   </button>

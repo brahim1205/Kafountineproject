@@ -1,8 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.auth;
 
 import java.time.Instant;
-import java.time.Year;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -10,7 +8,6 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
@@ -18,7 +15,7 @@ import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
 /** Cas d'usage d'authentification (Login, Refresh, Logout, Me, ForgotPassword, ChangePassword côté Node). */
 @Service
 public class AuthService {
-  public record Tokens(Map<String, Object> user, String accessToken, String refreshToken) {}
+  public record Tokens(AuthVues.Utilisateur user, String accessToken, String refreshToken) {}
 
   private final AuthRepository users;
   private final SessionStore sessions;
@@ -38,9 +35,6 @@ public class AuthService {
     return user != null && Boolean.TRUE.equals(user.get("isActive"));
   }
 
-  private static Map<String, Object> view(Map<String, Object> user) {
-    return Api.map("id", user.get("id"), "email", user.get("email"), "nom", user.get("nom"), "prenom", user.get("prenom"), "role", user.get("role"));
-  }
 
   public Tokens login(String email, String password) {
     Map<String, Object> user = users.parEmail(email);
@@ -50,10 +44,10 @@ public class AuthService {
     }
     String sessionId = UUID.randomUUID().toString();
     String userId = Db.str(user, "id");
-    return issue(user, userId, sessionId, sessions.generation(userId), view(user));
+    return issue(user, userId, sessionId, sessions.generation(userId), AuthVues.utilisateur(user));
   }
 
-  private Tokens issue(Map<String, Object> user, String userId, String sessionId, long generation, Map<String, Object> view) {
+  private Tokens issue(Map<String, Object> user, String userId, String sessionId, long generation, AuthVues.Utilisateur view) {
     String access = tokens.signAccessToken(userId, sessionId, Db.str(user, "role"), generation);
     String refresh = tokens.signRefreshToken(userId, sessionId, generation);
     sessions.save(userId, sessionId, refresh, tokens.refreshTtlSeconds());
@@ -84,10 +78,10 @@ public class AuthService {
     sessions.markLoggedOut(sessionId, Env.durationSeconds(Env.JWT_EXPIRES_IN, 900));
   }
 
-  public Map<String, Object> me(String userId) {
+  public AuthVues.Utilisateur me(String userId) {
     Map<String, Object> user = users.parId(userId);
     if (user == null) throw AppException.notFound("Utilisateur introuvable");
-    return view(user);
+    return AuthVues.utilisateur(user);
   }
 
   /** Demande de réinitialisation : les administrateurs actifs sont notifiés (aucun e-mail n'est envoyé). */

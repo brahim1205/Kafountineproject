@@ -79,15 +79,14 @@ public class TransactionsController {
 
   @GetMapping
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "ETAT_CIVIL", "REGISSEUR"})
-  @SuppressWarnings("unchecked")
   public ResponseEntity<Map<String, Object>> list(HttpServletRequest request) {
     Input query = Input.query(request.getParameterMap());
     int page = query.num("page").integer().min(1).optionalInt(1);
     int limit = query.num("limit").integer().min(1).max(300).optionalInt(20);
     TransactionCriteria criteria = criteria(query).scopedTo(RequestContext.user().role());
     query.check();
-    Map<String, Object> result = service.list(criteria, Math.max(1, page), Math.min(300, Math.max(1, limit)));
-    return Api.okWithMeta(result.get("data"), (Map<String, Object>) result.get("meta"));
+    TransactionVues.PageTickets result = service.list(criteria, Math.max(1, page), Math.min(300, Math.max(1, limit)));
+    return Api.okWithMeta(result.data(), result.meta());
   }
 
   /**

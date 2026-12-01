@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
@@ -33,8 +32,8 @@ public class BudgetService {
     return value != null && !value.isEmpty();
   }
 
-  public List<Map<String, Object>> listLines(int year) {
-    return budget.lignes(year);
+  public List<BudgetVues.Ligne> listLines(int year) {
+    return budget.lignes(year).stream().map(BudgetVues::ligne).toList();
   }
 
   private Map<String, Object> findLine(String id) {
@@ -48,7 +47,7 @@ public class BudgetService {
   public record LineInput(String code, String libelle, String description, boolean descriptionProvided, Double prevu, Double depense, Integer year) {}
 
   @Transactional
-  public Map<String, Object> createLine(Actor actor, LineInput input) {
+  public BudgetVues.Ligne createLine(Actor actor, LineInput input) {
     String code = input.code() == null ? "" : input.code().strip().toUpperCase(Locale.ROOT);
     String libelle = input.libelle() == null ? "" : input.libelle().strip();
     String description = truthy(input.description()) ? input.description().strip() : null;
@@ -60,11 +59,11 @@ public class BudgetService {
     if (findLineByCode(code, year) != null) throw AppException.conflict("Une ligne budgétaire avec ce code existe déjà pour cette année.");
     Map<String, Object> line = budget.insererLigne(Db.uuid(), new BudgetRepository.Ligne(code, libelle, description, prevu, depense, year));
     auditTrail.record(actor, "Création ligne budgétaire", "Budget", "Création de la ligne " + line.get("code") + " - " + line.get("libelle") + " (" + line.get("year") + ")");
-    return line;
+    return BudgetVues.ligne(line);
   }
 
   @Transactional
-  public Map<String, Object> updateLine(Actor actor, String id, LineInput input) {
+  public BudgetVues.Ligne updateLine(Actor actor, String id, LineInput input) {
     Map<String, Object> existing = findLine(id);
     if (existing == null) throw AppException.notFound("Ligne budgétaire introuvable.");
     String nextCode = truthy(input.code()) ? input.code().strip().toUpperCase(Locale.ROOT) : Db.str(existing, "code");
@@ -89,7 +88,7 @@ public class BudgetService {
     Map<String, Object> line = budget.modifierLigne(id, new BudgetRepository.Ligne(nextCode,
         truthy(input.libelle()) ? input.libelle().strip() : existing.get("libelle"), description, prevu, depense, nextYear));
     auditTrail.record(actor, "Mise à jour ligne budgétaire", "Budget", "Mise à jour de la ligne " + line.get("code") + " - " + line.get("libelle") + " (" + line.get("year") + ")");
-    return line;
+    return BudgetVues.ligne(line);
   }
 
   @Transactional
@@ -101,9 +100,9 @@ public class BudgetService {
         "Suppression de la ligne " + existing.get("code") + " - " + existing.get("libelle") + " (" + existing.get("year") + ")");
   }
 
-  public Map<String, Object> stats(int year) {
-    List<Map<String, Object>> lines = listLines(year);
-    List<Map<String, Object>> requests = listRequests(year);
+  public BudgetVues.Statistiques stats(int year) {
+    List<Map<String, Object>> lines = budget.lignes(year);
+    List<Map<String, Object>> requests = budget.demandes(year);
     double prevu = 0;
     double depense = 0;
     for (Map<String, Object> line : lines) {
@@ -113,19 +112,18 @@ public class BudgetService {
     long attente = requests.stream().filter(r -> "EN_ATTENTE".equals(r.get("statut"))).count();
     long approuvees = requests.stream().filter(r -> "APPROUVE".equals(r.get("statut"))).count();
     long rejetees = requests.stream().filter(r -> "REJETE".equals(r.get("statut"))).count();
-    return Api.map("totalPrevu", prevu, "totalDepense", depense, "totalReste", prevu - depense,
-        "tauxExecution", prevu > 0 ? Math.round(depense / prevu * 100) : 0, "nombreLignes", lines.size(),
-        "demandesEnAttente", attente, "demandesApprouvees", approuvees, "demandesRejetees", rejetees);
+    return new BudgetVues.Statistiques(prevu, depense, prevu - depense, prevu > 0 ? Math.round(depense / prevu * 100) : 0, lines.size(),
+        attente, approuvees, rejetees);
   }
 
-  public List<Map<String, Object>> listRequests(int year) {
-    return budget.demandes(year);
+  public List<BudgetVues.Demande> listRequests(int year) {
+    return budget.demandes(year).stream().map(BudgetVues::demande).toList();
   }
 
   public record RequestInput(String service, String description, Double montant, String statut, String motif, boolean motifProvided, Integer year) {}
 
   @Transactional
-  public Map<String, Object> createRequest(Actor actor, RequestInput input) {
+  public BudgetVues.Demande createRequest(Actor actor, RequestInput input) {
     String service = input.service() == null ? "" : input.service().strip();
     String description = input.description() == null ? "" : input.description().strip();
     double montant = input.montant() == null ? 0 : input.montant();
@@ -134,11 +132,11 @@ public class BudgetService {
     if (montant <= 0) throw AppException.validation("Le montant demandé doit être supérieur à zéro.");
     Map<String, Object> request = budget.insererDemande(Db.uuid(), service, description, montant, year, actor.userId());
     auditTrail.record(actor, "Création demande budgétaire", "Budget", "Demande " + request.get("id") + " créée pour " + service + " (" + Js.num(montant) + " FCFA)");
-    return request;
+    return BudgetVues.demande(request);
   }
 
   @Transactional
-  public Map<String, Object> updateRequest(Actor actor, String id, RequestInput input) {
+  public BudgetVues.Demande updateRequest(Actor actor, String id, RequestInput input) {
     Map<String, Object> existing = budget.demande(id);
     if (existing == null) throw AppException.notFound("Demande budgétaire introuvable.");
     double existingMontant = Db.num(existing, "montant");
@@ -170,6 +168,6 @@ public class BudgetService {
         truthy(input.service()) ? input.service().strip() : existing.get("service"),
         truthy(input.description()) ? input.description().strip() : existing.get("description"), montant, nextStatut, motif, approvedById));
     auditTrail.record(actor, "Mise à jour demande budgétaire", "Budget", "Demande " + request.get("id") + " mise à jour (" + request.get("statut") + ")");
-    return request;
+    return BudgetVues.demande(request);
   }
 }

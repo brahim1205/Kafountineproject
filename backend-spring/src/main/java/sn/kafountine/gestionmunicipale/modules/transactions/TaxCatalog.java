@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.transactions;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -31,9 +32,19 @@ public class TaxCatalog {
       ORDER BY c."sortOrder" ASC, i."sortOrder" ASC, i."nom" ASC
       """;
 
+  /** Catégorie du catalogue ; icône, couleur et description n'apparaissent que si elles sont renseignées. */
+  public record Categorie(String id, Object nom, @JsonInclude(JsonInclude.Include.NON_NULL) Object icon,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Object color, @JsonInclude(JsonInclude.Include.NON_NULL) Object description) {}
+
+  /**
+   * Service au tarif officiel. `calcul` vaut « pourcentage » pour un droit proportionnel (tarif en %),
+   * et n'apparaît pas sinon.
+   */
+  public record Service(String id, String nom, double tarif, String unite, @JsonInclude(JsonInclude.Include.NON_NULL) String calcul) {}
+
   private final Db db;
-  private final List<Map<String, Object>> fallbackCategories = new ArrayList<>();
-  private final Map<String, List<Map<String, Object>>> fallbackServices = new LinkedHashMap<>();
+  private final List<Categorie> fallbackCategories = new ArrayList<>();
+  private final Map<String, List<Service>> fallbackServices = new LinkedHashMap<>();
 
   public TaxCatalog(Db db, ObjectMapper mapper) throws IOException {
     this.db = db;
@@ -42,9 +53,9 @@ public class TaxCatalog {
       for (Map<String, Object> seed : seeds) {
         @SuppressWarnings("unchecked") Map<String, Object> category = (Map<String, Object>) seed.get("category");
         @SuppressWarnings("unchecked") List<Map<String, Object>> services = (List<Map<String, Object>>) seed.get("services");
-        fallbackCategories.add(category);
         String id = (String) category.get("id");
-        List<Map<String, Object>> list = new ArrayList<>();
+        fallbackCategories.add(categorie(id, category.get("nom"), category.get("icon"), category.get("color"), category.get("description")));
+        List<Service> list = new ArrayList<>();
         for (Map<String, Object> service : services) {
           list.add(service(id, (String) service.get("nom"), ((Number) service.get("tarif")).doubleValue(), (String) service.get("unite"), (String) service.get("calcul")));
         }
@@ -54,22 +65,25 @@ public class TaxCatalog {
   }
 
   /** Nomenclature embarquée (utilisée aussi pour initialiser les tarifs en base). */
-  public List<Map<String, Object>> fallbackCategories() {
+  public List<Categorie> fallbackCategories() {
     return fallbackCategories;
   }
 
-  public Map<String, List<Map<String, Object>>> fallbackServices() {
+  public Map<String, List<Service>> fallbackServices() {
     return fallbackServices;
   }
 
-  private static Map<String, Object> service(String categoryId, String nom, double tarif, String unite, String calcul) {
-    Map<String, Object> service = new LinkedHashMap<>();
-    service.put("id", categoryId + "-" + Js.slugify(nom));
-    service.put("nom", nom);
-    service.put("tarif", tarif);
-    service.put("unite", unite);
-    if (calcul != null && !calcul.isEmpty()) service.put("calcul", calcul);
-    return service;
+  /** `valeur || undefined` : une chaîne vide ou null disparaît du JSON. */
+  private static Object present(Object value) {
+    return value != null && !value.toString().isEmpty() ? value : null;
+  }
+
+  private static Categorie categorie(String id, Object nom, Object icon, Object color, Object description) {
+    return new Categorie(id, nom, present(icon), present(color), present(description));
+  }
+
+  private static Service service(String categoryId, String nom, double tarif, String unite, String calcul) {
+    return new Service(categoryId + "-" + Js.slugify(nom), nom, tarif, unite, calcul != null && !calcul.isEmpty() ? calcul : null);
   }
 
   private List<Map<String, Object>> rows(String categoryId) {
@@ -81,34 +95,23 @@ public class TaxCatalog {
     }
   }
 
-  public List<Map<String, Object>> listCategories() {
+  public List<Categorie> listCategories() {
     List<Map<String, Object>> rows = rows(null);
     if (rows.isEmpty()) return fallbackCategories;
     Set<String> seen = new LinkedHashSet<>();
-    List<Map<String, Object>> categories = new ArrayList<>();
+    List<Categorie> categories = new ArrayList<>();
     for (Map<String, Object> row : rows) {
       String id = Db.str(row, "categoryId");
       if (!seen.add(id)) continue;
-      Map<String, Object> category = new LinkedHashMap<>();
-      category.put("id", id);
-      category.put("nom", row.get("categoryNom"));
-      putIfPresent(category, "icon", row.get("categoryIcon"));
-      putIfPresent(category, "color", row.get("categoryColor"));
-      putIfPresent(category, "description", row.get("categoryDescription"));
-      categories.add(category);
+      categories.add(categorie(id, row.get("categoryNom"), row.get("categoryIcon"), row.get("categoryColor"), row.get("categoryDescription")));
     }
     return categories;
   }
 
-  /** `valeur || undefined` : une chaîne vide ou null disparaît du JSON. */
-  private static void putIfPresent(Map<String, Object> target, String key, Object value) {
-    if (value != null && !value.toString().isEmpty()) target.put(key, value);
-  }
-
-  public List<Map<String, Object>> listServices(String categoryId) {
+  public List<Service> listServices(String categoryId) {
     List<Map<String, Object>> rows = rows(categoryId);
     if (rows.isEmpty()) return fallbackServices.getOrDefault(categoryId, List.of());
-    List<Map<String, Object>> services = new ArrayList<>();
+    List<Service> services = new ArrayList<>();
     for (Map<String, Object> row : rows) {
       services.add(service(Db.str(row, "categoryId"), Db.str(row, "serviceNom"), Db.num(row, "tarif"), Db.str(row, "unite"), Db.str(row, "calcul")));
     }

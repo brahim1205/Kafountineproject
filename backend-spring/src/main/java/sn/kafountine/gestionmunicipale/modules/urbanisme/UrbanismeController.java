@@ -2,7 +2,6 @@ package sn.kafountine.gestionmunicipale.modules.urbanisme;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -46,9 +45,9 @@ public class UrbanismeController {
     query.check();
     int p = Math.max(1, page);
     int l = Math.max(1, limit);
-    Map<String, Object> result = service.list(p, l, Common.yearOrCurrent(year == null || year == 0 ? null : year),
+    UrbanismeVues.Page result = service.list(p, l, Common.yearOrCurrent(year == null || year == 0 ? null : year),
         statut == null || statut.isEmpty() ? "" : statut.strip().toUpperCase(Locale.ROOT));
-    return Api.okWithMeta(result.get("data"), Api.map("page", p, "limit", l, "total", result.get("total")));
+    return Api.okWithMeta(result.data(), Api.map("page", p, "limit", l, "total", result.total()));
   }
 
   @GetMapping("/statistiques")
@@ -86,9 +85,7 @@ public class UrbanismeController {
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "REGISSEUR"})
   public ResponseEntity<Map<String, Object>> create(@Body JsonNode json) {
     Actor actor = RequestContext.actor();
-    Map<String, Object> created = new LinkedHashMap<>(service.create(actor, body(Input.body(json), true)));
-    created.put("agent", auditTrail.displayName(actor.userId()));
-    return Api.created(created);
+    return Api.created(service.create(actor, body(Input.body(json), true)).avecAgent(auditTrail.displayName(actor.userId())));
   }
 
   @PutMapping("/{id}")

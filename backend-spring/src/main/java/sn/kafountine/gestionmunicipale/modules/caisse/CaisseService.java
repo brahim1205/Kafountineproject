@@ -61,30 +61,14 @@ public class CaisseService {
     }
   }
 
-  private Map<String, Object> clotureVue(Map<String, Object> row) {
-    if (row == null) return null;
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("jour", String.valueOf(row.get("jour")));
-    view.put("agentId", row.get("agentId"));
-    view.put("agent", row.get("agent"));
-    view.put("montantAttendu", Db.num(row, "montantAttendu"));
-    view.put("montantCompte", Db.num(row, "montantCompte"));
-    view.put("ecart", Db.num(row, "ecart"));
-    view.put("nombre", row.get("nombre"));
-    view.put("observations", row.get("observations"));
-    view.put("statut", row.get("statut"));
-    return view;
-  }
-
-  public Map<String, Object> journal(Actor actor, LocalDate demande, String agentId) {
+  public CaisseVues.Journal journal(Actor actor, LocalDate demande, String agentId) {
     String cible = cible(actor, agentId);
     return journal(demande, cible, !cible.equals(actor.userId()) && horsPerimetreEtatCivil(actor));
   }
 
-  private Map<String, Object> journal(LocalDate demande, String cible, boolean sansEtatCivil) {
+  private CaisseVues.Journal journal(LocalDate demande, String cible, boolean sansEtatCivil) {
     LocalDate date = demande == null ? aujourdhui() : demande;
-    List<Map<String, Object>> lignes = new ArrayList<>();
+    List<CaisseVues.Ligne> lignes = new ArrayList<>();
     Map<String, Double> parMode = new LinkedHashMap<>();
     Map<String, Double> parSource = new LinkedHashMap<>();
     double total = 0;
@@ -93,30 +77,30 @@ public class CaisseService {
       total += montant;
       parMode.merge(Db.str(row, "mode"), montant, Double::sum);
       parSource.merge(Db.str(row, "source"), montant, Double::sum);
-      lignes.add(Api.map("source", row.get("source"), "numero", row.get("numero"), "libelle", row.get("libelle"), "montant", montant,
-          "mode", row.get("mode"), "date", JacksonConfig.iso(Db.date(row, "d"))));
+      lignes.add(new CaisseVues.Ligne(row.get("source"), row.get("numero"), row.get("libelle"), montant, row.get("mode"),
+          JacksonConfig.iso(Db.date(row, "d"))));
     }
     String agent = caisses.nomAgent(cible).orElseThrow(() -> AppException.notFound("Agent introuvable."));
-    return Api.map("date", date.toString(), "agentId", cible, "agent", agent, "total", total, "nombre", lignes.size(),
-        "parMode", parMode, "parSource", parSource, "lignes", lignes, "cloture", clotureVue(caisses.cloture(cible, date)));
+    return new CaisseVues.Journal(date.toString(), cible, agent, total, lignes.size(), parMode, parSource, lignes,
+        CaisseVues.cloture(caisses.cloture(cible, date)));
   }
 
   /** Vue du superviseur : tout ce qui a été encaissé dans la journée, agent par agent. */
-  public Map<String, Object> synthese(Actor actor, LocalDate demande) {
+  public CaisseVues.Synthese synthese(Actor actor, LocalDate demande) {
     LocalDate date = demande == null ? aujourdhui() : demande;
-    Map<String, Map<String, Object>> agents = new LinkedHashMap<>();
+    Map<String, CaisseVues.AgentDuJour> agents = new LinkedHashMap<>();
     double total = 0;
     boolean sansEtatCivil = horsPerimetreEtatCivil(actor);
     for (Map<String, Object> row : caisses.totauxParAgent(date, sansEtatCivil)) {
       double montant = Db.num(row, "montant");
       total += montant;
-      agents.put(Db.str(row, "agentId"), Api.map("agentId", row.get("agentId"), "agent", row.get("agent"), "montant", montant, "nombre", row.get("nombre"), "cloture", null));
+      agents.put(Db.str(row, "agentId"), new CaisseVues.AgentDuJour(row.get("agentId"), row.get("agent"), montant, row.get("nombre"), null));
     }
     for (Map<String, Object> row : caisses.cloturesDuJour(date, sansEtatCivil)) {
-      Map<String, Object> agent = agents.computeIfAbsent(Db.str(row, "agentId"), k -> Api.map("agentId", row.get("agentId"), "agent", row.get("agent"), "montant", 0d, "nombre", 0, "cloture", null));
-      agent.put("cloture", clotureVue(row));
+      CaisseVues.AgentDuJour agent = agents.getOrDefault(Db.str(row, "agentId"), new CaisseVues.AgentDuJour(row.get("agentId"), row.get("agent"), 0d, 0, null));
+      agents.put(Db.str(row, "agentId"), agent.avecCloture(CaisseVues.cloture(row)));
     }
-    return Api.map("date", date.toString(), "total", total, "agents", new ArrayList<>(agents.values()));
+    return new CaisseVues.Synthese(date.toString(), total, new ArrayList<>(agents.values()));
   }
 
   /** Modules dans l'ordre d'affichage ; les tickets d'état civil sont rangés avec l'état civil. */
@@ -140,11 +124,32 @@ public class CaisseService {
    * Ce que chaque agent a enregistré sur la période, module par module. Le régisseur ne voit pas
    * l'état civil, comme dans le reste de l'application.
    */
-  public Map<String, Object> activite(Actor actor, Periode periode, LocalDate demande) {
+  /** Cumul d'un agent pendant le calcul de l'activité. */
+  private static final class Cumul {
+    final Object agentId;
+    final Object agent;
+    final Object role;
+    final Map<String, Double> parModule = new LinkedHashMap<>();
+    double total;
+    long nombre;
+
+    Cumul(Object agentId, Object agent, Object role, List<String> modules) {
+      this.agentId = agentId;
+      this.agent = agent;
+      this.role = role;
+      for (String m : modules) parModule.put(m, 0d);
+    }
+
+    CaisseVues.AgentActivite vue() {
+      return new CaisseVues.AgentActivite(agentId, agent, role, total, nombre, parModule);
+    }
+  }
+
+  public CaisseVues.Activite activite(Actor actor, Periode periode, LocalDate demande) {
     LocalDate[] b = bornes(periode, demande == null ? aujourdhui() : demande);
     boolean sansEtatCivil = "REGISSEUR".equalsIgnoreCase(actor.role());
     List<String> modules = sansEtatCivil ? MODULES.stream().filter(m -> !m.equals("État civil")).toList() : MODULES;
-    Map<String, Map<String, Object>> agents = new LinkedHashMap<>();
+    Map<String, Cumul> agents = new LinkedHashMap<>();
     Map<String, Double> totauxParModule = new LinkedHashMap<>();
     for (String module : modules) totauxParModule.put(module, 0d);
     double total = 0;
@@ -154,42 +159,38 @@ public class CaisseService {
       if (!modules.contains(module)) continue;
       double montant = Db.num(row, "montant");
       long n = (long) Db.num(row, "nombre");
-      Map<String, Object> agent = agents.computeIfAbsent(Db.str(row, "agentId"), id -> {
-        Map<String, Double> vide = new LinkedHashMap<>();
-        for (String m : modules) vide.put(m, 0d);
-        return Api.map("agentId", id, "agent", row.get("agent"), "role", row.get("role"), "total", 0d, "nombre", 0L, "parModule", vide);
-      });
-      @SuppressWarnings("unchecked") Map<String, Double> parModule = (Map<String, Double>) agent.get("parModule");
-      parModule.merge(module, montant, Double::sum);
-      agent.put("total", (double) agent.get("total") + montant);
-      agent.put("nombre", (long) agent.get("nombre") + n);
+      Cumul agent = agents.computeIfAbsent(Db.str(row, "agentId"), id -> new Cumul(id, row.get("agent"), row.get("role"), modules));
+      agent.parModule.merge(module, montant, Double::sum);
+      agent.total += montant;
+      agent.nombre += n;
       totauxParModule.merge(module, montant, Double::sum);
       total += montant;
       nombre += n;
     }
-    List<Map<String, Object>> lignes = new ArrayList<>(agents.values());
-    lignes.sort((x, y) -> Double.compare((double) y.get("total"), (double) x.get("total")));
-    return Api.map("periode", periode.name().toLowerCase(Locale.ROOT), "debut", b[0].toString(), "fin", b[1].minusDays(1).toString(),
-        "modules", modules, "total", total, "nombre", nombre, "parModule", totauxParModule, "agents", lignes);
+    List<CaisseVues.AgentActivite> lignes = new ArrayList<>();
+    for (Cumul c : agents.values()) lignes.add(c.vue());
+    lignes.sort((x, y) -> Double.compare(y.total(), x.total()));
+    return new CaisseVues.Activite(periode.name().toLowerCase(Locale.ROOT), b[0].toString(), b[1].minusDays(1).toString(), modules, total, nombre,
+        totauxParModule, lignes);
   }
 
-  public List<Map<String, Object>> clotures(Actor actor, String statut, int limit) {
-    List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : caisses.clotures(superviseur(actor) ? null : actor.userId(), statut, limit)) result.add(clotureVue(row));
+  public List<CaisseVues.Cloture> clotures(Actor actor, String statut, int limit) {
+    List<CaisseVues.Cloture> result = new ArrayList<>();
+    for (Map<String, Object> row : caisses.clotures(superviseur(actor) ? null : actor.userId(), statut, limit)) result.add(CaisseVues.cloture(row));
     return result;
   }
 
   @Transactional
-  public Map<String, Object> cloturer(Actor actor, LocalDate demande, String agentId, double montantCompte, String observations) {
+  public CaisseVues.Cloture cloturer(Actor actor, LocalDate demande, String agentId, double montantCompte, String observations) {
     LocalDate date = demande == null ? aujourdhui() : demande;
     if (date.isAfter(aujourdhui())) throw AppException.validation("Une caisse ne peut pas être clôturée à l'avance.");
     String cible = cible(actor, agentId);
     if (caisses.cloture(cible, date) != null) throw AppException.conflict("Cette caisse est déjà clôturée pour le " + date + ".");
     // Attendu recalculé ici : un écart ne dépend jamais d'un total envoyé par le navigateur.
-    Map<String, Object> journal = journal(date, cible, false);
-    double attendu = ((Number) journal.get("total")).doubleValue();
+    CaisseVues.Journal journal = journal(date, cible, false);
+    double attendu = journal.total();
     if (!cible.equals(actor.userId()) && horsPerimetreEtatCivil(actor)
-        && attendu != ((Number) journal(date, cible, true).get("total")).doubleValue()) {
+        && attendu != journal(date, cible, true).total()) {
       throw AppException.forbidden("Cette caisse comporte des actes d'état civil : sa clôture revient à l'administration.");
     }
     double ecart = montantCompte - attendu;
@@ -197,14 +198,14 @@ public class CaisseService {
       throw AppException.validation("Un écart de caisse doit être expliqué dans les observations.");
     }
     try {
-      caisses.inserer(new CaisseRepository.NouvelleCloture(Db.uuid(), date, cible, attendu, montantCompte, ecart, journal.get("nombre"),
+      caisses.inserer(new CaisseRepository.NouvelleCloture(Db.uuid(), date, cible, attendu, montantCompte, ecart, journal.nombre(),
           observations == null || observations.isBlank() ? null : observations.strip(), actor.userId()));
     } catch (org.springframework.dao.DuplicateKeyException duplicate) {
       throw AppException.conflict("Cette caisse est déjà clôturée pour le " + date + ".");
     }
-    auditTrail.record(actor, "Clôture de caisse", "Caisse", "Caisse de " + journal.get("agent") + " du " + date + " : attendu " + Js.num(attendu)
+    auditTrail.record(actor, "Clôture de caisse", "Caisse", "Caisse de " + journal.agent() + " du " + date + " : attendu " + Js.num(attendu)
         + " FCFA, compté " + Js.num(montantCompte) + " FCFA, écart " + Js.num(ecart) + " FCFA", ecart == 0 ? "success" : "warning");
-    return clotureVue(caisses.cloture(cible, date));
+    return CaisseVues.cloture(caisses.cloture(cible, date));
   }
 
   private Map<String, Object> verrou(String id) {
@@ -212,14 +213,14 @@ public class CaisseService {
   }
 
   @Transactional
-  public Map<String, Object> valider(Actor actor, String id) {
+  public CaisseVues.Cloture valider(Actor actor, String id) {
     Map<String, Object> row = verrou(id);
     if (!"CLOTUREE".equals(row.get("statut"))) throw AppException.conflict("Cette clôture est déjà validée.");
     // Séparation des tâches : on ne valide pas sa propre caisse.
     if (actor.userId().equals(row.get("agentId"))) throw AppException.forbidden("Votre propre caisse doit être validée par une autre personne.");
     caisses.valider(id, actor.userId());
     auditTrail.record(actor, "Validation de caisse", "Caisse", "Clôture du " + row.get("jour") + " validée");
-    return clotureVue(caisses.clotureParId(id));
+    return CaisseVues.cloture(caisses.clotureParId(id));
   }
 
   @Transactional

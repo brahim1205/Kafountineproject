@@ -28,9 +28,11 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 public class QuaiPecheController {
   private static final String COLLECTIONS = "{collection:pecheurs|embarcations|commissions|camions|expeditions}";
   private final QuaiPecheService service;
+  private final TaxePassageService taxes;
 
-  public QuaiPecheController(QuaiPecheService service) {
+  public QuaiPecheController(QuaiPecheService service, TaxePassageService taxes) {
     this.service = service;
+    this.taxes = taxes;
   }
 
   /** Le régisseur ne voit du quai que ce qui touche aux recettes : camions et expéditions (taxe de passage). */
@@ -52,7 +54,7 @@ public class QuaiPecheController {
     String contribuableId = input.str("contribuableId").noTrim().uuid("Choisissez le payeur (contribuable).").required();
     String mode = input.str("modePaiement").oneOf(Common.MODES_PAIEMENT).optional();
     input.check();
-    return Api.created(service.enregistrerPaiement(RequestContext.actor(), expeditionId, contribuableId, mode == null ? "ESPECE" : mode));
+    return Api.created(taxes.enregistrer(RequestContext.actor(), expeditionId, contribuableId, mode == null ? "ESPECE" : mode));
   }
 
   @GetMapping("/statistiques")
@@ -74,9 +76,8 @@ public class QuaiPecheController {
     int resolved = Common.yearOrCurrent(year == null || year == 0 ? null : year);
     Common.Paging paging = Common.paging(page, limit);
     if (paging == null) return Api.ok(service.list(collection(collection), resolved));
-    Map<String, Object> result = service.page(collection(collection), resolved, search == null ? "" : search.strip(), statut, paging);
-    @SuppressWarnings("unchecked") Map<String, Object> meta = (Map<String, Object>) result.get("meta");
-    return Api.okWithMeta(result.get("data"), meta);
+    QuaiPecheService.Page result = service.page(collection(collection), resolved, search == null ? "" : search.strip(), statut, paging);
+    return Api.okWithMeta(result.data(), result.meta());
   }
 
   @GetMapping("/" + COLLECTIONS + "/{id}")

@@ -16,10 +16,8 @@ import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
-import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
@@ -71,10 +69,12 @@ public class MarcheService {
     row.put("occupantTelephone", occupant == null ? null : emptyToNull(occupant.get("telephone")));
   }
 
-  public List<Map<String, Object>> listPlaces(int year) {
-    List<Map<String, Object>> result = new ArrayList<>();
+  public record PagePaiements(List<MarcheVues.Paiement> data, Map<String, Object> meta) {}
+
+  public List<MarcheVues.Place> listPlaces(int year) {
+    List<MarcheVues.Place> result = new ArrayList<>();
     for (Map<String, Object> row : marche.places(year)) {
-      result.add(placeView(row));
+      result.add(MarcheVues.place(row));
     }
     return result;
   }
@@ -98,7 +98,7 @@ public class MarcheService {
       boolean activiteProvided, Double tarif, String periode, String statut, Integer year) {}
 
   @Transactional
-  public Map<String, Object> createPlace(Actor actor, PlaceInput input) {
+  public MarcheVues.Place createPlace(Actor actor, PlaceInput input) {
     String numeroPlace = (truthy(input.numeroPlace()) ? input.numeroPlace() : truthy(input.numero()) ? input.numero() : "").strip();
     String type = input.type() == null ? "" : input.type().strip();
     String zone = input.zone() == null ? "" : input.zone().strip();
@@ -117,11 +117,11 @@ public class MarcheService {
     putOccupant(row, occupant);
     auditTrail.record(actor, "Création place marché", "Marché", "Place " + row.get("numeroPlace") + " créée (" + row.get("type") + ")");
     loyers.genererInterne(Db.str(row, "id"));
-    return placeView(row);
+    return MarcheVues.place(row);
   }
 
   @Transactional
-  public Map<String, Object> updatePlace(Actor actor, String placeId, PlaceInput input) {
+  public MarcheVues.Place updatePlace(Actor actor, String placeId, PlaceInput input) {
     Map<String, Object> existing = findPlace(placeId);
     if (existing == null) throw AppException.notFound("Place de marché introuvable.");
     // Le tarif d'une place fixe ce que l'agent doit encaisser : il ne peut pas le baisser lui-même.
@@ -151,19 +151,19 @@ public class MarcheService {
     putOccupant(row, occupant);
     auditTrail.record(actor, "Mise à jour place marché", "Marché", "Place " + row.get("numeroPlace") + " mise à jour");
     loyers.genererInterne(Db.str(row, "id"));
-    return placeView(row);
+    return MarcheVues.place(row);
   }
 
-  public List<Map<String, Object>> listPayments(int year) {
-    List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : marche.paiements(year)) result.add(paymentView(row));
+  public List<MarcheVues.Paiement> listPayments(int year) {
+    List<MarcheVues.Paiement> result = new ArrayList<>();
+    for (Map<String, Object> row : marche.paiements(year)) result.add(MarcheVues.paiement(row));
     return result;
   }
 
   /** Paiements paginés, avec les compteurs par statut de toute l'année. */
-  public Map<String, Object> pagePayments(int year, String search, String statut, Common.Paging paging) {
-    List<Map<String, Object>> data = new ArrayList<>();
-    for (Map<String, Object> row : marche.pagePaiements(year, search, statut, paging.limit(), paging.offset())) data.add(paymentView(row));
+  public PagePaiements pagePayments(int year, String search, String statut, Common.Paging paging) {
+    List<MarcheVues.Paiement> data = new ArrayList<>();
+    for (Map<String, Object> row : marche.pagePaiements(year, search, statut, paging.limit(), paging.offset())) data.add(MarcheVues.paiement(row));
     long total = marche.compterPaiements(year, search, statut);
     Map<String, Object> counts = new LinkedHashMap<>();
     long paye = 0;
@@ -180,22 +180,22 @@ public class MarcheService {
     counts.put("RETARD", retard);
     Map<String, Object> meta = paging.meta(total);
     meta.put("counts", counts);
-    return Api.map("data", data, "meta", meta);
+    return new PagePaiements(data, meta);
   }
 
   /** Agrégats de la page Statistiques, calculés en base. */
-  public Map<String, Object> statsDetails(int year) {
-    List<Map<String, Object>> top = new ArrayList<>();
+  public MarcheVues.Details statsDetails(int year) {
+    List<MarcheVues.Commercant> top = new ArrayList<>();
     for (Map<String, Object> row : marche.meilleursCommercants(year)) {
       String nom = (nz(row.get("prenom")) + " " + nz(row.get("nom"))).strip();
-      top.add(Api.map("nom", nom.isEmpty() ? "Inconnu" : nom, "activite", row.get("activite") == null ? "-" : row.get("activite"),
-          "place", row.get("place"), "paiements", ((Number) row.get("paiements")).longValue(), "montant", Db.num(row, "montant")));
+      top.add(new MarcheVues.Commercant(nom.isEmpty() ? "Inconnu" : nom, row.get("activite") == null ? "-" : row.get("activite"), row.get("place"),
+          ((Number) row.get("paiements")).longValue(), Db.num(row, "montant")));
     }
-    List<Map<String, Object>> mois = new ArrayList<>();
+    List<MarcheVues.Mois> mois = new ArrayList<>();
     for (Map<String, Object> row : marche.recettesParMois(year)) {
-      mois.add(Api.map("mois", row.get("mois"), "places", ((Number) row.get("places")).longValue(), "montant", Db.num(row, "montant")));
+      mois.add(new MarcheVues.Mois(row.get("mois"), ((Number) row.get("places")).longValue(), Db.num(row, "montant")));
     }
-    return Api.map("topCommercants", top, "evolutionMensuelle", mois);
+    return new MarcheVues.Details(top, mois);
   }
 
   private static String nz(Object value) {
@@ -221,7 +221,7 @@ public class MarcheService {
   }
 
   @Transactional
-  public Map<String, Object> createPayment(Actor actor, PaymentInput input) {
+  public MarcheVues.Paiement createPayment(Actor actor, PaymentInput input) {
     String placeId = input.placeId() == null ? "" : input.placeId().strip();
     String periode = input.periode() == null ? "" : input.periode().strip();
     double montant = input.montant() == null ? 0 : input.montant();
@@ -258,7 +258,7 @@ public class MarcheService {
         : marche.insererPaiement(Db.uuid(), placeId, periode, statut, year, encaissement);
     withPlace(created, place);
     auditTrail.record(actor, "Paiement marché", "Marché", "Paiement enregistré pour la place " + place.get("numeroPlace") + " (" + Js.num(montant) + " FCFA)");
-    return paymentView(created);
+    return MarcheVues.paiement(created);
   }
 
   @Transactional
@@ -272,7 +272,7 @@ public class MarcheService {
     auditTrail.record(actor, "Annulation paiement marché", "Marché", "Paiement " + payment.get("periode") + " annulé (" + Js.num(Db.num(payment, "montant")) + " FCFA) : " + motif, "warning");
   }
 
-  public Map<String, Object> stats(int year) {
+  public MarcheVues.Statistiques stats(int year) {
     List<Map<String, Object>> places = marche.placesPourStatistiques(year);
     List<Map<String, Object>> paiements = marche.paiementsPourStatistiques(year);
     long totales = places.size();
@@ -293,59 +293,8 @@ public class MarcheService {
         enAttente++;
       }
     }
-    return Api.map("placesTotales", totales, "placesOccupees", occupees, "placesDisponibles", Math.max(totales - occupees, 0),
-        "recettesMois", payesMois, "recettesAnnee", payes, "tauxOccupation", totales > 0 ? Math.round((double) occupees / totales * 100) : 0,
-        "nouveauxCommercants", places.stream().filter(p -> p.get("occupantId") != null && !p.get("occupantId").toString().isEmpty()).count(),
-        "recettesEnRetard", retard, "paiementsEnAttente", enAttente);
-  }
-
-  private static Map<String, Object> placeView(Map<String, Object> row) {
-    String prenom = Db.str(row, "occupantPrenom");
-    String nom = Db.str(row, "occupantNom");
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("numeroPlace", row.get("numeroPlace"));
-    view.put("numero", row.get("numeroPlace"));
-    view.put("type", row.get("type"));
-    view.put("zone", row.get("zone"));
-    view.put("occupantId", row.get("occupantId"));
-    view.put("occupant", truthy(prenom) && truthy(nom) ? (prenom + " " + nom).strip() : null);
-    view.put("telephone", truthy(Db.str(row, "telephone")) ? row.get("telephone") : row.get("occupantTelephone"));
-    Instant attribution = Db.date(row, "dateAttribution");
-    view.put("dateAttribution", attribution == null ? null : JacksonConfig.iso(attribution));
-    view.put("activite", truthy(Db.str(row, "activite")) ? row.get("activite") : null);
-    view.put("tarif", Db.num(row, "tarif"));
-    view.put("periode", row.get("periode"));
-    view.put("statut", row.get("statut"));
-    return view;
-  }
-
-  private static Map<String, Object> paymentView(Map<String, Object> row) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("placeId", row.get("placeId"));
-    view.put("montant", Db.num(row, "montant"));
-    if (truthy(Db.str(row, "reference"))) view.put("reference", row.get("reference"));
-    view.put("periode", row.get("periode"));
-    view.put("statut", row.get("statut"));
-    if (truthy(Db.str(row, "numeroRecu"))) view.put("numeroRecu", row.get("numeroRecu"));
-    view.put("modePaiement", row.get("modePaiement") == null ? "ESPECE" : row.get("modePaiement"));
-    Instant date = Db.date(row, "datePaiement");
-    view.put("datePaiement", date == null ? null : JacksonConfig.iso(date));
-    Map<String, Object> place = new LinkedHashMap<>();
-    place.put("id", row.get("placeId"));
-    place.put("numeroPlace", row.get("numeroPlace"));
-    place.put("type", row.get("placeType"));
-    place.put("zone", row.get("placeZone"));
-    place.put("occupantId", row.get("occupantId"));
-    place.put("activite", row.get("activite"));
-    place.put("telephone", row.get("placeTelephone"));
-    place.put("dateAttribution", row.get("placeDateAttribution"));
-    place.put("tarif", row.get("tarif"));
-    place.put("periode", row.get("placePeriode"));
-    place.put("statut", row.get("placeStatut"));
-    for (String key : OCCUPANT) place.put(key, row.get(key));
-    view.put("place", placeView(place));
-    return view;
+    return new MarcheVues.Statistiques(totales, occupees, Math.max(totales - occupees, 0), payesMois, payes,
+        totales > 0 ? Math.round((double) occupees / totales * 100) : 0,
+        places.stream().filter(p -> p.get("occupantId") != null && !p.get("occupantId").toString().isEmpty()).count(), retard, enAttente);
   }
 }

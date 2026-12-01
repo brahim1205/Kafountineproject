@@ -26,9 +26,11 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 @RequestMapping("/api/v1/motos")
 public class MotosController {
   private final MotoService service;
+  private final MotoPaiementService paiements;
 
-  public MotosController(MotoService service) {
+  public MotosController(MotoService service, MotoPaiementService paiements) {
     this.service = service;
+    this.paiements = paiements;
   }
 
   @GetMapping
@@ -43,9 +45,8 @@ public class MotosController {
     query.check();
     Common.Paging paging = Common.paging(page, limit);
     if (paging != null) {
-      Map<String, Object> result = service.page(Common.yearOrCurrent(year == null || year == 0 ? null : year), search == null ? "" : search.strip(), etat, paging);
-      @SuppressWarnings("unchecked") Map<String, Object> meta = (Map<String, Object>) result.get("meta");
-      return Api.okWithMeta(result.get("data"), meta);
+      MotoService.Page result = service.page(Common.yearOrCurrent(year == null || year == 0 ? null : year), search == null ? "" : search.strip(), etat, paging);
+      return Api.okWithMeta(result.data(), result.meta());
     }
     return Api.ok(service.list(Common.yearOrCurrent(year == null || year == 0 ? null : year),
         search == null ? "" : search.strip().toLowerCase(Locale.ROOT), limit));
@@ -141,7 +142,7 @@ public class MotosController {
   @Authenticated
   public ResponseEntity<Map<String, Object>> configuration(HttpServletRequest request) {
     Common.yearQuery(request.getParameterMap());
-    return Api.ok(service.configuration());
+    return Api.ok(paiements.configuration());
   }
 
   @GetMapping("/paiements")
@@ -154,8 +155,8 @@ public class MotosController {
     query.check();
     int resolved = Common.yearOrCurrent(year == null || year == 0 ? null : year);
     Common.Paging paging = Common.paging(page, limit);
-    if (paging == null) return Api.ok(service.listPayments(resolved, null));
-    return Api.okWithMeta(service.listPayments(resolved, paging), paging.meta(service.countPayments(resolved)));
+    if (paging == null) return Api.ok(paiements.listPayments(resolved, null));
+    return Api.okWithMeta(paiements.listPayments(resolved, paging), paging.meta(paiements.countPayments(resolved)));
   }
 
   @PostMapping("/paiements")
@@ -170,7 +171,7 @@ public class MotosController {
     Integer year = Common.year(input);
     input.check();
     Common.assertOpenYear(year);
-    return Api.created(service.createPayment(RequestContext.actor(), new MotoService.PaymentInput(motoId, type, reference, mois, year, mode)));
+    return Api.created(paiements.createPayment(RequestContext.actor(), new MotoPaiementService.PaymentInput(motoId, type, reference, mois, year, mode)));
   }
 
   @PostMapping("/paiements/{id}/annuler")
@@ -179,7 +180,7 @@ public class MotosController {
     Input input = Input.body(body);
     String motif = input.str("motif").trimmed(3, 300, "Motif requis").required();
     input.check();
-    service.cancelPayment(RequestContext.actor(), Common.id(id), motif);
+    paiements.cancelPayment(RequestContext.actor(), Common.id(id), motif);
     return Api.ok(Api.map("success", true));
   }
 }

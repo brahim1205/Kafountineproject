@@ -42,7 +42,7 @@ class TransactionServiceTest {
     catalog = mock(TaxCatalog.class);
     service = new TransactionService(tickets, catalog, mock(CategoryLabels.class), mock(NumeroSequence.class), mock(AuditTrail.class),
         mock(CaisseService.class));
-    when(catalog.listServices("marche")).thenReturn(List.of(Map.of("id", "place", "nom", "Place", "tarif", 100)));
+    when(catalog.listServices("marche")).thenReturn(List.of(new TaxCatalog.Service("place", "Place", 100, "unité", null)));
     when(tickets.resume("t1")).thenReturn(Optional.of(new TransactionRepository.Resume("TK-1", 1500, "Place")));
     when(tickets.origine("t1")).thenReturn(Optional.of(new TransactionRepository.Origine(Year.now().getValue(), "u-agent", Instant.now())));
     when(tickets.tarification("t1")).thenReturn(Optional.of(new TransactionRepository.Tarification("marche", "Place", 15, 1500)));

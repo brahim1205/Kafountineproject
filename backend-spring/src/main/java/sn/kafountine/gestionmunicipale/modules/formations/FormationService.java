@@ -42,10 +42,10 @@ public class FormationService {
     return List.of("PLANIFIEE", "EN_COURS", "TERMINEE", "ANNULEE").contains(normalized) ? normalized : "PLANIFIEE";
   }
 
-  public List<Map<String, Object>> listFormations(int year) {
-    List<Map<String, Object>> result = new ArrayList<>();
+  public List<FormationVues.Formation> listFormations(int year) {
+    List<FormationVues.Formation> result = new ArrayList<>();
     for (Map<String, Object> row : formations.formations(year)) {
-      result.add(formationView(row));
+      result.add(FormationVues.formation(row));
     }
     return result;
   }
@@ -57,7 +57,7 @@ public class FormationService {
   public record FormationInput(String nom, String domaine, String duree, String responsable, Double budget, String dateDebut, String dateFin, String statut, Integer year) {}
 
   @Transactional
-  public Map<String, Object> createFormation(Actor actor, FormationInput input) {
+  public FormationVues.Formation createFormation(Actor actor, FormationInput input) {
     String nom = nz(input.nom());
     String domaine = nz(input.domaine());
     String duree = nz(input.duree());
@@ -73,7 +73,7 @@ public class FormationService {
     Map<String, Object> created = formations.insererFormation(Api.map("id", Db.uuid(), "nom", nom, "domaine", domaine, "duree", duree, "responsable", responsable, "budget", budget,
         "dateDebut", dateDebut, "dateFin", dateFin, "statut", statut, "year", year));
     auditTrail.record(actor, "Création formation", "Formations", "Formation " + created.get("nom") + " créée");
-    return formationView(created);
+    return FormationVues.formation(created);
   }
 
   private static Instant date(String value) {
@@ -83,7 +83,7 @@ public class FormationService {
   }
 
   @Transactional
-  public Map<String, Object> updateFormation(Actor actor, String id, FormationInput input) {
+  public FormationVues.Formation updateFormation(Actor actor, String id, FormationInput input) {
     Map<String, Object> existing = findProgram(id);
     if (existing == null) throw AppException.notFound("Formation introuvable.");
     Map<String, Object> updated = formations.modifierFormation(Api.map("id", id, "nom", truthy(input.nom()) ? input.nom().strip() : existing.get("nom"),
@@ -96,7 +96,7 @@ public class FormationService {
         "statut", truthy(input.statut()) ? normalizeStatus(input.statut()) : existing.get("statut"),
         "year", input.year() != null && input.year() != 0 ? input.year() : existing.get("year")));
     auditTrail.record(actor, "Mise à jour formation", "Formations", "Formation " + updated.get("nom") + " mise à jour");
-    return formationView(updated);
+    return FormationVues.formation(updated);
   }
 
   @Transactional
@@ -107,45 +107,49 @@ public class FormationService {
     auditTrail.record(actor, "Suppression formation", "Formations", "Formation " + existing.get("nom") + " supprimée", "warning");
   }
 
-  private static List<Map<String, Object>> distribution(List<Map<String, Object>> items, String key) {
+  /** Nombre d'éléments par valeur de `key`, dans l'ordre d'apparition, avec leur part en pourcentage. */
+  private static Map<String, Long> repartition(List<Map<String, Object>> items, String key) {
     Map<String, Long> counts = new LinkedHashMap<>();
     for (Map<String, Object> item : items) counts.merge(Db.str(item, key), 1L, Long::sum);
-    List<Map<String, Object>> result = new ArrayList<>();
-    counts.forEach((value, nombre) -> result.add(Api.map(key, value, "nombre", nombre, "pourcentage", items.isEmpty() ? 0 : Math.round((double) nombre / items.size() * 100))));
-    return result;
+    return counts;
   }
 
-  public Map<String, Object> stats(int year) {
+  private static long part(long nombre, int total) {
+    return total == 0 ? 0 : Math.round((double) nombre / total * 100);
+  }
+
+  public FormationVues.Statistiques stats(int year) {
     List<Map<String, Object>> programmes = formations.formationsPourStatistiques(year);
     List<Map<String, Object>> jeunes = formations.sexeDesJeunes(year);
     List<Map<String, Object>> enrollments = formations.statutsFinaux(year);
     long certifies = enrollments.stream().filter(e -> "Certifié".equals(e.get("statutFinal"))).count();
     double budget = 0;
     for (Map<String, Object> f : programmes) budget += Db.num(f, "budget");
-    return Api.map("totalFormations", programmes.size(),
-        "formationsEnCours", programmes.stream().filter(f -> "EN_COURS".equals(f.get("statut"))).count(),
-        "formationsTerminees", programmes.stream().filter(f -> "TERMINEE".equals(f.get("statut"))).count(),
-        "totalJeunes", jeunes.size(), "totalJeunesFormes", jeunes.size(), "certifies", certifies, "totalCertifies", certifies,
-        "tauxReussiteGlobal", enrollments.isEmpty() ? 0 : Math.round((double) certifies / enrollments.size() * 100), "budgetTotal", budget,
-        "repartitionDomaines", distribution(programmes, "domaine"), "repartitionSexe", distribution(jeunes, "sexe"),
-        "evolutionAnnuelle", List.of(Api.map("annee", year, "nombre", programmes.size())));
+    List<FormationVues.ParDomaine> domaines = new ArrayList<>();
+    repartition(programmes, "domaine").forEach((domaine, n) -> domaines.add(new FormationVues.ParDomaine(domaine, n, part(n, programmes.size()))));
+    List<FormationVues.ParSexe> sexes = new ArrayList<>();
+    repartition(jeunes, "sexe").forEach((sexe, n) -> sexes.add(new FormationVues.ParSexe(sexe, n, part(n, jeunes.size()))));
+    return new FormationVues.Statistiques(programmes.size(),
+        programmes.stream().filter(f -> "EN_COURS".equals(f.get("statut"))).count(),
+        programmes.stream().filter(f -> "TERMINEE".equals(f.get("statut"))).count(),
+        jeunes.size(), jeunes.size(), certifies, certifies, part(certifies, enrollments.size()), budget, domaines, sexes,
+        List.of(new FormationVues.Annee(year, programmes.size())));
   }
 
-  @SuppressWarnings("unchecked")
-  public List<Map<String, Object>> listJeunes(int year, String search, Integer limit) {
-    Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
+  public List<FormationVues.Jeune> listJeunes(int year, String search, Integer limit) {
+    Map<String, FormationVues.Jeune> grouped = new LinkedHashMap<>();
     for (Map<String, Object> row : formations.jeunesEtInscriptions(year)) {
-      Map<String, Object> view = youthView(row);
+      FormationVues.Jeune vue = FormationVues.jeune(row);
       String id = Db.str(row, "id");
       if (!grouped.containsKey(id)) {
-        grouped.put(id, view);
+        grouped.put(id, vue);
       } else if (truthy(Db.str(row, "formationId"))) {
-        ((List<Object>) grouped.get(id).get("formations")).addAll((List<Object>) view.get("formations"));
+        grouped.get(id).formations().addAll(vue.formations());
       }
     }
-    List<Map<String, Object>> values = new ArrayList<>();
-    for (Map<String, Object> item : grouped.values()) {
-      if (search.isEmpty() || (item.get("nom") + " " + item.get("prenom") + " " + item.get("cni") + " " + item.get("telephone")).toLowerCase(Locale.ROOT).contains(search)) values.add(item);
+    List<FormationVues.Jeune> values = new ArrayList<>();
+    for (FormationVues.Jeune item : grouped.values()) {
+      if (search.isEmpty() || (item.nom() + " " + item.prenom() + " " + item.cni() + " " + item.telephone()).toLowerCase(Locale.ROOT).contains(search)) values.add(item);
     }
     return limit != null && limit != 0 ? values.subList(0, Math.min(limit, values.size())) : values;
   }
@@ -153,7 +157,7 @@ public class FormationService {
   public record YouthInput(String nom, String prenom, String cni, String telephone, String adresse, String niveauEtude, String sexe, String dateNaiss, String photo, Integer year) {}
 
   @Transactional
-  public Map<String, Object> createJeune(Actor actor, YouthInput input) {
+  public FormationVues.Jeune createJeune(Actor actor, YouthInput input) {
     String cni = nz(input.cni());
     String telephone = nz(input.telephone());
     if (!truthy(input.nom()) || !truthy(input.prenom()) || cni.isEmpty() || telephone.isEmpty()) throw AppException.validation("Les informations du jeune sont incomplètes.");
@@ -164,7 +168,7 @@ public class FormationService {
         "adresse", nz(input.adresse()), "niveauEtude", nz(input.niveauEtude()), "sexe", nz(input.sexe()), "dateNaiss", date(input.dateNaiss()),
         "photo", truthy(input.photo()) ? input.photo() : null, "year", input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue()));
     auditTrail.record(actor, "Création profil jeune", "Formations", "Jeune " + created.get("prenom") + " " + created.get("nom") + " créé");
-    return youthView(created);
+    return FormationVues.jeune(created);
   }
 
   @Transactional
@@ -215,7 +219,7 @@ public class FormationService {
 
   /** Pointe une séance : présent ou absent ; l'assiduité est recalculée. Seulement pendant la session. */
   @Transactional
-  public Map<String, Object> pointer(Actor actor, String jeuneId, String formationId, boolean present) {
+  public FormationVues.Assiduite pointer(Actor actor, String jeuneId, String formationId, boolean present) {
     Map<String, Object> row = inscription(jeuneId, formationId);
     if (!"EN_COURS".equals(row.get("formationStatut"))) throw AppException.conflict("Les présences se pointent pendant la session (formation « en cours »).");
     long presences = (long) Db.num(row, "presences") + (present ? 1 : 0);
@@ -223,12 +227,12 @@ public class FormationService {
     long taux = tauxAssiduite(presences, absences);
     formations.enregistrerAssiduite(row.get("id"), presences, absences, taux);
     auditTrail.record(actor, "Présence formation", "Formations", "Jeune " + jeuneId + (present ? " présent" : " absent") + " (formation " + formationId + ")");
-    return Api.map("presences", presences, "absences", absences, "tauxAssiduite", taux);
+    return new FormationVues.Assiduite(presences, absences, taux);
   }
 
   /** Clôture la session : formation terminée et statut final de chaque inscrit selon son assiduité. */
   @Transactional
-  public Map<String, Object> cloturer(Actor actor, String formationId) {
+  public FormationVues.Cloture cloturer(Actor actor, String formationId) {
     Map<String, Object> formation = formations.verrouillerFormation(formationId);
     if (formation == null) throw AppException.notFound("Formation introuvable.");
     if ("TERMINEE".equals(formation.get("statut"))) throw AppException.conflict("Cette session est déjà clôturée.");
@@ -241,45 +245,17 @@ public class FormationService {
     }
     formations.terminerFormation(formationId);
     auditTrail.record(actor, "Clôture formation", "Formations", "Formation " + formation.get("nom") + " clôturée : " + certifies + " certifié(s) sur " + inscrits.size());
-    return Api.map("inscrits", inscrits.size(), "certifies", certifies, "seuil", SEUIL_CERTIFICATION);
+    return new FormationVues.Cloture(inscrits.size(), certifies, SEUIL_CERTIFICATION);
   }
 
   /** Données de l'attestation d'un jeune certifié (numéro stable dérivé de son inscription). */
-  public Map<String, Object> attestation(String jeuneId, String formationId) {
+  public FormationVues.Attestation attestation(String jeuneId, String formationId) {
     Map<String, Object> row = formations.attestation(jeuneId, formationId);
     if (row == null) throw AppException.notFound("Ce jeune n'est pas inscrit à cette formation.");
     if (!"Certifié".equals(row.get("statutFinal"))) throw AppException.conflict("L'attestation est délivrée aux jeunes certifiés, après la clôture de la session.");
     String numero = "ATT-" + row.get("year") + "-" + Db.str(row, "inscriptionId").replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
-    return Api.map("numero", numero, "nom", row.get("nom"), "prenom", row.get("prenom"), "cni", row.get("cni"), "sexe", row.get("sexe"),
-        "dateNaissance", JacksonConfig.iso(Db.date(row, "dateNaiss")), "formation", row.get("formation"), "domaine", row.get("domaine"),
-        "duree", row.get("duree"), "responsable", row.get("responsable"), "dateDebut", JacksonConfig.iso(Db.date(row, "dateDebut")),
-        "dateFin", JacksonConfig.iso(Db.date(row, "dateFin")), "tauxAssiduite", Db.num(row, "tauxAssiduite"));
-  }
-
-  private static Map<String, Object> formationView(Map<String, Object> row) {
-    long inscrits = (long) Db.num(row, "nombreInscrits");
-    long certifies = (long) Db.num(row, "nombreCertifies");
-    return Api.map("id", row.get("id"), "nom", row.get("nom"), "domaine", row.get("domaine"), "duree", row.get("duree"), "responsable", row.get("responsable"),
-        "budget", Db.num(row, "budget"), "dateDebut", JacksonConfig.iso(Db.date(row, "dateDebut")), "dateFin", JacksonConfig.iso(Db.date(row, "dateFin")),
-        "statut", row.get("statut"), "nombreInscrits", inscrits, "nombreCertifies", certifies,
-        "tauxReussite", inscrits > 0 ? Math.round((double) certifies / inscrits * 100) : 0, "year", row.get("year"));
-  }
-
-  private static Map<String, Object> youthView(Map<String, Object> row) {
-    List<Object> formations = new ArrayList<>();
-    if (truthy(Db.str(row, "formationId"))) {
-      Instant inscription = Db.date(row, "dateInscription");
-      Map<String, Object> f = new LinkedHashMap<>();
-      f.put("formationId", row.get("formationId"));
-      if (inscription != null) f.put("dateInscription", JacksonConfig.iso(inscription));
-      f.put("tauxAssiduite", Db.num(row, "tauxAssiduite"));
-      f.put("statutFinal", truthy(Db.str(row, "statutFinal")) ? row.get("statutFinal") : "En cours");
-      f.put("presences", (long) Db.num(row, "presences"));
-      f.put("absences", (long) Db.num(row, "absences"));
-      formations.add(f);
-    }
-    return Api.map("id", row.get("id"), "nom", row.get("nom"), "prenom", row.get("prenom"), "cni", row.get("cni"), "telephone", row.get("telephone"),
-        "adresse", row.get("adresse"), "niveauEtude", row.get("niveauEtude"), "sexe", row.get("sexe"), "dateNaiss", JacksonConfig.iso(Db.date(row, "dateNaiss")),
-        "photo", truthy(Db.str(row, "photo")) ? row.get("photo") : null, "createdAt", JacksonConfig.iso(Db.date(row, "createdAt")), "year", row.get("year"), "formations", formations);
+    return new FormationVues.Attestation(numero, row.get("nom"), row.get("prenom"), row.get("cni"), row.get("sexe"),
+        JacksonConfig.iso(Db.date(row, "dateNaiss")), row.get("formation"), row.get("domaine"), row.get("duree"), row.get("responsable"),
+        JacksonConfig.iso(Db.date(row, "dateDebut")), JacksonConfig.iso(Db.date(row, "dateFin")), Db.num(row, "tauxAssiduite"));
   }
 }

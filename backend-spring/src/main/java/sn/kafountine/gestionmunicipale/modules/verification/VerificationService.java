@@ -4,7 +4,6 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /**
@@ -20,10 +19,10 @@ public class VerificationService {
     this.recus = recus;
   }
 
-  public Map<String, Object> verifier(String numero) {
+  public VerificationVues.Recu verifier(String numero) {
     Map<String, Object> row = recus.recu(numero.strip());
     if (row == null) throw AppException.notFound("Aucun reçu de la commune ne porte ce numéro.");
-    return Api.map("numero", row.get("numero"), "service", row.get("source"), "objet", Db.str(row, "objet").strip(),
-        "montant", Db.num(row, "montant"), "date", JacksonConfig.iso(Db.date(row, "d")), "etat", row.get("etat"));
+    return new VerificationVues.Recu(row.get("numero"), row.get("source"), Db.str(row, "objet").strip(), Db.num(row, "montant"),
+        JacksonConfig.iso(Db.date(row, "d")), row.get("etat"));
   }
 }

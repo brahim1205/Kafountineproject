@@ -52,9 +52,9 @@ public class CategoryLabels {
       for (String k : entry.getValue()) labels.put(k, entry.getKey());
     }
     try {
-      for (Map<String, Object> category : catalog.listCategories()) {
-        String id = String.valueOf(category.get("id"));
-        String nom = String.valueOf(category.get("nom"));
+      for (TaxCatalog.Categorie category : catalog.listCategories()) {
+        String id = String.valueOf(category.id());
+        String nom = String.valueOf(category.nom());
         String label = labels.getOrDefault(key(id), labels.getOrDefault(key(nom), nom));
         labels.putIfAbsent(key(id), label);
         labels.putIfAbsent(key(nom), label);

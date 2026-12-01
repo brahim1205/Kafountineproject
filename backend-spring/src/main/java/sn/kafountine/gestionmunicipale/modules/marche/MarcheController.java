@@ -12,7 +12,6 @@ import sn.kafountine.gestionmunicipale.shared.web.Body;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
-import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
@@ -110,9 +109,8 @@ public class MarcheController {
     int resolved = Common.yearOrCurrent(year == null || year == 0 ? null : year);
     Common.Paging paging = Common.paging(page, limit);
     if (paging == null) return Api.ok(service.listPayments(resolved));
-    Map<String, Object> result = service.pagePayments(resolved, search == null ? "" : search.strip(), statut, paging);
-    @SuppressWarnings("unchecked") Map<String, Object> meta = (Map<String, Object>) result.get("meta");
-    return Api.okWithMeta(result.get("data"), meta);
+    MarcheService.PagePaiements result = service.pagePayments(resolved, search == null ? "" : search.strip(), statut, paging);
+    return Api.okWithMeta(result.data(), result.meta());
   }
 
   @PostMapping("/paiements")

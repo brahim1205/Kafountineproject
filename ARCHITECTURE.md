@@ -26,6 +26,7 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 | `*Controller` | Route HTTP, droits (`@Roles`), validation des entrées | `TransactionsController` |
 | `*Service` | Règles métier : tarifs officiels, caisse ouverte, séparation des tâches, audit | `TransactionService` |
 | `*Repository` | Tout le SQL du module, et rien d'autre | `TransactionRepository` |
+| `*Vues` | Forme des réponses JSON : DTO typés (`record`) et leur construction | `TransactionVues` |
 
 - Le SQL est écrit à la main (Spring JDBC, paramètres nommés), sans JPA : le schéma appartient
   à Prisma (`database/prisma`), qui le crée et le migre. Aucune requête ne se trouve dans un
@@ -33,8 +34,14 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 - Les repositories renvoient des objets typés (`record`) quand le service raisonne sur les
   données (montant d'un ticket, origine d'une recette), et des lignes `Map` quand elles sont
   seulement mises en forme pour la réponse.
-- Un service se teste sans base en simulant son repository (`TransactionServiceTest`) ;
-  les tests d'API de `database/test` vérifient l'ensemble contre une vraie base.
+- Les services renvoient des DTO typés : la forme de chaque réponse est écrite dans le code.
+  Un champ facultatif porte `@JsonInclude(NON_NULL)`. Les règles de calcul sans dépendance
+  (`MotoReglement`) sont isolées pour être testées seules.
+- Un service se teste sans base en simulant son repository (`TransactionServiceTest`,
+  `CaisseServiceTest`, `MarcheServiceTest`) ; les tests d'API de `database/test` vérifient
+  l'ensemble contre une vraie base.
+- Pour une refonte, `scripts/comparer-reponses-api.mjs` compare le JSON de toutes les routes de
+  lecture entre deux versions branchées sur la même base : aucune réponse ne doit changer.
 
 ## Développement local
 

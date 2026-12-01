@@ -18,15 +18,14 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
-/** Formations et jeunes (FormationService et PrismaFormationRepository côté Node). */
+/** Règles métier des formations et des jeunes ; SQL dans {@link FormationRepository}. */
 @Service
 public class FormationService {
-  private static final String ZERO_COUNTS = "0::int AS \"nombreInscrits\", 0::int AS \"nombreCertifies\"";
-  private final Db db;
+  private final FormationRepository formations;
   private final AuditTrail auditTrail;
 
-  public FormationService(Db db, AuditTrail auditTrail) {
-    this.db = db;
+  public FormationService(FormationRepository formations, AuditTrail auditTrail) {
+    this.formations = formations;
     this.auditTrail = auditTrail;
   }
 
@@ -45,22 +44,14 @@ public class FormationService {
 
   public List<Map<String, Object>> listFormations(int year) {
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list("""
-        SELECT f.*, COALESCE(COUNT(e."id"), 0)::int AS "nombreInscrits",
-               COALESCE(SUM(CASE WHEN e."statutFinal" = 'Certifié' THEN 1 ELSE 0 END), 0)::int AS "nombreCertifies"
-        FROM "TrainingProgram" f
-        LEFT JOIN "YouthEnrollment" e ON e."formationId" = f."id"
-        WHERE f."year" = :year
-        GROUP BY f."id"
-        ORDER BY f."dateDebut" DESC, f."createdAt" DESC, f."id"
-        """, Db.params("year", year))) {
+    for (Map<String, Object> row : formations.formations(year)) {
       result.add(formationView(row));
     }
     return result;
   }
 
   private Map<String, Object> findProgram(String id) {
-    return db.one("SELECT f.*, " + ZERO_COUNTS + " FROM \"TrainingProgram\" f WHERE f.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return formations.formation(id);
   }
 
   public record FormationInput(String nom, String domaine, String duree, String responsable, Double budget, String dateDebut, String dateFin, String statut, Integer year) {}
@@ -79,11 +70,7 @@ public class FormationService {
       throw AppException.validation("Les informations de formation sont incomplètes.");
     }
     int year = input.year() != null && input.year() != 0 ? input.year() : dateDebut.atZone(ZoneId.systemDefault()).getYear();
-    Map<String, Object> created = db.one("""
-        INSERT INTO "TrainingProgram" ("id","nom","domaine","duree","responsable","budget","dateDebut","dateFin","statut","year","createdAt","updatedAt")
-        VALUES (:id,:nom,:domaine,:duree,:responsable,:budget,:dateDebut,:dateFin,:statut,:year,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
-        RETURNING *,
-        """ + ZERO_COUNTS, Db.params("id", Db.uuid(), "nom", nom, "domaine", domaine, "duree", duree, "responsable", responsable, "budget", budget,
+    Map<String, Object> created = formations.insererFormation(Api.map("id", Db.uuid(), "nom", nom, "domaine", domaine, "duree", duree, "responsable", responsable, "budget", budget,
         "dateDebut", dateDebut, "dateFin", dateFin, "statut", statut, "year", year));
     auditTrail.record(actor, "Création formation", "Formations", "Formation " + created.get("nom") + " créée");
     return formationView(created);
@@ -99,11 +86,7 @@ public class FormationService {
   public Map<String, Object> updateFormation(Actor actor, String id, FormationInput input) {
     Map<String, Object> existing = findProgram(id);
     if (existing == null) throw AppException.notFound("Formation introuvable.");
-    Map<String, Object> updated = db.one("""
-        UPDATE "TrainingProgram" SET "nom" = :nom, "domaine" = :domaine, "duree" = :duree, "responsable" = :responsable, "budget" = :budget,
-          "dateDebut" = :dateDebut, "dateFin" = :dateFin, "statut" = :statut, "year" = :year, "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = :id RETURNING *,
-        """ + ZERO_COUNTS, Db.params("id", id, "nom", truthy(input.nom()) ? input.nom().strip() : existing.get("nom"),
+    Map<String, Object> updated = formations.modifierFormation(Api.map("id", id, "nom", truthy(input.nom()) ? input.nom().strip() : existing.get("nom"),
         "domaine", truthy(input.domaine()) ? input.domaine().strip() : existing.get("domaine"),
         "duree", truthy(input.duree()) ? input.duree().strip() : existing.get("duree"),
         "responsable", truthy(input.responsable()) ? input.responsable().strip() : existing.get("responsable"),
@@ -120,7 +103,7 @@ public class FormationService {
   public void deleteFormation(Actor actor, String id) {
     Map<String, Object> existing = findProgram(id);
     if (existing == null) throw AppException.notFound("Formation introuvable.");
-    db.update("DELETE FROM \"TrainingProgram\" WHERE \"id\" = :id", Db.params("id", id));
+    formations.supprimerFormation(id);
     auditTrail.record(actor, "Suppression formation", "Formations", "Formation " + existing.get("nom") + " supprimée", "warning");
   }
 
@@ -133,31 +116,25 @@ public class FormationService {
   }
 
   public Map<String, Object> stats(int year) {
-    List<Map<String, Object>> formations = db.list("SELECT \"domaine\",\"statut\",\"budget\" FROM \"TrainingProgram\" WHERE \"year\" = :year", Db.params("year", year));
-    List<Map<String, Object>> jeunes = db.list("SELECT \"sexe\" FROM \"YouthProfile\" WHERE \"year\" = :year", Db.params("year", year));
-    List<Map<String, Object>> enrollments = db.list("""
-        SELECT e."statutFinal" FROM "YouthEnrollment" e INNER JOIN "TrainingProgram" f ON f."id" = e."formationId" WHERE f."year" = :year
-        """, Db.params("year", year));
+    List<Map<String, Object>> programmes = formations.formationsPourStatistiques(year);
+    List<Map<String, Object>> jeunes = formations.sexeDesJeunes(year);
+    List<Map<String, Object>> enrollments = formations.statutsFinaux(year);
     long certifies = enrollments.stream().filter(e -> "Certifié".equals(e.get("statutFinal"))).count();
     double budget = 0;
-    for (Map<String, Object> f : formations) budget += Db.num(f, "budget");
-    return Api.map("totalFormations", formations.size(),
-        "formationsEnCours", formations.stream().filter(f -> "EN_COURS".equals(f.get("statut"))).count(),
-        "formationsTerminees", formations.stream().filter(f -> "TERMINEE".equals(f.get("statut"))).count(),
+    for (Map<String, Object> f : programmes) budget += Db.num(f, "budget");
+    return Api.map("totalFormations", programmes.size(),
+        "formationsEnCours", programmes.stream().filter(f -> "EN_COURS".equals(f.get("statut"))).count(),
+        "formationsTerminees", programmes.stream().filter(f -> "TERMINEE".equals(f.get("statut"))).count(),
         "totalJeunes", jeunes.size(), "totalJeunesFormes", jeunes.size(), "certifies", certifies, "totalCertifies", certifies,
         "tauxReussiteGlobal", enrollments.isEmpty() ? 0 : Math.round((double) certifies / enrollments.size() * 100), "budgetTotal", budget,
-        "repartitionDomaines", distribution(formations, "domaine"), "repartitionSexe", distribution(jeunes, "sexe"),
-        "evolutionAnnuelle", List.of(Api.map("annee", year, "nombre", formations.size())));
+        "repartitionDomaines", distribution(programmes, "domaine"), "repartitionSexe", distribution(jeunes, "sexe"),
+        "evolutionAnnuelle", List.of(Api.map("annee", year, "nombre", programmes.size())));
   }
 
   @SuppressWarnings("unchecked")
   public List<Map<String, Object>> listJeunes(int year, String search, Integer limit) {
     Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
-    for (Map<String, Object> row : db.list("""
-        SELECT j.*, e."formationId", e."dateInscription", e."tauxAssiduite", e."statutFinal", e."presences", e."absences"
-        FROM "YouthProfile" j LEFT JOIN "YouthEnrollment" e ON e."jeuneId" = j."id"
-        WHERE j."year" = :year ORDER BY j."createdAt" DESC
-        """, Db.params("year", year))) {
+    for (Map<String, Object> row : formations.jeunesEtInscriptions(year)) {
       Map<String, Object> view = youthView(row);
       String id = Db.str(row, "id");
       if (!grouped.containsKey(id)) {
@@ -180,13 +157,10 @@ public class FormationService {
     String cni = nz(input.cni());
     String telephone = nz(input.telephone());
     if (!truthy(input.nom()) || !truthy(input.prenom()) || cni.isEmpty() || telephone.isEmpty()) throw AppException.validation("Les informations du jeune sont incomplètes.");
-    if (db.one("SELECT \"id\" FROM \"YouthProfile\" WHERE \"cni\" = :cni OR \"telephone\" = :telephone LIMIT 1", Db.params("cni", cni, "telephone", telephone)) != null) {
+    if (formations.jeuneExiste(cni, telephone)) {
       throw AppException.conflict("Un jeune avec ce CNI ou ce téléphone existe déjà.");
     }
-    Map<String, Object> created = db.one("""
-        INSERT INTO "YouthProfile" ("id","nom","prenom","cni","telephone","adresse","niveauEtude","sexe","dateNaiss","photo","year","createdAt","updatedAt")
-        VALUES (:id,:nom,:prenom,:cni,:telephone,:adresse,:niveauEtude,:sexe,:dateNaiss,:photo,:year,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) RETURNING *
-        """, Db.params("id", Db.uuid(), "nom", input.nom().strip(), "prenom", input.prenom().strip(), "cni", cni, "telephone", telephone,
+    Map<String, Object> created = formations.insererJeune(Api.map("id", Db.uuid(), "nom", input.nom().strip(), "prenom", input.prenom().strip(), "cni", cni, "telephone", telephone,
         "adresse", nz(input.adresse()), "niveauEtude", nz(input.niveauEtude()), "sexe", nz(input.sexe()), "dateNaiss", date(input.dateNaiss()),
         "photo", truthy(input.photo()) ? input.photo() : null, "year", input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue()));
     auditTrail.record(actor, "Création profil jeune", "Formations", "Jeune " + created.get("prenom") + " " + created.get("nom") + " créé");
@@ -195,21 +169,18 @@ public class FormationService {
 
   @Transactional
   public void deleteJeune(Actor actor, String id) {
-    Map<String, Object> existing = db.one("SELECT \"id\",\"nom\",\"prenom\" FROM \"YouthProfile\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id));
+    Map<String, Object> existing = formations.jeune(id);
     if (existing == null) throw AppException.notFound("Jeune introuvable.");
-    db.update("DELETE FROM \"YouthProfile\" WHERE \"id\" = :id", Db.params("id", id));
+    formations.supprimerJeune(id);
     auditTrail.record(actor, "Suppression profil jeune", "Formations", "Jeune " + existing.get("prenom") + " " + existing.get("nom") + " supprimé", "warning");
   }
 
   @Transactional
   public void inscrire(Actor actor, String jeuneId, String formationId) {
-    if (db.one("SELECT \"id\" FROM \"YouthEnrollment\" WHERE \"jeuneId\" = :j AND \"formationId\" = :f LIMIT 1", Db.params("j", jeuneId, "f", formationId)) != null) {
+    if (formations.estInscrit(jeuneId, formationId)) {
       throw AppException.conflict("Ce jeune est déjà inscrit à cette formation.");
     }
-    db.update("""
-        INSERT INTO "YouthEnrollment" ("id","jeuneId","formationId","dateInscription","tauxAssiduite","statutFinal","presences","absences","createdAt","updatedAt")
-        VALUES (:id, :j, :f, CURRENT_TIMESTAMP, 0, 'En cours', 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        """, Db.params("id", Db.uuid(), "j", jeuneId, "f", formationId));
+    formations.inscrire(jeuneId, formationId);
     auditTrail.record(actor, "Inscription jeune", "Formations", "Jeune " + jeuneId + " inscrit à la formation " + formationId);
   }
 
@@ -228,10 +199,7 @@ public class FormationService {
   }
 
   private Map<String, Object> inscription(String jeuneId, String formationId) {
-    Map<String, Object> row = db.one("""
-        SELECT e.*, f."statut" AS "formationStatut" FROM "YouthEnrollment" e INNER JOIN "TrainingProgram" f ON f."id" = e."formationId"
-        WHERE e."jeuneId" = :j AND e."formationId" = :f FOR UPDATE OF e
-        """, Db.params("j", jeuneId, "f", formationId));
+    Map<String, Object> row = formations.verrouillerInscription(jeuneId, formationId);
     if (row == null) throw AppException.notFound("Ce jeune n'est pas inscrit à cette formation.");
     return row;
   }
@@ -241,7 +209,7 @@ public class FormationService {
   public void desinscrire(Actor actor, String jeuneId, String formationId) {
     Map<String, Object> row = inscription(jeuneId, formationId);
     if ("TERMINEE".equals(row.get("formationStatut"))) throw AppException.conflict("La session est clôturée : son résultat est conservé.");
-    db.update("DELETE FROM \"YouthEnrollment\" WHERE \"id\" = :id", Db.params("id", row.get("id")));
+    formations.supprimerInscription(row.get("id"));
     auditTrail.record(actor, "Désinscription jeune", "Formations", "Jeune " + jeuneId + " retiré de la formation " + formationId);
   }
 
@@ -253,9 +221,7 @@ public class FormationService {
     long presences = (long) Db.num(row, "presences") + (present ? 1 : 0);
     long absences = (long) Db.num(row, "absences") + (present ? 0 : 1);
     long taux = tauxAssiduite(presences, absences);
-    db.update("""
-        UPDATE "YouthEnrollment" SET "presences" = :p, "absences" = :a, "tauxAssiduite" = :t, "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = :id
-        """, Db.params("p", presences, "a", absences, "t", taux, "id", row.get("id")));
+    formations.enregistrerAssiduite(row.get("id"), presences, absences, taux);
     auditTrail.record(actor, "Présence formation", "Formations", "Jeune " + jeuneId + (present ? " présent" : " absent") + " (formation " + formationId + ")");
     return Api.map("presences", presences, "absences", absences, "tauxAssiduite", taux);
   }
@@ -263,30 +229,24 @@ public class FormationService {
   /** Clôture la session : formation terminée et statut final de chaque inscrit selon son assiduité. */
   @Transactional
   public Map<String, Object> cloturer(Actor actor, String formationId) {
-    Map<String, Object> formation = db.one("SELECT * FROM \"TrainingProgram\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", formationId));
+    Map<String, Object> formation = formations.verrouillerFormation(formationId);
     if (formation == null) throw AppException.notFound("Formation introuvable.");
     if ("TERMINEE".equals(formation.get("statut"))) throw AppException.conflict("Cette session est déjà clôturée.");
     long certifies = 0;
-    List<Map<String, Object>> inscrits = db.list("SELECT * FROM \"YouthEnrollment\" WHERE \"formationId\" = :f", Db.params("f", formationId));
+    List<Map<String, Object>> inscrits = formations.inscriptionsDeLaFormation(formationId);
     for (Map<String, Object> e : inscrits) {
       String statut = statutFinal((long) Db.num(e, "presences"), (long) Db.num(e, "absences"));
       if ("Certifié".equals(statut)) certifies++;
-      db.update("UPDATE \"YouthEnrollment\" SET \"statutFinal\" = :s, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id", Db.params("s", statut, "id", e.get("id")));
+      formations.enregistrerStatutFinal(e.get("id"), statut);
     }
-    db.update("UPDATE \"TrainingProgram\" SET \"statut\" = 'TERMINEE', \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id", Db.params("id", formationId));
+    formations.terminerFormation(formationId);
     auditTrail.record(actor, "Clôture formation", "Formations", "Formation " + formation.get("nom") + " clôturée : " + certifies + " certifié(s) sur " + inscrits.size());
     return Api.map("inscrits", inscrits.size(), "certifies", certifies, "seuil", SEUIL_CERTIFICATION);
   }
 
   /** Données de l'attestation d'un jeune certifié (numéro stable dérivé de son inscription). */
   public Map<String, Object> attestation(String jeuneId, String formationId) {
-    Map<String, Object> row = db.one("""
-        SELECT e."id" AS "inscriptionId", e."statutFinal", e."tauxAssiduite", e."presences", e."absences",
-               j."nom", j."prenom", j."cni", j."sexe", j."dateNaiss",
-               f."nom" AS "formation", f."domaine", f."duree", f."responsable", f."dateDebut", f."dateFin", f."year", f."statut"
-        FROM "YouthEnrollment" e INNER JOIN "YouthProfile" j ON j."id" = e."jeuneId" INNER JOIN "TrainingProgram" f ON f."id" = e."formationId"
-        WHERE e."jeuneId" = :j AND e."formationId" = :f
-        """, Db.params("j", jeuneId, "f", formationId));
+    Map<String, Object> row = formations.attestation(jeuneId, formationId);
     if (row == null) throw AppException.notFound("Ce jeune n'est pas inscrit à cette formation.");
     if (!"Certifié".equals(row.get("statutFinal"))) throw AppException.conflict("L'attestation est délivrée aux jeunes certifiés, après la clôture de la session.");
     String numero = "ATT-" + row.get("year") + "-" + Db.str(row, "inscriptionId").replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);

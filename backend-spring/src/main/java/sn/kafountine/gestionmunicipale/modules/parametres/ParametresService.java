@@ -15,15 +15,9 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
-/** Paramètres : tarifs, pénalités, permissions et sauvegardes (ParametresService côté Node). */
+/** Paramètres : tarifs, pénalités, permissions et sauvegardes ; SQL dans {@link ParametresRepository} et {@link BackupStore}. */
 @Service
 public class ParametresService {
-  private static final String SELECT_TARIFF = """
-      SELECT i."id", c."id" AS "categoryId", c."nom" AS "categorie", i."nom", i."tarif" AS "montant", i."unite",
-             c."description" AS "description", i."isActive" AS "actif", i."createdAt", i."updatedAt"
-      FROM "MunicipalTariffItem" i
-      INNER JOIN "MunicipalTariffCategory" c ON c."id" = i."categoryId"
-      """;
   private static final List<String> PERMISSION_MODULES = List.of("Dashboard", "Contribuables", "Recettes", "Taxes", "Utilisateurs", "Audit", "Budget",
       "État civil", "Urbanisme", "Marché", "Motos", "Formations", "Quai de pêche", "Paramètres");
   private static final Map<String, List<String>> ROLE_MODULES = new LinkedHashMap<>();
@@ -35,12 +29,12 @@ public class ParametresService {
     ROLE_MODULES.put("SUPER_ADMIN", null);
   }
 
-  private final Db db;
+  private final ParametresRepository parametres;
   private final BackupStore backups;
   private final AuditTrail auditTrail;
 
-  public ParametresService(Db db, BackupStore backups, AuditTrail auditTrail) {
-    this.db = db;
+  public ParametresService(ParametresRepository parametres, BackupStore backups, AuditTrail auditTrail) {
+    this.parametres = parametres;
     this.backups = backups;
     this.auditTrail = auditTrail;
   }
@@ -53,25 +47,22 @@ public class ParametresService {
 
   public List<Map<String, Object>> listTariffs() {
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_TARIFF + " ORDER BY c.\"sortOrder\" ASC, i.\"sortOrder\" ASC, i.\"nom\" ASC")) result.add(tariffView(row));
+    for (Map<String, Object> row : parametres.tarifs()) result.add(tariffView(row));
     return result;
   }
 
   private Map<String, Object> findTariff(String id) {
-    return db.one(SELECT_TARIFF + " WHERE i.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return parametres.tarif(id);
   }
 
   private String findOrCreateCategory(String label) {
     String normalized = label.strip();
-    Map<String, Object> byName = db.one("SELECT \"id\", \"nom\" FROM \"MunicipalTariffCategory\" WHERE LOWER(\"nom\") = LOWER(:nom) LIMIT 1", Db.params("nom", normalized));
-    if (byName != null) return Db.str(byName, "id");
+    String existante = parametres.idCategorieParNom(normalized);
+    if (existante != null) return existante;
     String slug = Js.slugify(normalized);
     String id = slug.isEmpty() ? Db.uuid() : slug;
-    if (db.one("SELECT \"id\", \"nom\" FROM \"MunicipalTariffCategory\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id)) != null) return id;
-    Map<String, Object> max = db.one("SELECT MAX(\"sortOrder\")::int AS \"max\" FROM \"MunicipalTariffCategory\"", Db.params());
-    int sortOrder = (max == null || max.get("max") == null ? -1 : (int) Db.num(max, "max")) + 1;
-    db.update("INSERT INTO \"MunicipalTariffCategory\" (\"id\", \"nom\", \"sortOrder\", \"isActive\", \"createdAt\", \"updatedAt\")"
-        + " VALUES (:id, :nom, :sortOrder, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", Db.params("id", id, "nom", normalized, "sortOrder", sortOrder));
+    if (parametres.categorieExiste(id)) return id;
+    parametres.insererCategorie(id, normalized);
     return id;
   }
 
@@ -88,12 +79,7 @@ public class ParametresService {
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
     String categoryId = findOrCreateCategory(categorie);
     String itemId = Db.uuid();
-    Map<String, Object> max = db.one("SELECT MAX(\"sortOrder\")::int AS \"max\" FROM \"MunicipalTariffItem\" WHERE \"categoryId\" = :id", Db.params("id", categoryId));
-    int sortOrder = (max == null || max.get("max") == null ? -1 : (int) Db.num(max, "max")) + 1;
-    db.update("""
-        INSERT INTO "MunicipalTariffItem" ("id", "categoryId", "nom", "tarif", "unite", "calcul", "legalSource", "effectiveDate", "sortOrder", "isActive", "createdAt", "updatedAt")
-        VALUES (:id, :categoryId, :nom, :montant, :unite, NULL, NULL, NULL, :sortOrder, :actif, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        """, Db.params("id", itemId, "categoryId", categoryId, "nom", nom, "montant", montant, "unite", unite, "sortOrder", sortOrder, "actif", actif));
+    parametres.insererTarif(itemId, new ParametresRepository.Tarif(categoryId, nom, montant, unite, actif));
     Map<String, Object> row = findTariff(itemId);
     auditTrail.record(actor, "Création tarif", "Parametres", "Tarif " + row.get("nom") + " cree dans " + row.get("categorie"));
     return tariffView(row);
@@ -113,13 +99,9 @@ public class ParametresService {
       String trimmed = input.description() == null ? "" : input.description().strip();
       description = trimmed.isEmpty() ? null : trimmed;
     }
-    db.update("UPDATE \"MunicipalTariffCategory\" SET \"description\" = :description, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id",
-        Db.params("description", description, "id", categoryId));
-    db.update("""
-        UPDATE "MunicipalTariffItem" SET "categoryId" = :categoryId, "nom" = :nom, "tarif" = :montant, "unite" = :unite, "isActive" = :actif,
-          "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = :id
-        """, Db.params("id", id, "categoryId", categoryId, "nom", truthy(input.nom()) ? input.nom().strip() : existing.get("nom"), "montant", montant,
-        "unite", truthy(input.unite()) ? input.unite().strip() : existing.get("unite"), "actif", input.actif() == null ? existing.get("actif") : input.actif()));
+    parametres.changerDescriptionCategorie(categoryId, description);
+    parametres.modifierTarif(id, new ParametresRepository.Tarif(categoryId, truthy(input.nom()) ? input.nom().strip() : existing.get("nom"), montant,
+        truthy(input.unite()) ? input.unite().strip() : existing.get("unite"), input.actif() == null ? existing.get("actif") : input.actif()));
     Map<String, Object> row = findTariff(id);
     auditTrail.record(actor, "Mise a jour tarif", "Parametres", "Tarif " + row.get("nom") + " mis a jour");
     return tariffView(row);
@@ -129,7 +111,7 @@ public class ParametresService {
   public void deleteTariff(Actor actor, String id) {
     Map<String, Object> existing = findTariff(id);
     if (existing == null) throw AppException.notFound("Tarif introuvable.");
-    db.update("DELETE FROM \"MunicipalTariffItem\" WHERE \"id\" = :id", Db.params("id", id));
+    parametres.supprimerTarif(id);
     auditTrail.record(actor, "Suppression tarif", "Parametres", "Tarif " + existing.get("nom") + " supprime", "warning");
   }
 
@@ -137,12 +119,12 @@ public class ParametresService {
 
   public List<Map<String, Object>> listPenalties() {
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list("SELECT * FROM \"AppSettingPenalty\" ORDER BY \"type\" ASC")) result.add(penaltyView(row));
+    for (Map<String, Object> row : parametres.penalites()) result.add(penaltyView(row));
     return result;
   }
 
   private Map<String, Object> findPenalty(String id) {
-    return db.one("SELECT * FROM \"AppSettingPenalty\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id));
+    return parametres.penalite(id);
   }
 
   public record PenaltyInput(String type, String description, boolean descriptionProvided, Double montant, String delai, Boolean actif) {}
@@ -154,11 +136,8 @@ public class ParametresService {
     String delai = input.delai() == null ? "" : input.delai().strip();
     if (type.isEmpty() || delai.isEmpty()) throw AppException.validation("Le type et le délai sont requis.");
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
-    Map<String, Object> row = db.one("""
-        INSERT INTO "AppSettingPenalty" ("id", "type", "description", "montant", "delai", "actif", "createdAt", "updatedAt")
-        VALUES (:id, :type, :description, :montant, :delai, :actif, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *
-        """, Db.params("id", Db.uuid(), "type", type, "description", truthy(input.description()) ? input.description().strip() : null, "montant", montant,
-        "delai", delai, "actif", input.actif() == null || input.actif()));
+    Map<String, Object> row = parametres.insererPenalite(Db.uuid(), new ParametresRepository.Penalite(type,
+        truthy(input.description()) ? input.description().strip() : null, montant, delai, input.actif() == null || input.actif()));
     auditTrail.record(actor, "Création pénalité", "Paramètres", "Pénalité " + row.get("type") + " créée");
     return penaltyView(row);
   }
@@ -176,11 +155,9 @@ public class ParametresService {
       String trimmed = input.description() == null ? "" : input.description().strip();
       description = trimmed.isEmpty() ? null : trimmed;
     }
-    Map<String, Object> row = db.one("""
-        UPDATE "AppSettingPenalty" SET "type" = :type, "description" = :description, "montant" = :montant, "delai" = :delai, "actif" = :actif,
-          "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = :id RETURNING *
-        """, Db.params("id", id, "type", truthy(input.type()) ? input.type().strip() : existing.get("type"), "description", description, "montant", montant,
-        "delai", truthy(input.delai()) ? input.delai().strip() : existing.get("delai"), "actif", input.actif() == null ? existing.get("actif") : input.actif()));
+    Map<String, Object> row = parametres.modifierPenalite(id, new ParametresRepository.Penalite(
+        truthy(input.type()) ? input.type().strip() : existing.get("type"), description, montant,
+        truthy(input.delai()) ? input.delai().strip() : existing.get("delai"), input.actif() == null ? existing.get("actif") : input.actif()));
     auditTrail.record(actor, "Mise à jour pénalité", "Paramètres", "Pénalité " + row.get("type") + " mise à jour");
     return penaltyView(row);
   }
@@ -189,7 +166,7 @@ public class ParametresService {
   public void deletePenalty(Actor actor, String id) {
     Map<String, Object> existing = findPenalty(id);
     if (existing == null) throw AppException.notFound("Pénalité introuvable.");
-    db.update("DELETE FROM \"AppSettingPenalty\" WHERE \"id\" = :id", Db.params("id", id));
+    parametres.supprimerPenalite(id);
     auditTrail.record(actor, "Suppression pénalité", "Paramètres", "Pénalité " + existing.get("type") + " supprimée", "warning");
   }
 
@@ -197,49 +174,29 @@ public class ParametresService {
 
   /** Valeurs par défaut des anciennes tables de paramètres, créées avant la première sauvegarde. */
   private void ensureDefaults() {
-    if (db.count("SELECT COUNT(*)::bigint AS count FROM \"AppSettingTariff\"", Db.params()) == 0) {
+    if (parametres.anciensTarifsVides()) {
       String[][] tariffs = {
           {"État Civil", "Extrait de naissance", "1000", "FCFA", "Délivrance standard d’un extrait"},
           {"Urbanisme", "Permis de construire", "600000", "FCFA", "Instruction complète du permis"},
           {"Marché", "Occupation place mensuelle", "5000", "FCFA/mois", "Place standard marché central"},
           {"Transport", "Licence moto-taxi", "1000", "FCFA/mois", "Paiement mensuel moto-taxi"}};
-      insertDefaults("AppSettingTariff", "\"categorie\", \"nom\", \"montant\", \"unite\", \"description\"", tariffs);
+      parametres.insererAnciensTarifs(tariffs);
     }
-    if (db.count("SELECT COUNT(*)::bigint AS count FROM \"AppSettingPenalty\"", Db.params()) == 0) {
+    if (parametres.penalitesVides()) {
       String[][] penalties = {
           {"Retard paiement marché", "Majoration appliquée après échéance mensuelle", "1500", "5 jours après échéance"},
           {"Retard dossier urbanisme", "Frais complémentaires en cas de dossier incomplet prolongé", "5000", "10 jours après notification"},
           {"Retard moto-taxi", "Pénalité standard de régularisation", "10000", "Immédiatement après échéance"}};
-      insertDefaults("AppSettingPenalty", "\"type\", \"description\", \"montant\", \"delai\"", penalties);
+      parametres.insererPenalitesParDefaut(penalties);
     }
-    if (db.count("SELECT COUNT(*)::bigint AS count FROM \"AppSettingPermission\"", Db.params()) == 0) {
+    if (parametres.permissionsVides()) {
       for (String module : PERMISSION_MODULES) {
         for (var entry : ROLE_MODULES.entrySet()) {
           boolean enabled = entry.getValue() == null || entry.getValue().contains(module);
-          db.update("INSERT INTO \"AppSettingPermission\" (\"id\", \"module\", \"role\", \"enabled\", \"createdAt\", \"updatedAt\")"
-              + " VALUES (:id, :module, :role, :enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", Db.params("id", Db.uuid(), "module", module, "role", entry.getKey(), "enabled", enabled));
+          parametres.insererPermission(module, entry.getKey(), enabled);
         }
       }
     }
-  }
-
-  /** Les montants (3e valeur) sont numériques ; la colonne « actif » vaut true. */
-  private void insertDefaults(String table, String columns, String[][] rows) {
-    StringBuilder sql = new StringBuilder("INSERT INTO \"" + table + "\" (\"id\", " + columns + ", \"actif\", \"createdAt\", \"updatedAt\") VALUES ");
-    org.springframework.jdbc.core.namedparam.MapSqlParameterSource params = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource();
-    for (int r = 0; r < rows.length; r++) {
-      if (r > 0) sql.append(", ");
-      sql.append("(:id").append(r);
-      params.addValue("id" + r, Db.uuid());
-      for (int c = 0; c < rows[r].length; c++) {
-        String name = "v" + r + "_" + c;
-        sql.append(", :").append(name);
-        boolean amount = table.equals("AppSettingTariff") ? c == 2 : c == 2;
-        params.addValue(name, amount ? (Object) Integer.parseInt(rows[r][c]) : rows[r][c]);
-      }
-      sql.append(", true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
-    }
-    db.update(sql.toString(), params);
   }
 
   public List<Map<String, Object>> listBackups() {

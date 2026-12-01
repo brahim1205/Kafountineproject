@@ -16,6 +16,25 @@ public class ParametresRepository {
       INNER JOIN "MunicipalTariffCategory" c ON c."id" = i."categoryId"
       """;
 
+  /** Tarif officiel tel que lu en base, avec le nom et la description de sa catégorie. */
+  public record TarifOfficiel(String id, String categoryId, String categorie, String nom, double montant, String unite, String description,
+      Boolean actif) {
+    static TarifOfficiel depuis(Map<String, Object> r) {
+      if (r == null) return null;
+      return new TarifOfficiel(Db.str(r, "id"), Db.str(r, "categoryId"), Db.str(r, "categorie"), Db.str(r, "nom"), Db.num(r, "montant"),
+          Db.str(r, "unite"), Db.str(r, "description"), r.get("actif") instanceof Boolean b ? b : null);
+    }
+  }
+
+  /** Pénalité du barème. */
+  public record PenaliteBareme(String id, String type, String description, double montant, String delai, Boolean actif) {
+    static PenaliteBareme depuis(Map<String, Object> r) {
+      if (r == null) return null;
+      return new PenaliteBareme(Db.str(r, "id"), Db.str(r, "type"), Db.str(r, "description"), Db.num(r, "montant"), Db.str(r, "delai"),
+          r.get("actif") instanceof Boolean b ? b : null);
+    }
+  }
+
   public record Tarif(String categoryId, Object nom, double montant, Object unite, Object actif) {}
 
   public record Penalite(Object type, Object description, double montant, Object delai, Object actif) {}
@@ -28,12 +47,12 @@ public class ParametresRepository {
 
   // --- Tarifs ------------------------------------------------------------------------------------
 
-  public List<Map<String, Object>> tarifs() {
-    return db.list(SELECT_TARIFF + " ORDER BY c.\"sortOrder\" ASC, i.\"sortOrder\" ASC, i.\"nom\" ASC");
+  public List<TarifOfficiel> tarifs() {
+    return db.list(SELECT_TARIFF + " ORDER BY c.\"sortOrder\" ASC, i.\"sortOrder\" ASC, i.\"nom\" ASC").stream().map(TarifOfficiel::depuis).toList();
   }
 
-  public Map<String, Object> tarif(String id) {
-    return db.one(SELECT_TARIFF + " WHERE i.\"id\" = :id LIMIT 1", Db.params("id", id));
+  public TarifOfficiel tarif(String id) {
+    return TarifOfficiel.depuis(db.one(SELECT_TARIFF + " WHERE i.\"id\" = :id LIMIT 1", Db.params("id", id)));
   }
 
   /** Id de la catégorie de ce nom (sans tenir compte de la casse), null si elle n'existe pas. */
@@ -84,26 +103,26 @@ public class ParametresRepository {
 
   // --- Pénalités ---------------------------------------------------------------------------------
 
-  public List<Map<String, Object>> penalites() {
-    return db.list("SELECT * FROM \"AppSettingPenalty\" ORDER BY \"type\" ASC");
+  public List<PenaliteBareme> penalites() {
+    return db.list("SELECT * FROM \"AppSettingPenalty\" ORDER BY \"type\" ASC").stream().map(PenaliteBareme::depuis).toList();
   }
 
-  public Map<String, Object> penalite(String id) {
-    return db.one("SELECT * FROM \"AppSettingPenalty\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id));
+  public PenaliteBareme penalite(String id) {
+    return PenaliteBareme.depuis(db.one("SELECT * FROM \"AppSettingPenalty\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id)));
   }
 
-  public Map<String, Object> insererPenalite(String id, Penalite p) {
-    return db.one("""
+  public PenaliteBareme insererPenalite(String id, Penalite p) {
+    return PenaliteBareme.depuis(db.one("""
         INSERT INTO "AppSettingPenalty" ("id", "type", "description", "montant", "delai", "actif", "createdAt", "updatedAt")
         VALUES (:id, :type, :description, :montant, :delai, :actif, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *
-        """, Db.params("id", id, "type", p.type(), "description", p.description(), "montant", p.montant(), "delai", p.delai(), "actif", p.actif()));
+        """, Db.params("id", id, "type", p.type(), "description", p.description(), "montant", p.montant(), "delai", p.delai(), "actif", p.actif())));
   }
 
-  public Map<String, Object> modifierPenalite(String id, Penalite p) {
-    return db.one("""
+  public PenaliteBareme modifierPenalite(String id, Penalite p) {
+    return PenaliteBareme.depuis(db.one("""
         UPDATE "AppSettingPenalty" SET "type" = :type, "description" = :description, "montant" = :montant, "delai" = :delai, "actif" = :actif,
           "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = :id RETURNING *
-        """, Db.params("id", id, "type", p.type(), "description", p.description(), "montant", p.montant(), "delai", p.delai(), "actif", p.actif()));
+        """, Db.params("id", id, "type", p.type(), "description", p.description(), "montant", p.montant(), "delai", p.delai(), "actif", p.actif())));
   }
 
   public void supprimerPenalite(String id) {

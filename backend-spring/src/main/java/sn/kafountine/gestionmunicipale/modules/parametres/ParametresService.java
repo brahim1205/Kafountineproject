@@ -46,11 +46,11 @@ public class ParametresService {
 
   public List<ParametresVues.Tarif> listTariffs() {
     List<ParametresVues.Tarif> result = new ArrayList<>();
-    for (Map<String, Object> row : parametres.tarifs()) result.add(ParametresVues.tarif(row));
+    for (ParametresRepository.TarifOfficiel row : parametres.tarifs()) result.add(ParametresVues.tarif(row));
     return result;
   }
 
-  private Map<String, Object> findTariff(String id) {
+  private ParametresRepository.TarifOfficiel findTariff(String id) {
     return parametres.tarif(id);
   }
 
@@ -79,50 +79,50 @@ public class ParametresService {
     String categoryId = findOrCreateCategory(categorie);
     String itemId = Db.uuid();
     parametres.insererTarif(itemId, new ParametresRepository.Tarif(categoryId, nom, montant, unite, actif));
-    Map<String, Object> row = findTariff(itemId);
-    auditTrail.record(actor, "Création tarif", "Parametres", "Tarif " + row.get("nom") + " cree dans " + row.get("categorie"));
+    ParametresRepository.TarifOfficiel row = findTariff(itemId);
+    auditTrail.record(actor, "Création tarif", "Parametres", "Tarif " + row.nom() + " cree dans " + row.categorie());
     return ParametresVues.tarif(row);
   }
 
   @Transactional
   public ParametresVues.Tarif updateTariff(Actor actor, String id, TariffInput input) {
-    Map<String, Object> existing = findTariff(id);
+    ParametresRepository.TarifOfficiel existing = findTariff(id);
     if (existing == null) throw AppException.notFound("Tarif introuvable.");
-    double montant = input.montant() == null ? Db.num(existing, "montant") : input.montant();
+    double montant = input.montant() == null ? existing.montant() : input.montant();
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
-    String categoryId = findOrCreateCategory(truthy(input.categorie()) ? input.categorie().strip() : Db.str(existing, "categorie"));
+    String categoryId = findOrCreateCategory(truthy(input.categorie()) ? input.categorie().strip() : existing.categorie());
     Object description;
     if (!input.descriptionProvided()) {
-      description = existing.get("description");
+      description = existing.description();
     } else {
       String trimmed = input.description() == null ? "" : input.description().strip();
       description = trimmed.isEmpty() ? null : trimmed;
     }
     parametres.changerDescriptionCategorie(categoryId, description);
-    parametres.modifierTarif(id, new ParametresRepository.Tarif(categoryId, truthy(input.nom()) ? input.nom().strip() : existing.get("nom"), montant,
-        truthy(input.unite()) ? input.unite().strip() : existing.get("unite"), input.actif() == null ? existing.get("actif") : input.actif()));
-    Map<String, Object> row = findTariff(id);
-    auditTrail.record(actor, "Mise a jour tarif", "Parametres", "Tarif " + row.get("nom") + " mis a jour");
+    parametres.modifierTarif(id, new ParametresRepository.Tarif(categoryId, truthy(input.nom()) ? input.nom().strip() : existing.nom(), montant,
+        truthy(input.unite()) ? input.unite().strip() : existing.unite(), input.actif() == null ? existing.actif() : input.actif()));
+    ParametresRepository.TarifOfficiel row = findTariff(id);
+    auditTrail.record(actor, "Mise a jour tarif", "Parametres", "Tarif " + row.nom() + " mis a jour");
     return ParametresVues.tarif(row);
   }
 
   @Transactional
   public void deleteTariff(Actor actor, String id) {
-    Map<String, Object> existing = findTariff(id);
+    ParametresRepository.TarifOfficiel existing = findTariff(id);
     if (existing == null) throw AppException.notFound("Tarif introuvable.");
     parametres.supprimerTarif(id);
-    auditTrail.record(actor, "Suppression tarif", "Parametres", "Tarif " + existing.get("nom") + " supprime", "warning");
+    auditTrail.record(actor, "Suppression tarif", "Parametres", "Tarif " + existing.nom() + " supprime", "warning");
   }
 
   // --- Pénalités ---------------------------------------------------------------------------------
 
   public List<ParametresVues.Penalite> listPenalties() {
     List<ParametresVues.Penalite> result = new ArrayList<>();
-    for (Map<String, Object> row : parametres.penalites()) result.add(ParametresVues.penalite(row));
+    for (ParametresRepository.PenaliteBareme row : parametres.penalites()) result.add(ParametresVues.penalite(row));
     return result;
   }
 
-  private Map<String, Object> findPenalty(String id) {
+  private ParametresRepository.PenaliteBareme findPenalty(String id) {
     return parametres.penalite(id);
   }
 
@@ -135,38 +135,38 @@ public class ParametresService {
     String delai = input.delai() == null ? "" : input.delai().strip();
     if (type.isEmpty() || delai.isEmpty()) throw AppException.validation("Le type et le délai sont requis.");
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
-    Map<String, Object> row = parametres.insererPenalite(Db.uuid(), new ParametresRepository.Penalite(type,
+    ParametresRepository.PenaliteBareme row = parametres.insererPenalite(Db.uuid(), new ParametresRepository.Penalite(type,
         truthy(input.description()) ? input.description().strip() : null, montant, delai, input.actif() == null || input.actif()));
-    auditTrail.record(actor, "Création pénalité", "Paramètres", "Pénalité " + row.get("type") + " créée");
+    auditTrail.record(actor, "Création pénalité", "Paramètres", "Pénalité " + row.type() + " créée");
     return ParametresVues.penalite(row);
   }
 
   @Transactional
   public ParametresVues.Penalite updatePenalty(Actor actor, String id, PenaltyInput input) {
-    Map<String, Object> existing = findPenalty(id);
+    ParametresRepository.PenaliteBareme existing = findPenalty(id);
     if (existing == null) throw AppException.notFound("Pénalité introuvable.");
-    double montant = input.montant() == null ? Db.num(existing, "montant") : input.montant();
+    double montant = input.montant() == null ? existing.montant() : input.montant();
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
     Object description;
     if (!input.descriptionProvided()) {
-      description = existing.get("description");
+      description = existing.description();
     } else {
       String trimmed = input.description() == null ? "" : input.description().strip();
       description = trimmed.isEmpty() ? null : trimmed;
     }
-    Map<String, Object> row = parametres.modifierPenalite(id, new ParametresRepository.Penalite(
-        truthy(input.type()) ? input.type().strip() : existing.get("type"), description, montant,
-        truthy(input.delai()) ? input.delai().strip() : existing.get("delai"), input.actif() == null ? existing.get("actif") : input.actif()));
-    auditTrail.record(actor, "Mise à jour pénalité", "Paramètres", "Pénalité " + row.get("type") + " mise à jour");
+    ParametresRepository.PenaliteBareme row = parametres.modifierPenalite(id, new ParametresRepository.Penalite(
+        truthy(input.type()) ? input.type().strip() : existing.type(), description, montant,
+        truthy(input.delai()) ? input.delai().strip() : existing.delai(), input.actif() == null ? existing.actif() : input.actif()));
+    auditTrail.record(actor, "Mise à jour pénalité", "Paramètres", "Pénalité " + row.type() + " mise à jour");
     return ParametresVues.penalite(row);
   }
 
   @Transactional
   public void deletePenalty(Actor actor, String id) {
-    Map<String, Object> existing = findPenalty(id);
+    ParametresRepository.PenaliteBareme existing = findPenalty(id);
     if (existing == null) throw AppException.notFound("Pénalité introuvable.");
     parametres.supprimerPenalite(id);
-    auditTrail.record(actor, "Suppression pénalité", "Paramètres", "Pénalité " + existing.get("type") + " supprimée", "warning");
+    auditTrail.record(actor, "Suppression pénalité", "Paramètres", "Pénalité " + existing.type() + " supprimée", "warning");
   }
 
   // --- Sauvegardes -------------------------------------------------------------------------------
@@ -200,7 +200,7 @@ public class ParametresService {
 
   public List<ParametresVues.Sauvegarde> listBackups() {
     List<ParametresVues.Sauvegarde> result = new ArrayList<>();
-    for (Map<String, Object> row : backups.list()) result.add(ParametresVues.sauvegarde(row));
+    for (BackupStore.Sauvegarde row : backups.list()) result.add(ParametresVues.sauvegarde(row));
     return result;
   }
 
@@ -208,21 +208,21 @@ public class ParametresService {
     ensureDefaults();
     String iso = JacksonConfig.iso(Instant.now());
     String filename = "backup-" + iso.replaceAll("[:.]", "-").replaceFirst("T", "_").replaceFirst("Z", "") + ".json";
-    Map<String, Object> row = backups.create(filename);
+    BackupStore.Sauvegarde row = backups.create(filename);
     auditTrail.record(actor, "Création sauvegarde", "Backups", "Sauvegarde " + filename + " créée");
     return ParametresVues.sauvegarde(row);
   }
 
   public void restoreBackup(Actor actor, String filename) {
     if (filename == null || filename.isEmpty()) throw AppException.validation("Le nom du fichier de sauvegarde est requis.");
-    Map<String, Object> backup = backups.findByFilename(filename);
+    BackupStore.Sauvegarde backup = backups.findByFilename(filename);
     if (backup == null) throw AppException.notFound("Sauvegarde introuvable.");
     backups.restore(backup);
     auditTrail.record(actor, "Restauration sauvegarde", "Backups", "Restauration effectuée depuis " + filename, "warning");
   }
 
-  public Map<String, Object> getBackup(String filename) {
-    Map<String, Object> backup = backups.findByFilename(filename);
+  public BackupStore.Sauvegarde getBackup(String filename) {
+    BackupStore.Sauvegarde backup = backups.findByFilename(filename);
     if (backup == null) throw AppException.notFound("Sauvegarde introuvable.");
     return backup;
   }

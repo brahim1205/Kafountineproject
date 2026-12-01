@@ -25,31 +25,32 @@ public class ContribuableService {
     this.auditTrail = auditTrail;
   }
 
-  public Map<String, Object> findById(String id) {
+  private Map<String, Object> findById(String id) {
     return contribuables.parId(id);
   }
 
-  public Map<String, Object> findByNin(String nin) {
+  private Map<String, Object> findByNin(String nin) {
     return contribuables.parNin(nin);
   }
 
-  public Map<String, Object> findByTelephone(String telephone) {
+  private Map<String, Object> findByTelephone(String telephone) {
     return contribuables.parTelephone(telephone);
   }
 
-  public Map<String, Object> checkTelephone(String telephone) {
+  public ContribuableVues.Telephone checkTelephone(String telephone) {
     Map<String, Object> contribuable = findByTelephone(telephone);
-    return Api.map("exists", contribuable != null, "contribuable", contribuable);
+    return new ContribuableVues.Telephone(contribuable != null, ContribuableVues.contribuable(contribuable));
   }
 
-  public Map<String, Object> list(String search, Boolean isActive, int page, int limit) {
-    List<Map<String, Object>> data = contribuables.page(search, isActive, limit, (long) (page - 1) * limit);
+  public ContribuableVues.Page list(String search, Boolean isActive, int page, int limit) {
+    List<ContribuableVues.Contribuable> data = contribuables.page(search, isActive, limit, (long) (page - 1) * limit).stream()
+        .map(ContribuableVues::contribuable).toList();
     long total = contribuables.compter(search, isActive);
-    return Api.map("data", data, "meta", Api.map("page", page, "limit", limit, "total", total));
+    return new ContribuableVues.Page(data, Api.map("page", page, "limit", limit, "total", total));
   }
 
   @Transactional
-  public Map<String, Object> create(Map<String, Object> input) {
+  public ContribuableVues.Contribuable create(Map<String, Object> input) {
     String nin = input.get("nin") == null || input.get("nin").toString().isBlank() ? null : input.get("nin").toString().strip();
     String telephone = (String) input.get("telephone");
     if (nin != null && findByNin(nin) != null) {
@@ -75,7 +76,7 @@ public class ContribuableService {
     valeurs.put("montantImpot", input.get("montantImpot") == null ? 0.0 : input.get("montantImpot"));
     valeurs.put("isActive", !Boolean.FALSE.equals(input.get("isActive")));
     contribuables.inserer(valeurs, Instant.now());
-    return findById(id);
+    return ContribuableVues.contribuable(findById(id));
   }
 
   private static Object blankToNull(Object value) {
@@ -93,7 +94,7 @@ public class ContribuableService {
       "typeContribuable", "zone", "montantImpot", "isActive");
 
   @Transactional
-  public Map<String, Object> update(String id, Map<String, Object> input) {
+  public ContribuableVues.Contribuable update(String id, Map<String, Object> input) {
     Map<String, Object> existing = findById(id);
     if (existing == null) throw AppException.notFound("Contribuable introuvable");
     Object nin = input.get("nin");
@@ -113,7 +114,7 @@ public class ContribuableService {
     Object dateNaiss = input.get("dateNaiss");
     if (dateNaiss != null && !dateNaiss.toString().isEmpty()) changes.put("dateNaiss", date(dateNaiss.toString()));
     contribuables.modifier(id, changes, Instant.now());
-    return findById(id);
+    return ContribuableVues.contribuable(findById(id));
   }
 
   private static String plural(long count, String singular, String pluralForm) {

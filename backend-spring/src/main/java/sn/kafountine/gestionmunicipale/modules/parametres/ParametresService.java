@@ -11,7 +11,6 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
@@ -45,9 +44,9 @@ public class ParametresService {
 
   // --- Tarifs ------------------------------------------------------------------------------------
 
-  public List<Map<String, Object>> listTariffs() {
-    List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : parametres.tarifs()) result.add(tariffView(row));
+  public List<ParametresVues.Tarif> listTariffs() {
+    List<ParametresVues.Tarif> result = new ArrayList<>();
+    for (Map<String, Object> row : parametres.tarifs()) result.add(ParametresVues.tarif(row));
     return result;
   }
 
@@ -69,7 +68,7 @@ public class ParametresService {
   public record TariffInput(String categorie, String nom, Double montant, String unite, String description, boolean descriptionProvided, Boolean actif) {}
 
   @Transactional
-  public Map<String, Object> createTariff(Actor actor, TariffInput input) {
+  public ParametresVues.Tarif createTariff(Actor actor, TariffInput input) {
     String categorie = input.categorie() == null ? "" : input.categorie().strip();
     String nom = input.nom() == null ? "" : input.nom().strip();
     double montant = input.montant() == null ? 0 : input.montant();
@@ -82,11 +81,11 @@ public class ParametresService {
     parametres.insererTarif(itemId, new ParametresRepository.Tarif(categoryId, nom, montant, unite, actif));
     Map<String, Object> row = findTariff(itemId);
     auditTrail.record(actor, "Création tarif", "Parametres", "Tarif " + row.get("nom") + " cree dans " + row.get("categorie"));
-    return tariffView(row);
+    return ParametresVues.tarif(row);
   }
 
   @Transactional
-  public Map<String, Object> updateTariff(Actor actor, String id, TariffInput input) {
+  public ParametresVues.Tarif updateTariff(Actor actor, String id, TariffInput input) {
     Map<String, Object> existing = findTariff(id);
     if (existing == null) throw AppException.notFound("Tarif introuvable.");
     double montant = input.montant() == null ? Db.num(existing, "montant") : input.montant();
@@ -104,7 +103,7 @@ public class ParametresService {
         truthy(input.unite()) ? input.unite().strip() : existing.get("unite"), input.actif() == null ? existing.get("actif") : input.actif()));
     Map<String, Object> row = findTariff(id);
     auditTrail.record(actor, "Mise a jour tarif", "Parametres", "Tarif " + row.get("nom") + " mis a jour");
-    return tariffView(row);
+    return ParametresVues.tarif(row);
   }
 
   @Transactional
@@ -117,9 +116,9 @@ public class ParametresService {
 
   // --- Pénalités ---------------------------------------------------------------------------------
 
-  public List<Map<String, Object>> listPenalties() {
-    List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : parametres.penalites()) result.add(penaltyView(row));
+  public List<ParametresVues.Penalite> listPenalties() {
+    List<ParametresVues.Penalite> result = new ArrayList<>();
+    for (Map<String, Object> row : parametres.penalites()) result.add(ParametresVues.penalite(row));
     return result;
   }
 
@@ -130,7 +129,7 @@ public class ParametresService {
   public record PenaltyInput(String type, String description, boolean descriptionProvided, Double montant, String delai, Boolean actif) {}
 
   @Transactional
-  public Map<String, Object> createPenalty(Actor actor, PenaltyInput input) {
+  public ParametresVues.Penalite createPenalty(Actor actor, PenaltyInput input) {
     String type = input.type() == null ? "" : input.type().strip();
     double montant = input.montant() == null ? 0 : input.montant();
     String delai = input.delai() == null ? "" : input.delai().strip();
@@ -139,11 +138,11 @@ public class ParametresService {
     Map<String, Object> row = parametres.insererPenalite(Db.uuid(), new ParametresRepository.Penalite(type,
         truthy(input.description()) ? input.description().strip() : null, montant, delai, input.actif() == null || input.actif()));
     auditTrail.record(actor, "Création pénalité", "Paramètres", "Pénalité " + row.get("type") + " créée");
-    return penaltyView(row);
+    return ParametresVues.penalite(row);
   }
 
   @Transactional
-  public Map<String, Object> updatePenalty(Actor actor, String id, PenaltyInput input) {
+  public ParametresVues.Penalite updatePenalty(Actor actor, String id, PenaltyInput input) {
     Map<String, Object> existing = findPenalty(id);
     if (existing == null) throw AppException.notFound("Pénalité introuvable.");
     double montant = input.montant() == null ? Db.num(existing, "montant") : input.montant();
@@ -159,7 +158,7 @@ public class ParametresService {
         truthy(input.type()) ? input.type().strip() : existing.get("type"), description, montant,
         truthy(input.delai()) ? input.delai().strip() : existing.get("delai"), input.actif() == null ? existing.get("actif") : input.actif()));
     auditTrail.record(actor, "Mise à jour pénalité", "Paramètres", "Pénalité " + row.get("type") + " mise à jour");
-    return penaltyView(row);
+    return ParametresVues.penalite(row);
   }
 
   @Transactional
@@ -199,19 +198,19 @@ public class ParametresService {
     }
   }
 
-  public List<Map<String, Object>> listBackups() {
-    List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : backups.list()) result.add(backupView(row));
+  public List<ParametresVues.Sauvegarde> listBackups() {
+    List<ParametresVues.Sauvegarde> result = new ArrayList<>();
+    for (Map<String, Object> row : backups.list()) result.add(ParametresVues.sauvegarde(row));
     return result;
   }
 
-  public Map<String, Object> createBackup(Actor actor) {
+  public ParametresVues.Sauvegarde createBackup(Actor actor) {
     ensureDefaults();
     String iso = JacksonConfig.iso(Instant.now());
     String filename = "backup-" + iso.replaceAll("[:.]", "-").replaceFirst("T", "_").replaceFirst("Z", "") + ".json";
     Map<String, Object> row = backups.create(filename);
     auditTrail.record(actor, "Création sauvegarde", "Backups", "Sauvegarde " + filename + " créée");
-    return backupView(row);
+    return ParametresVues.sauvegarde(row);
   }
 
   public void restoreBackup(Actor actor, String filename) {
@@ -229,33 +228,4 @@ public class ParametresService {
   }
 
   // --- Vues --------------------------------------------------------------------------------------
-
-  private static Map<String, Object> tariffView(Map<String, Object> row) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("categorie", row.get("categorie"));
-    view.put("nom", row.get("nom"));
-    view.put("montant", Db.num(row, "montant"));
-    view.put("unite", row.get("unite"));
-    if (truthy(Db.str(row, "description"))) view.put("description", row.get("description"));
-    view.put("actif", row.get("actif"));
-    return view;
-  }
-
-  private static Map<String, Object> penaltyView(Map<String, Object> row) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("type", row.get("type"));
-    if (truthy(Db.str(row, "description"))) view.put("description", row.get("description"));
-    view.put("montant", Db.num(row, "montant"));
-    view.put("delai", row.get("delai"));
-    view.put("actif", row.get("actif"));
-    return view;
-  }
-
-  private static Map<String, Object> backupView(Map<String, Object> row) {
-    Instant restored = Db.date(row, "restoredAt");
-    return Api.map("filename", row.get("filename"), "size", row.get("size"), "createdAt", JacksonConfig.iso(Db.date(row, "createdAt")),
-        "restoredAt", restored == null ? null : JacksonConfig.iso(restored));
-  }
 }

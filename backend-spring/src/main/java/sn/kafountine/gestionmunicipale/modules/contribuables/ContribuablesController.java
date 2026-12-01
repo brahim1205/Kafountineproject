@@ -43,7 +43,6 @@ public class ContribuablesController {
   // Le quai de pêche cherche le payeur d'une taxe de passage ou d'un droit du quai.
   @GetMapping
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "ETAT_CIVIL", "REGISSEUR", "QUAI_PECHE"})
-  @SuppressWarnings("unchecked")
   public ResponseEntity<Map<String, Object>> list(HttpServletRequest request) {
     Input query = Input.query(request.getParameterMap());
     String search = query.str("search").max(100).optional();
@@ -54,8 +53,8 @@ public class ContribuablesController {
     query.check();
     Boolean isActive = "actif".equals(statut) ? Boolean.TRUE : "inactif".equals(statut) ? Boolean.FALSE : null;
     String trimmed = search == null || search.isBlank() ? null : search.trim();
-    Map<String, Object> result = service.list(trimmed, isActive, page, limit);
-    return Api.okWithMeta(result.get("data"), (Map<String, Object>) result.get("meta"));
+    ContribuableVues.Page result = service.list(trimmed, isActive, page, limit);
+    return Api.okWithMeta(result.data(), result.meta());
   }
 
   /** Email : « » vaut absent ; sinon 5 à 254 caractères et format valide. */

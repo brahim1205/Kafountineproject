@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
@@ -19,7 +19,7 @@ import sn.kafountine.gestionmunicipale.shared.text.Js;
  * Catalogue des taxes (PrismaTaxCatalog côté Node) : les tarifs actifs en base, sinon la nomenclature
  * municipale embarquée (municipal-tariffs.json, générée depuis municipalTariffs.ts).
  */
-@Component
+@Repository
 public class TaxCatalog {
   private static final String SQL = """
       SELECT c."id" AS "categoryId", c."nom" AS "categoryNom", c."icon" AS "categoryIcon", c."color" AS "categoryColor",

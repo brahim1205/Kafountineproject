@@ -1,11 +1,11 @@
 package sn.kafountine.gestionmunicipale.shared.domain;
 
 import java.util.Map;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Fiche résumée d'un contribuable, partagée par les modules (PrismaContribuableLookup côté Node). */
-@Component
+@Repository
 public class ContribuableLookup {
   private final Db db;
 

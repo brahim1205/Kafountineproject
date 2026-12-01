@@ -24,11 +24,11 @@ import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 @Configuration
 public class IdempotencyFilter {
   private static final String HEADER = "idempotency-key";
-  private final Db db;
+  private final IdempotencyRepository cles;
   private final JwtTokenService tokens;
 
-  public IdempotencyFilter(Db db, JwtTokenService tokens) {
-    this.db = db;
+  public IdempotencyFilter(IdempotencyRepository cles, JwtTokenService tokens) {
+    this.cles = cles;
     this.tokens = tokens;
   }
 
@@ -64,34 +64,29 @@ public class IdempotencyFilter {
           return;
         }
         String key = request.getRequestURI() + "|" + userId + "|" + request.getHeader(HEADER);
-        boolean first = db.update("""
-            INSERT INTO "IdempotencyKey" ("key") VALUES (:key) ON CONFLICT ("key") DO NOTHING
-            """, Db.params("key", key)) == 1;
+        boolean first = cles.reserver(key);
         if (!first) {
           replay(key, response);
           return;
         }
-        db.update("DELETE FROM \"IdempotencyKey\" WHERE \"createdAt\" < CURRENT_TIMESTAMP - INTERVAL '2 days'", Db.params());
+        cles.purger();
         ContentCachingResponseWrapper wrapper = new ContentCachingResponseWrapper(response);
         boolean stored = false;
         try {
           chain.doFilter(request, wrapper);
           if (wrapper.getStatus() >= 200 && wrapper.getStatus() < 300) {
-            db.update("""
-                UPDATE "IdempotencyKey" SET "status" = :status, "contentType" = :contentType, "body" = :body WHERE "key" = :key
-                """, Db.params("key", key, "status", wrapper.getStatus(), "contentType", wrapper.getContentType(),
-                "body", new String(wrapper.getContentAsByteArray(), StandardCharsets.UTF_8)));
+            cles.memoriserReponse(key, wrapper.getStatus(), wrapper.getContentType(), new String(wrapper.getContentAsByteArray(), StandardCharsets.UTF_8));
             stored = true;
           }
         } finally {
           // Un échec ne consomme pas la clé : l'opération peut être retentée.
-          if (!stored) db.update("DELETE FROM \"IdempotencyKey\" WHERE \"key\" = :key", Db.params("key", key));
+          if (!stored) cles.liberer(key);
           wrapper.copyBodyToResponse();
         }
       }
 
       private void replay(String key, HttpServletResponse response) throws IOException {
-        Map<String, Object> row = db.one("SELECT * FROM \"IdempotencyKey\" WHERE \"key\" = :key", Db.params("key", key));
+        Map<String, Object> row = cles.reponse(key);
         int status = row == null ? 0 : ((Number) row.get("status")).intValue();
         response.setCharacterEncoding("UTF-8");
         if (status == 0) {

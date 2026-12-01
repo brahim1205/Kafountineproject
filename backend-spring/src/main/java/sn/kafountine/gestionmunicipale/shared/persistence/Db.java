@@ -50,6 +50,13 @@ public class Db {
     return value;
   }
 
+  /** Paramètres nommés à partir d'une table clé → valeur ; les Instant deviennent des Timestamp. */
+  public static MapSqlParameterSource params(Map<String, ?> values) {
+    MapSqlParameterSource source = new MapSqlParameterSource();
+    values.forEach((key, value) -> source.addValue(key, value instanceof Instant instant ? Timestamp.from(instant) : value));
+    return source;
+  }
+
   public static MapSqlParameterSource params(Object... keyValues) {
     MapSqlParameterSource source = new MapSqlParameterSource();
     for (int i = 0; i + 1 < keyValues.length; i += 2) {

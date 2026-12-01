@@ -62,11 +62,11 @@ public class MarcheService {
   }
 
   /** occupantDisplay : champs du contribuable occupant (null si absent ou vide). */
-  private static void putOccupant(Map<String, Object> row, Map<String, Object> occupant) {
-    row.put("occupantNom", occupant == null ? null : emptyToNull(occupant.get("nom")));
-    row.put("occupantPrenom", occupant == null ? null : emptyToNull(occupant.get("prenom")));
-    row.put("occupantNin", occupant == null ? null : emptyToNull(occupant.get("nin")));
-    row.put("occupantTelephone", occupant == null ? null : emptyToNull(occupant.get("telephone")));
+  private static void putOccupant(Map<String, Object> row, ContribuableLookup.Resume occupant) {
+    row.put("occupantNom", occupant == null ? null : emptyToNull(occupant.nom()));
+    row.put("occupantPrenom", occupant == null ? null : emptyToNull(occupant.prenom()));
+    row.put("occupantNin", occupant == null ? null : emptyToNull(occupant.nin()));
+    row.put("occupantTelephone", occupant == null ? null : emptyToNull(occupant.telephone()));
   }
 
   public record PagePaiements(List<MarcheVues.Paiement> data, Map<String, Object> meta) {}
@@ -87,9 +87,9 @@ public class MarcheService {
     return marche.idPlaceParNumero(numeroPlace, year);
   }
 
-  private Map<String, Object> findOccupant(String occupantId) {
+  private ContribuableLookup.Resume findOccupant(String occupantId) {
     if (occupantId == null || occupantId.isEmpty()) return null;
-    Map<String, Object> occupant = contribuables.findById(occupantId);
+    ContribuableLookup.Resume occupant = contribuables.findById(occupantId);
     if (occupant == null) throw AppException.notFound("Occupant introuvable.");
     return occupant;
   }
@@ -110,9 +110,9 @@ public class MarcheService {
     if (tarif < 0) throw AppException.validation("Le tarif de la place est invalide.");
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
     if (findPlaceIdByNumero(numeroPlace, year) != null) throw AppException.conflict("Une place avec ce numéro existe déjà pour cette année.");
-    Map<String, Object> occupant = findOccupant(occupantId);
+    ContribuableLookup.Resume occupant = findOccupant(occupantId);
     Map<String, Object> row = marche.insererPlace(Db.uuid(), new MarcheRepository.Place(numeroPlace, type, zone, occupantId,
-        truthy(input.activite()) ? input.activite().strip() : null, occupant == null ? null : emptyToNull(occupant.get("telephone")),
+        truthy(input.activite()) ? input.activite().strip() : null, occupant == null ? null : emptyToNull(occupant.telephone()),
         occupantId != null ? Timestamp.from(Instant.now()) : null, tarif, periode, statut, year));
     putOccupant(row, occupant);
     auditTrail.record(actor, "Création place marché", "Marché", "Place " + row.get("numeroPlace") + " créée (" + row.get("type") + ")");
@@ -137,11 +137,11 @@ public class MarcheService {
     }
     String occupantId = !input.occupantProvided() ? Db.str(existing, "occupantId")
         : (input.occupantId() == null || input.occupantId().strip().isEmpty() ? null : input.occupantId().strip());
-    Map<String, Object> occupant = findOccupant(occupantId);
+    ContribuableLookup.Resume occupant = findOccupant(occupantId);
     boolean liberee = existing.get("occupantId") != null && occupantId == null;
     Object activite = liberee ? null : !input.activiteProvided() ? existing.get("activite")
         : (input.activite() == null || input.activite().strip().isEmpty() ? null : input.activite().strip());
-    Object telephone = liberee ? null : occupant != null && emptyToNull(occupant.get("telephone")) != null ? occupant.get("telephone") : existing.get("telephone");
+    Object telephone = liberee ? null : occupant != null && emptyToNull(occupant.telephone()) != null ? occupant.telephone() : existing.get("telephone");
     Object dateAttribution = occupantId != null ? (existing.get("dateAttribution") != null ? existing.get("dateAttribution") : Instant.now()) : null;
     Map<String, Object> row = marche.modifierPlace(placeId, new MarcheRepository.Place(nextNumero,
         truthy(input.type()) ? input.type().strip() : existing.get("type"), truthy(input.zone()) ? input.zone().strip() : existing.get("zone"),

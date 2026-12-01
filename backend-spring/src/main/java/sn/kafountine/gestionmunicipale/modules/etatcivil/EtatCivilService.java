@@ -128,7 +128,7 @@ public class EtatCivilService {
     String statut = normalizeStatus(input.statut() != null && !input.statut().isEmpty() ? input.statut() : "DELIVREE");
     String observations = input.observations() != null && !input.observations().isEmpty() ? input.observations().strip() : null;
     if (contribuableId.isEmpty() || typeDocument.isEmpty()) throw AppException.validation("Le contribuable et le type de document sont requis.");
-    Map<String, Object> contribuable = contribuables.findById(contribuableId);
+    ContribuableLookup.Resume contribuable = contribuables.findById(contribuableId);
     if (contribuable == null) throw AppException.notFound("Contribuable introuvable.");
     String[] documentType = resolveDocument(typeDocument);
     int year = Year.now().getValue();
@@ -141,13 +141,13 @@ public class EtatCivilService {
     if (recette(statut)) caisse.assertOuverte(actor.userId(), Instant.now());
     String numero = numeros.next(NumeroSequence.Series.ETAT_CIVIL, year);
     Map<String, Object> row = demandes.inserer(Db.uuid(), numero, actor.userId(), year, new EtatCivilRepository.Demande(
-        Db.str(contribuable, "id"), DocumentLabels.label(documentType[1]), exemplaires, montant, statut, observations,
+        contribuable.id(), DocumentLabels.label(documentType[1]), exemplaires, montant, statut, observations,
         input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
         recette(statut) ? Timestamp.from(Instant.now()) : null, recette(statut) ? actor.userId() : null));
-    row.put("contribuableNom", contribuable.get("nom"));
-    row.put("contribuablePrenom", contribuable.get("prenom"));
-    row.put("contribuableNin", contribuable.get("nin"));
-    row.put("contribuableTelephone", contribuable.get("telephone"));
+    row.put("contribuableNom", contribuable.nom());
+    row.put("contribuablePrenom", contribuable.prenom());
+    row.put("contribuableNin", contribuable.nin());
+    row.put("contribuableTelephone", contribuable.telephone());
     row.put("agentNom", null);
     row.put("agentPrenom", null);
     auditTrail.record(actor, "Création demande état civil", "État civil", "Demande " + row.get("numero") + " créée pour " + documentType[1]);
@@ -162,12 +162,12 @@ public class EtatCivilService {
     String nextContribuableId = input.contribuableId() != null && !input.contribuableId().isEmpty() ? input.contribuableId().strip() : Db.str(existing, "contribuableId");
     Map<String, Object> display = new LinkedHashMap<>(existing);
     if (!nextContribuableId.equals(Db.str(existing, "contribuableId"))) {
-      Map<String, Object> contribuable = contribuables.findById(nextContribuableId);
+      ContribuableLookup.Resume contribuable = contribuables.findById(nextContribuableId);
       if (contribuable == null) throw AppException.notFound("Contribuable introuvable.");
-      display.put("contribuableNom", contribuable.get("nom"));
-      display.put("contribuablePrenom", contribuable.get("prenom"));
-      display.put("contribuableNin", contribuable.get("nin"));
-      display.put("contribuableTelephone", contribuable.get("telephone"));
+      display.put("contribuableNom", contribuable.nom());
+      display.put("contribuablePrenom", contribuable.prenom());
+      display.put("contribuableNin", contribuable.nin());
+      display.put("contribuableTelephone", contribuable.telephone());
     }
     String typeDocument = input.typeDocument() != null && !input.typeDocument().isEmpty() ? DocumentLabels.label(input.typeDocument()) : Db.str(existing, "typeDocument");
     Object exemplaires = input.exemplaires() != null ? Math.max(1, input.exemplaires()) : existing.get("exemplaires");

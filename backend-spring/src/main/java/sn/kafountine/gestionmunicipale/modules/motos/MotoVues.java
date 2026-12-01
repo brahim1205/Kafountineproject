@@ -31,13 +31,12 @@ public final class MotoVues {
 
   public record Changement(Object id, Object role, Object ancien, Object nouveau, Object motif, Object par, String date) {}
 
-  private static Object orOwner(Map<String, Object> row, String driverKey, String ownerKey) {
-    Object value = row.get(driverKey);
-    return value != null && !value.toString().isEmpty() ? value : row.get(ownerKey);
+  private static String orOwner(String conducteur, String proprietaire) {
+    return conducteur != null && !conducteur.isEmpty() ? conducteur : proprietaire;
   }
 
-  private static Object orNull(Object value) {
-    return value == null || value.toString().isEmpty() ? null : value;
+  private static String orNull(String value) {
+    return value == null || value.isEmpty() ? null : value;
   }
 
   private static String iso(Instant instant) {
@@ -45,35 +44,30 @@ public final class MotoVues {
   }
 
   /** Moto vue à l'instant `now` : retard, jours de retard et somme due sont recalculés. */
-  public static Moto moto(Map<String, Object> row, Instant now) {
-    Instant prochain = Db.date(row, "prochainPaiement");
-    boolean marquee = Boolean.TRUE.equals(row.get("enRetard"));
-    boolean enRetard = MotoReglement.estEnRetard(marquee, prochain, now);
+  public static Moto moto(MotoFiche f, Instant now) {
+    Instant prochain = f.prochainPaiement();
+    boolean enRetard = MotoReglement.estEnRetard(f.enRetard(), prochain, now);
     long joursRetard = enRetard && prochain != null ? Math.max(0, Math.floorDiv(now.toEpochMilli() - prochain.toEpochMilli(), 86_400_000L)) : 0;
-    Personne proprietaire = new Personne(row.get("proprietaireId"), row.get("proprietaireNom"), row.get("proprietairePrenom"),
-        row.get("proprietaireNin"), row.get("proprietaireTelephone"), row.get("proprietaireNin"));
-    Personne conducteur = row.get("conducteurId") == null || row.get("conducteurId").toString().isEmpty() ? null
-        : new Personne(row.get("conducteurId"), orOwner(row, "conducteurNom", "proprietaireNom"), orOwner(row, "conducteurPrenom", "proprietairePrenom"),
-            orOwner(row, "conducteurNin", "proprietaireNin"), orOwner(row, "conducteurTelephone", "proprietaireTelephone"),
-            orOwner(row, "conducteurNin", "proprietaireNin"));
+    MotoFiche.Titulaires t = f.titulaires();
+    Personne proprietaire = new Personne(f.proprietaireId(), t.proprietaireNom(), t.proprietairePrenom(), t.proprietaireNin(),
+        t.proprietaireTelephone(), t.proprietaireNin());
+    Personne conducteur = f.conducteurId() == null || f.conducteurId().isEmpty() ? null
+        : new Personne(f.conducteurId(), orOwner(t.conducteurNom(), t.proprietaireNom()), orOwner(t.conducteurPrenom(), t.proprietairePrenom()),
+            orOwner(t.conducteurNin(), t.proprietaireNin()), orOwner(t.conducteurTelephone(), t.proprietaireTelephone()),
+            orOwner(t.conducteurNin(), t.proprietaireNin()));
     // Cotisations échues non payées et somme due (tarif + pénalité par mois), comme dans les statistiques.
-    int mois = enRetard ? MotoReglement.moisDus(prochain, marquee, now) : 0;
+    int mois = enRetard ? MotoReglement.moisDus(prochain, f.enRetard(), now) : 0;
     // Pénalité fixée par le règlement, quelle que soit la valeur enregistrée sur la moto.
-    return new Moto(row.get("id"), row.get("matricule"), row.get("marque"), row.get("modele"), row.get("annee"), orNull(row.get("couleur")),
-        row.get("proprietaireId"), row.get("conducteurId"), orNull(row.get("permis")), row.get("statut"), orNull(row.get("photo")),
-        proprietaire, conducteur, enRetard, MotoReglement.PENALITE_RETARD, iso(prochain), iso(Db.date(row, "dernierPaiement")), joursRetard, mois,
-        MotoReglement.montantDu(mois), null);
+    return new Moto(f.id(), f.matricule(), f.marque(), f.modele(), f.annee(), orNull(f.couleur()), f.proprietaireId(), f.conducteurId(),
+        orNull(f.permis()), f.statut(), orNull(f.photo()), proprietaire, conducteur, enRetard, MotoReglement.PENALITE_RETARD, iso(prochain),
+        iso(f.dernierPaiement()), joursRetard, mois, MotoReglement.montantDu(mois), null);
   }
 
-  /** Paiement avec sa moto (colonnes de la moto à plat dans la ligne, statut de la moto dans motoStatut). */
-  public static Paiement paiement(Map<String, Object> row, Instant now) {
-    Map<String, Object> moto = new java.util.LinkedHashMap<>(row);
-    moto.put("id", row.get("motoId"));
-    moto.put("statut", row.get("motoStatut"));
-    return new Paiement(row.get("id"), row.get("motoId"), row.get("type"), Db.num(row, "montant"), orNull(row.get("reference")), row.get("statut"),
-        iso(Db.date(row, "datePaiement")), orNull(row.get("mois")), orNull(row.get("numeroRecu")),
-        orNull(row.get("agent")) != null ? row.get("agent") : "Agent municipal", row.get("modePaiement") == null ? "ESPECE" : row.get("modePaiement"),
-        moto(moto, now));
+  /** Paiement avec sa moto. */
+  public static Paiement paiement(PaiementMoto p, Instant now) {
+    return new Paiement(p.id(), p.motoId(), p.type(), p.montant(), orNull(p.reference()), p.statut(), iso(p.datePaiement()), orNull(p.mois()),
+        orNull(p.numeroRecu()), orNull(p.agent()) != null ? p.agent() : "Agent municipal", p.modePaiement() == null ? "ESPECE" : p.modePaiement(),
+        moto(p.moto(), now));
   }
 
   public static Changement changement(Map<String, Object> row) {

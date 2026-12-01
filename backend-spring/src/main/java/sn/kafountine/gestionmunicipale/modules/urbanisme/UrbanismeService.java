@@ -119,7 +119,7 @@ public class UrbanismeService {
     String contribuableId = input.contribuableId() == null ? "" : input.contribuableId().strip();
     String type = input.type() == null ? "" : input.type().strip();
     if (contribuableId.isEmpty() || type.isEmpty()) throw AppException.validation("Le contribuable et le type de dossier d'urbanisme sont requis.");
-    Map<String, Object> contribuable = contribuables.findById(contribuableId);
+    ContribuableLookup.Resume contribuable = contribuables.findById(contribuableId);
     if (contribuable == null) throw AppException.notFound("Contribuable introuvable.");
     Type urbanismeType = resolveType(type);
     Double surface = input.surface();
@@ -138,15 +138,15 @@ public class UrbanismeService {
       throw AppException.forbidden("Un dossier déposé reste en attente : sa validation revient au régisseur.");
     }
     if (recette(statut)) caisse.assertOuverte(actor.userId(), Instant.now());
-    Map<String, Object> row = dossiers.inserer(Db.uuid(), numero, contribuable.get("id"), actor.userId(), year, new UrbanismeRepository.Dossier(
+    Map<String, Object> row = dossiers.inserer(Db.uuid(), numero, contribuable.id(), actor.userId(), year, new UrbanismeRepository.Dossier(
         urbanismeType.id(), trimmedOrNull(input.description()), surface, trimmedOrNull(input.localisation()), trimmedOrNull(input.nature()), montant,
         statut, input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
         recette(statut) ? Timestamp.from(Instant.now()) : null, recette(statut) ? actor.userId() : null));
-    row.put("contribuableNom", contribuable.get("nom"));
-    row.put("contribuablePrenom", contribuable.get("prenom"));
-    row.put("contribuableNin", contribuable.get("nin"));
-    row.put("contribuableTelephone", contribuable.get("telephone"));
-    row.put("contribuableAdresse", contribuable.get("adresse"));
+    row.put("contribuableNom", contribuable.nom());
+    row.put("contribuablePrenom", contribuable.prenom());
+    row.put("contribuableNin", contribuable.nin());
+    row.put("contribuableTelephone", contribuable.telephone());
+    row.put("contribuableAdresse", contribuable.adresse());
     row.put("agentNom", null);
     row.put("agentPrenom", null);
     auditTrail.record(actor, "Création dossier urbanisme", "Urbanisme", "Dossier " + row.get("numero") + " créé (" + urbanismeType.nom() + ")");

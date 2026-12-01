@@ -48,12 +48,15 @@ public class JacksonConfig {
         gen.writeString(ISO.format(value.toInstant()));
       }
     });
-    module.addSerializer(Double.class, new JsonSerializer<>() {
+    JsonSerializer<Double> nombre = new JsonSerializer<>() {
       @Override
       public void serialize(Double value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
         writeNumber(gen, value);
       }
-    });
+    };
+    // Double dans les Map, double dans les records (DTO) : même écriture.
+    module.addSerializer(Double.class, nombre);
+    module.addSerializer(Double.TYPE, nombre);
     module.addSerializer(BigDecimal.class, new JsonSerializer<>() {
       @Override
       public void serialize(BigDecimal value, JsonGenerator gen, SerializerProvider serializers) throws IOException {

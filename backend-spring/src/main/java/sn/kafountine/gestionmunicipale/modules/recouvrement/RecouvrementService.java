@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
-import sn.kafountine.gestionmunicipale.modules.motos.MotoService;
+import sn.kafountine.gestionmunicipale.modules.motos.MotoReglement;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
@@ -35,10 +35,10 @@ public class RecouvrementService {
     Instant now = Instant.now();
     for (Map<String, Object> row : recouvrement.motosDues(contribuableId, limit)) {
       Instant echeance = Db.date(row, "prochainPaiement");
-      int mois = MotoService.moisDus(echeance, Boolean.TRUE.equals(row.get("enRetard")), now);
+      int mois = MotoReglement.moisDus(echeance, Boolean.TRUE.equals(row.get("enRetard")), now);
       lignes.add(Api.map("type", "MOTO", "id", row.get("id"), "reference", row.get("matricule"), "libelle", mois + " mois de cotisation avec pénalité",
           "contribuableId", row.get("proprietaireId"), "contribuable", nom(row), "telephone", row.get("telephone"),
-          "montant", MotoService.montantDu(mois), "echeance", echeance == null ? null : JacksonConfig.iso(echeance)));
+          "montant", MotoReglement.montantDu(mois), "echeance", echeance == null ? null : JacksonConfig.iso(echeance)));
     }
     for (Map<String, Object> row : recouvrement.loyersDus(contribuableId, limit)) {
       lignes.add(Api.map("type", "MARCHE", "id", row.get("id"), "reference", "Place " + row.get("numeroPlace"), "libelle", "Loyer " + row.get("periode"),

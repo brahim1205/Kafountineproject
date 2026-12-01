@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import org.springframework.stereotype.Service;
-import sn.kafountine.gestionmunicipale.modules.motos.MotoService;
+import sn.kafountine.gestionmunicipale.modules.motos.MotoReglement;
 import sn.kafountine.gestionmunicipale.modules.recouvrement.RecouvrementService;
 import sn.kafountine.gestionmunicipale.modules.transactions.CategoryLabels;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
@@ -94,7 +94,8 @@ public class DashboardService {
     // Même règle que la page des motos : échéance dépassée ou retard signalé.
     List<Map<String, Object>> motos = tableau.motos(year);
     Instant now = Instant.now();
-    long enRetard = motos.stream().filter(row -> MotoService.estEnRetard(row, now)).count();
+    long enRetard = motos.stream()
+        .filter(row -> MotoReglement.estEnRetard(Boolean.TRUE.equals(row.get("enRetard")), Db.date(row, "prochainPaiement"), now)).count();
     return Api.map("totalMotos", motos.size(), "enRetard", enRetard);
   }
 

@@ -2,15 +2,16 @@ package sn.kafountine.gestionmunicipale.modules.utilisateurs;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Repository;
+import sn.kafountine.gestionmunicipale.shared.domain.Compte;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 
 /** Accès SQL aux comptes ("User"). Le mot de passe n'y circule que sous forme de hachage. */
 @Repository
 public class UtilisateurRepository {
-  public record Compte(String email, String nom, String prenom, String role, String telephone, boolean isActive) {}
+  /** Valeurs d'un compte à écrire. */
+  public record Fiche(String email, String nom, String prenom, String role, String telephone, boolean isActive) {}
 
   private final Db db;
 
@@ -18,25 +19,25 @@ public class UtilisateurRepository {
     this.db = db;
   }
 
-  public Map<String, Object> parId(String id) {
-    return db.one("SELECT * FROM \"User\" WHERE \"id\" = :id", Db.params("id", id));
+  public Compte parId(String id) {
+    return Compte.depuis(db.one("SELECT * FROM \"User\" WHERE \"id\" = :id", Db.params("id", id)));
   }
 
-  public Map<String, Object> parEmail(String email) {
-    return db.one("SELECT * FROM \"User\" WHERE \"email\" = :email", Db.params("email", email));
+  public Compte parEmail(String email) {
+    return Compte.depuis(db.one("SELECT * FROM \"User\" WHERE \"email\" = :email", Db.params("email", email)));
   }
 
   /** Comptes dont l'email, le nom, le prénom ou le téléphone contient le terme (tous si vide). */
-  public List<Map<String, Object>> rechercher(String terme) {
+  public List<Compte> rechercher(String terme) {
     String where = terme.isEmpty() ? "" : """
         WHERE "email" ILIKE :like OR "nom" ILIKE :like OR "prenom" ILIKE :like OR "telephone" ILIKE :like
         """;
     return db.list("SELECT * FROM \"User\" " + where + " ORDER BY \"role\" ASC, \"nom\" ASC, \"prenom\" ASC",
-        Db.params("like", "%" + Sql.escapeLike(terme) + "%"));
+        Db.params("like", "%" + Sql.escapeLike(terme) + "%")).stream().map(Compte::depuis).toList();
   }
 
   /** Nouveau compte actif. */
-  public void inserer(String id, Compte c, String motDePasseHache, Instant now) {
+  public void inserer(String id, Fiche c, String motDePasseHache, Instant now) {
     db.update("""
         INSERT INTO "User" ("id", "email", "password", "nom", "prenom", "role", "telephone", "isActive", "createdAt", "updatedAt")
         VALUES (:id, :email, :password, :nom, :prenom, :role, :telephone, true, :now, :now)
@@ -45,7 +46,7 @@ public class UtilisateurRepository {
   }
 
   /** Met à jour le compte ; le mot de passe n'est changé que si un hachage est fourni. */
-  public void modifier(String id, Compte c, String motDePasseHache) {
+  public void modifier(String id, Fiche c, String motDePasseHache) {
     db.update("""
         UPDATE "User" SET "email" = :email, "nom" = :nom, "prenom" = :prenom, "role" = :role, "telephone" = :telephone,
           "isActive" = :isActive, "password" = COALESCE(:password, "password"), "updatedAt" = CURRENT_TIMESTAMP

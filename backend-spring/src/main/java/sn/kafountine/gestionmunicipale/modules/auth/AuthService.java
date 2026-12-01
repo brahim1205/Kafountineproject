@@ -8,7 +8,7 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
+import sn.kafountine.gestionmunicipale.shared.domain.Compte;
 import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
 
@@ -31,24 +31,24 @@ public class AuthService {
   /** Empreinte vérifiée pour un compte inconnu, afin que le temps de réponse ne révèle pas son existence. */
   private static final String UNKNOWN_ACCOUNT_HASH = PasswordPolicy.hash(UUID.randomUUID().toString());
 
-  private static boolean active(Map<String, Object> user) {
-    return user != null && Boolean.TRUE.equals(user.get("isActive"));
+  private static boolean active(Compte user) {
+    return user != null && user.isActive();
   }
 
 
   public Tokens login(String email, String password) {
-    Map<String, Object> user = users.parEmail(email);
-    boolean passwordMatches = PasswordPolicy.matches(password, user == null ? UNKNOWN_ACCOUNT_HASH : Db.str(user, "password"));
+    Compte user = users.parEmail(email);
+    boolean passwordMatches = PasswordPolicy.matches(password, user == null ? UNKNOWN_ACCOUNT_HASH : user.motDePasse());
     if (!active(user) || !passwordMatches) {
       throw AppException.unauthorized("Identifiants invalides");
     }
     String sessionId = UUID.randomUUID().toString();
-    String userId = Db.str(user, "id");
+    String userId = user.id();
     return issue(user, userId, sessionId, sessions.generation(userId), AuthVues.utilisateur(user));
   }
 
-  private Tokens issue(Map<String, Object> user, String userId, String sessionId, long generation, AuthVues.Utilisateur view) {
-    String access = tokens.signAccessToken(userId, sessionId, Db.str(user, "role"), generation);
+  private Tokens issue(Compte user, String userId, String sessionId, long generation, AuthVues.Utilisateur view) {
+    String access = tokens.signAccessToken(userId, sessionId, user.role(), generation);
     String refresh = tokens.signRefreshToken(userId, sessionId, generation);
     sessions.save(userId, sessionId, refresh, tokens.refreshTtlSeconds());
     return new Tokens(view, access, refresh);
@@ -67,7 +67,7 @@ public class AuthService {
     String sessionId = String.valueOf(payload.get("sessionId"));
     String stored = sessions.find(userId, sessionId);
     if (stored == null || !stored.equals(refreshToken)) throw AppException.unauthorized("Refresh token invalide");
-    Map<String, Object> user = users.parId(userId);
+    Compte user = users.parId(userId);
     if (!active(user)) throw AppException.unauthorized("Utilisateur introuvable");
     return issue(user, userId, sessionId, generation, null);
   }
@@ -79,7 +79,7 @@ public class AuthService {
   }
 
   public AuthVues.Utilisateur me(String userId) {
-    Map<String, Object> user = users.parId(userId);
+    Compte user = users.parId(userId);
     if (user == null) throw AppException.notFound("Utilisateur introuvable");
     return AuthVues.utilisateur(user);
   }
@@ -89,20 +89,20 @@ public class AuthService {
     String normalized = email == null ? "" : email.trim().toLowerCase();
     String reply = "Si un compte existe avec cet email, une demande a été transmise à l’administrateur.";
     if (normalized.isEmpty()) return reply;
-    Map<String, Object> user = users.parEmail(normalized);
+    Compte user = users.parEmail(normalized);
     if (user != null) {
       Instant now = Instant.now();
       String message = "Demande de réinitialisation reçue pour " + normalized + ". Un administrateur doit définir un nouveau mot de passe.";
-      String agent = (Db.str(user, "prenom") + " " + Db.str(user, "nom")).trim();
-      for (Map<String, Object> admin : users.administrateursActifs()) users.alerterReinitialisation(admin.get("id"), message, agent, now);
+      String agent = user.nomAffiche();
+      for (String admin : users.administrateursActifs()) users.alerterReinitialisation(admin, message, agent, now);
     }
     return reply;
   }
 
   /** Les autres sessions sont coupées ; la session courante reçoit de nouveaux jetons. */
   public Tokens changePassword(String userId, String sessionId, String role, String ip, String currentPassword, String newPassword) {
-    Map<String, Object> user = users.parId(userId);
-    if (!active(user) || !PasswordPolicy.matches(currentPassword, Db.str(user, "password"))) {
+    Compte user = users.parId(userId);
+    if (!active(user) || !PasswordPolicy.matches(currentPassword, user.motDePasse())) {
       throw AppException.unauthorized("Mot de passe actuel incorrect.");
     }
     if (newPassword.equals(currentPassword)) {
@@ -110,7 +110,7 @@ public class AuthService {
     }
     PasswordPolicy.validateStrong(newPassword);
     users.changerMotDePasse(userId, PasswordPolicy.hash(newPassword));
-    auditTrail.record(new Actor(userId, role, ip), "Changement de mot de passe", "Utilisateurs", "Mot de passe modifié par " + Db.str(user, "email"));
+    auditTrail.record(new Actor(userId, role, ip), "Changement de mot de passe", "Utilisateurs", "Mot de passe modifié par " + user.email());
     return issue(user, userId, sessionId, sessions.revokeAll(userId), null);
   }
 }

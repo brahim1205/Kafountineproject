@@ -3,7 +3,6 @@ package sn.kafountine.gestionmunicipale.modules.utilisateurs;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +10,7 @@ import sn.kafountine.gestionmunicipale.modules.auth.SessionStore;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
+import sn.kafountine.gestionmunicipale.shared.domain.Compte;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
 
@@ -35,8 +35,8 @@ public class UtilisateurService {
   /** Le régisseur ne gère que les comptes de terrain, jamais l'encadrement ni l'état civil. */
   private static final Set<String> ROLES_GERES_PAR_REGISSEUR = Set.of("AGENT", "QUAI_PECHE", "SERVICE_FINANCES");
 
-  private static void assertPeutGerer(Actor actor, Map<String, Object> cible) {
-    if ("REGISSEUR".equals(actor.role()) && !ROLES_GERES_PAR_REGISSEUR.contains(Db.str(cible, "role"))) {
+  private static void assertPeutGerer(Actor actor, Compte cible) {
+    if ("REGISSEUR".equals(actor.role()) && !ROLES_GERES_PAR_REGISSEUR.contains(cible.role())) {
       throw AppException.forbidden("Permissions insuffisantes pour cette action");
     }
   }
@@ -59,18 +59,18 @@ public class UtilisateurService {
     return role;
   }
 
-  private Map<String, Object> findById(String id) {
+  private Compte findById(String id) {
     return comptes.parId(id);
   }
 
-  private Map<String, Object> findByEmail(String email) {
+  private Compte findByEmail(String email) {
     return comptes.parEmail(email);
   }
 
   public List<UtilisateurVues.Compte> list(String search, String actorRole) {
     String term = search == null ? "" : search.trim();
     return comptes.rechercher(term).stream()
-        .filter(user -> !"REGISSEUR".equals(actorRole) || ROLES_GERES_PAR_REGISSEUR.contains(Db.str(user, "role")))
+        .filter(user -> !"REGISSEUR".equals(actorRole) || ROLES_GERES_PAR_REGISSEUR.contains(user.role()))
         .map(UtilisateurVues::compte).toList();
   }
 
@@ -87,39 +87,39 @@ public class UtilisateurService {
     PasswordPolicy.validateStrong(password);
     if (findByEmail(email) != null) throw AppException.conflict("Un utilisateur avec cet email existe déjà.");
     String id = Db.uuid();
-    comptes.inserer(id, new UtilisateurRepository.Compte(email, nom, prenom, role, telephone, true), PasswordPolicy.hash(password), Instant.now());
-    Map<String, Object> user = findById(id);
+    comptes.inserer(id, new UtilisateurRepository.Fiche(email, nom, prenom, role, telephone, true), PasswordPolicy.hash(password), Instant.now());
+    Compte user = findById(id);
     auditTrail.record(actor, "Création utilisateur", "Utilisateurs", "Création du compte " + email + " (" + role + ")");
     return UtilisateurVues.compte(user);
   }
 
   @Transactional
   public UtilisateurVues.Compte update(Actor actor, String userId, UserInput input) {
-    Map<String, Object> existing = findById(userId);
+    Compte existing = findById(userId);
     if (existing == null) throw AppException.notFound("Utilisateur introuvable.");
     assertPeutGerer(actor, existing);
     if ("REGISSEUR".equals(actor.role()) && touchesAutreQueLeRole(input)) {
       throw AppException.forbidden("Le régisseur peut seulement attribuer un rôle.");
     }
-    String nextEmail = input.email() != null && !input.email().isEmpty() ? input.email().trim().toLowerCase(Locale.ROOT) : Db.str(existing, "email");
-    if (!nextEmail.equals(Db.str(existing, "email"))) {
-      Map<String, Object> duplicate = findByEmail(nextEmail);
-      if (duplicate != null && !Db.str(duplicate, "id").equals(userId)) throw AppException.conflict("Un utilisateur avec cet email existe déjà.");
+    String nextEmail = input.email() != null && !input.email().isEmpty() ? input.email().trim().toLowerCase(Locale.ROOT) : existing.email();
+    if (!nextEmail.equals(existing.email())) {
+      Compte duplicate = findByEmail(nextEmail);
+      if (duplicate != null && !duplicate.id().equals(userId)) throw AppException.conflict("Un utilisateur avec cet email existe déjà.");
     }
-    String nom = input.nom() != null && !input.nom().isEmpty() ? input.nom().trim() : Db.str(existing, "nom");
-    String prenom = input.prenom() != null && !input.prenom().isEmpty() ? input.prenom().trim() : Db.str(existing, "prenom");
-    String role = input.role() != null && !input.role().isEmpty() ? normalizeAssignableRole(input.role(), actor.role()) : Db.str(existing, "role");
-    String telephone = !input.telephoneProvided() ? Db.str(existing, "telephone")
+    String nom = input.nom() != null && !input.nom().isEmpty() ? input.nom().trim() : existing.nom();
+    String prenom = input.prenom() != null && !input.prenom().isEmpty() ? input.prenom().trim() : existing.prenom();
+    String role = input.role() != null && !input.role().isEmpty() ? normalizeAssignableRole(input.role(), actor.role()) : existing.role();
+    String telephone = !input.telephoneProvided() ? existing.telephone()
         : input.telephone() == null || input.telephone().trim().isEmpty() ? null : input.telephone().trim();
-    boolean isActive = input.isActive() == null ? Boolean.TRUE.equals(existing.get("isActive")) : input.isActive();
+    boolean isActive = input.isActive() == null ? existing.isActive() : input.isActive();
     String passwordHash = null;
     if (input.password() != null && !input.password().isEmpty()) {
       String password = input.password().trim();
       PasswordPolicy.validateStrong(password);
       passwordHash = PasswordPolicy.hash(password);
     }
-    comptes.modifier(userId, new UtilisateurRepository.Compte(nextEmail, nom, prenom, role, telephone, isActive), passwordHash);
-    if (passwordHash != null || !isActive || !role.equals(Db.str(existing, "role"))) sessions.revokeAll(userId);
+    comptes.modifier(userId, new UtilisateurRepository.Fiche(nextEmail, nom, prenom, role, telephone, isActive), passwordHash);
+    if (passwordHash != null || !isActive || !role.equals(existing.role())) sessions.revokeAll(userId);
     auditTrail.record(actor, "Mise à jour utilisateur", "Utilisateurs", "Mise à jour du compte " + nextEmail);
     return UtilisateurVues.compte(findById(userId));
   }
@@ -127,19 +127,19 @@ public class UtilisateurService {
   @Transactional
   public String delete(Actor actor, String userId) {
     if (userId.equals(actor.userId())) throw AppException.validation("Vous ne pouvez pas supprimer votre propre compte.");
-    Map<String, Object> existing = findById(userId);
+    Compte existing = findById(userId);
     if (existing == null) throw AppException.notFound("Utilisateur introuvable.");
     assertPeutGerer(actor, existing);
     long transactions = comptes.nombreDeTickets(userId);
     if (transactions > 0) {
       comptes.desactiver(userId);
       sessions.revokeAll(userId);
-      auditTrail.record(actor, "Désactivation utilisateur", "Utilisateurs", "Compte " + Db.str(existing, "email") + " désactivé car lié à des transactions");
+      auditTrail.record(actor, "Désactivation utilisateur", "Utilisateurs", "Compte " + existing.email() + " désactivé car lié à des transactions");
       return "Utilisateur désactivé car il possède déjà des transactions.";
     }
     comptes.supprimer(userId);
     sessions.revokeAll(userId);
-    auditTrail.record(actor, "Suppression utilisateur", "Utilisateurs", "Suppression du compte " + Db.str(existing, "email"));
+    auditTrail.record(actor, "Suppression utilisateur", "Utilisateurs", "Suppression du compte " + existing.email());
     return "Suppression effectuée";
   }
 }

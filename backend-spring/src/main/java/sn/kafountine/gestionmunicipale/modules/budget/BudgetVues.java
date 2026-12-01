@@ -1,27 +1,34 @@
 package sn.kafountine.gestionmunicipale.modules.budget;
 
+import java.time.Instant;
 import java.util.Map;
+import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
-/** Réponses de l'API du budget : DTO typés, colonnes reprises telles que la base les rend. */
+/** Lignes budgétaires et demandes de dépense, telles que stockées et renvoyées par l'API. */
 public final class BudgetVues {
   private BudgetVues() {}
 
-  public record Ligne(Object id, Object code, Object libelle, Object description, Object prevu, Object depense, Object year, Object createdAt,
-      Object updatedAt) {}
+  /** Ligne du budget de l'année : montant prévu et montant dépensé. */
+  public record Ligne(String id, String code, String libelle, String description, double prevu, double depense, Integer year, Instant createdAt,
+      Instant updatedAt) {
+    public static Ligne depuis(Map<String, Object> r) {
+      if (r == null) return null;
+      return new Ligne(Db.str(r, "id"), Db.str(r, "code"), Db.str(r, "libelle"), Db.str(r, "description"), Db.num(r, "prevu"), Db.num(r, "depense"),
+          r.get("year") instanceof Number n ? n.intValue() : null, Db.date(r, "createdAt"), Db.date(r, "updatedAt"));
+    }
+  }
 
-  public record Demande(Object id, Object service, Object description, Object montant, Object statut, Object motif, Object year, Object requestedById,
-      Object approvedById, Object createdAt, Object updatedAt) {}
+  /** Demande de dépense : EN_ATTENTE, puis APPROUVE ou REJETE par le super administrateur. */
+  public record Demande(String id, String service, String description, double montant, String statut, String motif, Integer year, String requestedById,
+      String approvedById, Instant createdAt, Instant updatedAt) {
+    public static Demande depuis(Map<String, Object> r) {
+      if (r == null) return null;
+      return new Demande(Db.str(r, "id"), Db.str(r, "service"), Db.str(r, "description"), Db.num(r, "montant"), Db.str(r, "statut"), Db.str(r, "motif"),
+          r.get("year") instanceof Number n ? n.intValue() : null, Db.str(r, "requestedById"), Db.str(r, "approvedById"), Db.date(r, "createdAt"),
+          Db.date(r, "updatedAt"));
+    }
+  }
 
   public record Statistiques(double totalPrevu, double totalDepense, double totalReste, long tauxExecution, int nombreLignes, long demandesEnAttente,
       long demandesApprouvees, long demandesRejetees) {}
-
-  public static Ligne ligne(Map<String, Object> r) {
-    return new Ligne(r.get("id"), r.get("code"), r.get("libelle"), r.get("description"), r.get("prevu"), r.get("depense"), r.get("year"),
-        r.get("createdAt"), r.get("updatedAt"));
-  }
-
-  public static Demande demande(Map<String, Object> r) {
-    return new Demande(r.get("id"), r.get("service"), r.get("description"), r.get("montant"), r.get("statut"), r.get("motif"), r.get("year"),
-        r.get("requestedById"), r.get("approvedById"), r.get("createdAt"), r.get("updatedAt"));
-  }
 }

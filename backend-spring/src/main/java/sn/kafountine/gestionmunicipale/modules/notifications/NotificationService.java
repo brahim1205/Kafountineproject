@@ -3,17 +3,13 @@ package sn.kafountine.gestionmunicipale.modules.notifications;
 import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
-import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Notifications et années ; SQL dans {@link NotificationRepository}. */
 @Service
@@ -32,12 +28,12 @@ public class NotificationService {
     notifications.insererDepart(year, Instant.now(), "L’année " + year + " est disponible pour la saisie et la consultation.");
   }
 
-  public List<Map<String, Object>> list(Object year, Object limit, String userId) {
+  public List<NotificationVues.Notification> list(Object year, Object limit, String userId) {
     // Paramètres non validés côté Node : une valeur non numérique échoue en base.
     ensureSeedLoose(year);
-    List<Map<String, Object>> result = new ArrayList<>();
+    List<NotificationVues.Notification> result = new ArrayList<>();
     for (Map<String, Object> row : notifications.visibles(year, limit, userId)) {
-      result.add(view(row));
+      result.add(NotificationVues.notification(row));
     }
     return result;
   }
@@ -59,39 +55,24 @@ public class NotificationService {
     notifications.marquerToutesLues(year, userId);
   }
 
-  public List<Map<String, Object>> listYears() {
+  public List<NotificationVues.Annee> listYears() {
     List<Integer> years = notifications.annees();
     int current = Year.now().getValue();
     if (years.isEmpty()) years.add(current);
-    List<Map<String, Object>> result = new ArrayList<>();
-    for (int year : years) result.add(Api.map("annee", year, "estActive", year == current));
+    List<NotificationVues.Annee> result = new ArrayList<>();
+    for (int year : years) result.add(new NotificationVues.Annee(year, year == current));
     return result;
   }
 
-  public Map<String, Object> currentYear() {
-    return Api.map("annee", Year.now().getValue(), "estActive", true);
+  public NotificationVues.Annee currentYear() {
+    return new NotificationVues.Annee(Year.now().getValue(), true);
   }
 
   @Transactional
-  public Map<String, Object> openCurrentYear(Actor actor) {
+  public NotificationVues.Annee openCurrentYear(Actor actor) {
     int current = Year.now().getValue();
     ensureSeed(current);
     auditTrail.record(actor, "Disponibilisation année", "Paramètres", "Année " + current + " rendue disponible dans l’application");
-    return Api.map("annee", current, "estActive", true);
-  }
-
-  private static Map<String, Object> view(Map<String, Object> row) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("userId", row.get("userId") == null || row.get("userId").toString().isEmpty() ? "system" : row.get("userId"));
-    view.put("type", row.get("type"));
-    view.put("titre", row.get("titre"));
-    view.put("message", row.get("message"));
-    view.put("montant", row.get("montant") == null ? null : Db.num(row, "montant"));
-    view.put("contribuable", row.get("contribuable"));
-    view.put("agent", row.get("agent"));
-    view.put("lu", row.get("lu"));
-    view.put("timestamp", JacksonConfig.iso(Db.date(row, "createdAt")));
-    return view;
+    return new NotificationVues.Annee(current, true);
   }
 }

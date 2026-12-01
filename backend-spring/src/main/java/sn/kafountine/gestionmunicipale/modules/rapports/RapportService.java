@@ -15,7 +15,6 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.pdf.SimplePdf;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
@@ -125,13 +124,12 @@ public class RapportService {
     return entries;
   }
 
-  public List<Map<String, Object>> reportData(int year) {
+  public List<RapportVues.Ligne> reportData(int year) {
     List<Entry> entries = new ArrayList<>(entriesForYear(year));
     entries.sort(Comparator.comparing(Entry::date).reversed());
-    List<Map<String, Object>> result = new ArrayList<>();
+    List<RapportVues.Ligne> result = new ArrayList<>();
     for (Entry e : entries) {
-      result.add(Api.map("id", e.id(), "date", JacksonConfig.iso(e.date()), "person", e.person(), "type", e.type(), "amount", e.amount(),
-          "description", e.description(), "module", e.module()));
+      result.add(new RapportVues.Ligne(e.id(), JacksonConfig.iso(e.date()), e.person(), e.type(), e.amount(), e.description(), e.module()));
     }
     return result;
   }

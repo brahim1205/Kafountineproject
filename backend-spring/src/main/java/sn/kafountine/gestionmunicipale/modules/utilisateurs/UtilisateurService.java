@@ -11,7 +11,6 @@ import sn.kafountine.gestionmunicipale.modules.auth.SessionStore;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
 
@@ -60,12 +59,6 @@ public class UtilisateurService {
     return role;
   }
 
-  private static Map<String, Object> view(Map<String, Object> user) {
-    return Api.map("id", user.get("id"), "email", user.get("email"), "nom", user.get("nom"), "prenom", user.get("prenom"),
-        "role", user.get("role"), "telephone", user.get("telephone"), "isActive", user.get("isActive"), "lastLogin", null,
-        "createdAt", user.get("createdAt"));
-  }
-
   private Map<String, Object> findById(String id) {
     return comptes.parId(id);
   }
@@ -74,15 +67,15 @@ public class UtilisateurService {
     return comptes.parEmail(email);
   }
 
-  public List<Map<String, Object>> list(String search, String actorRole) {
+  public List<UtilisateurVues.Compte> list(String search, String actorRole) {
     String term = search == null ? "" : search.trim();
     return comptes.rechercher(term).stream()
         .filter(user -> !"REGISSEUR".equals(actorRole) || ROLES_GERES_PAR_REGISSEUR.contains(Db.str(user, "role")))
-        .map(UtilisateurService::view).toList();
+        .map(UtilisateurVues::compte).toList();
   }
 
   @Transactional
-  public Map<String, Object> create(Actor actor, UserInput input) {
+  public UtilisateurVues.Compte create(Actor actor, UserInput input) {
     String email = input.email() == null ? "" : input.email().trim().toLowerCase(Locale.ROOT);
     String nom = input.nom() == null ? "" : input.nom().trim();
     String prenom = input.prenom() == null ? "" : input.prenom().trim();
@@ -97,11 +90,11 @@ public class UtilisateurService {
     comptes.inserer(id, new UtilisateurRepository.Compte(email, nom, prenom, role, telephone, true), PasswordPolicy.hash(password), Instant.now());
     Map<String, Object> user = findById(id);
     auditTrail.record(actor, "Création utilisateur", "Utilisateurs", "Création du compte " + email + " (" + role + ")");
-    return view(user);
+    return UtilisateurVues.compte(user);
   }
 
   @Transactional
-  public Map<String, Object> update(Actor actor, String userId, UserInput input) {
+  public UtilisateurVues.Compte update(Actor actor, String userId, UserInput input) {
     Map<String, Object> existing = findById(userId);
     if (existing == null) throw AppException.notFound("Utilisateur introuvable.");
     assertPeutGerer(actor, existing);
@@ -128,7 +121,7 @@ public class UtilisateurService {
     comptes.modifier(userId, new UtilisateurRepository.Compte(nextEmail, nom, prenom, role, telephone, isActive), passwordHash);
     if (passwordHash != null || !isActive || !role.equals(Db.str(existing, "role"))) sessions.revokeAll(userId);
     auditTrail.record(actor, "Mise à jour utilisateur", "Utilisateurs", "Mise à jour du compte " + nextEmail);
-    return view(findById(userId));
+    return UtilisateurVues.compte(findById(userId));
   }
 
   @Transactional

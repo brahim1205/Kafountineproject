@@ -3,10 +3,8 @@ package sn.kafountine.gestionmunicipale.modules.incidents;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,9 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
-import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /**
@@ -78,28 +74,28 @@ public class IncidentService {
     }
   }
 
-  public Map<String, Object> list(int page, int limit, String statut, String source, String search) {
-    List<Map<String, Object>> liste = new ArrayList<>();
-    for (Map<String, Object> row : incidents.page(statut, source, search, limit, (long) (page - 1) * limit)) liste.add(view(row));
+  public IncidentVues.Liste list(int page, int limit, String statut, String source, String search) {
+    List<IncidentVues.Incident> liste = new ArrayList<>();
+    for (Map<String, Object> row : incidents.page(statut, source, search, limit, (long) (page - 1) * limit)) liste.add(IncidentVues.incident(row));
     long total = incidents.compter(statut, source, search);
-    return Api.map("incidents", liste, "stats", stats(),
-        "pagination", Api.map("page", page, "limit", limit, "total", total, "totalPages", Math.max(1, (long) Math.ceil((double) total / limit))));
+    return new IncidentVues.Liste(liste, stats(),
+        new IncidentVues.Pagination(page, limit, total, Math.max(1, (long) Math.ceil((double) total / limit))));
   }
 
-  public Map<String, Object> stats() {
+  public IncidentVues.Statistiques stats() {
     Map<String, Object> counts = incidents.compteurs();
-    return Api.map("nouveau", (long) Db.num(counts, "nouveau"), "enCours", (long) Db.num(counts, "enCours"),
-        "traite", (long) Db.num(counts, "traite"), "occurrences24h", (long) Db.num(counts, "occurrences24h"));
+    return new IncidentVues.Statistiques((long) Db.num(counts, "nouveau"), (long) Db.num(counts, "enCours"), (long) Db.num(counts, "traite"),
+        (long) Db.num(counts, "occurrences24h"));
   }
 
-  public Map<String, Object> mettreAJour(String id, String statut, String note, Actor actor) {
+  public IncidentVues.Incident mettreAJour(String id, String statut, String note, Actor actor) {
     Map<String, Object> row = incidents.parId(id);
     if (row == null) throw AppException.notFound("Incident introuvable");
     String nom = auditTrail.displayName(actor.userId());
     incidents.changerStatut(id, statut, note, nom);
     auditTrail.record(actor, "Incident mis à jour", "Incidents",
         "Incident « " + borne(Db.str(row, "message"), 120) + " » : " + Db.str(row, "statut") + " → " + statut);
-    return view(incidents.parId(id));
+    return IncidentVues.incident(incidents.parId(id));
   }
 
   /** Les incidents sans nouvelle occurrence depuis 90 jours sont supprimés, chaque nuit. */
@@ -111,18 +107,5 @@ public class IncidentService {
     } catch (RuntimeException failure) {
       LOG.error("Purge des incidents impossible", failure);
     }
-  }
-
-  private static Map<String, Object> view(Map<String, Object> row) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    for (String key : List.of("id", "source", "lieu", "message", "requestId", "userName", "role", "statut", "note", "traitePar")) {
-      view.put(key, row.get(key));
-    }
-    view.put("occurrences", (long) Db.num(row, "occurrences"));
-    view.put("premiereFois", JacksonConfig.iso(Db.date(row, "premiereFois")));
-    view.put("derniereFois", JacksonConfig.iso(Db.date(row, "derniereFois")));
-    Instant traiteLe = row.get("traiteLe") == null ? null : Db.date(row, "traiteLe");
-    view.put("traiteLe", traiteLe == null ? null : JacksonConfig.iso(traiteLe));
-    return view;
   }
 }

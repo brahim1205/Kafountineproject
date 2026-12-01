@@ -233,7 +233,7 @@ public class DashboardService {
     result.put("transactionsMois", transactionsMois);
     result.put("recettesAujourdhui", recettesAujourdhui);
     result.put("recettesMois", recettesMois);
-    result.put("tauxRecouvrement", tauxRecouvrement(totalRecettes, num(orElse(() -> recouvrement.impayes(100_000).get("total"), 0))));
+    result.put("tauxRecouvrement", tauxRecouvrement(totalRecettes, num(orElse(() -> recouvrement.impayes(100_000).total(), 0))));
     result.put("totalTransactions", totalTransactions);
     result.put("totalUsers", totalUsers);
     result.put("totalAdmins", totalAdmins);

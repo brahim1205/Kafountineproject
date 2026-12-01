@@ -56,11 +56,11 @@ public class TransactionService {
     this.caisse = caisse;
   }
 
-  public List<Map<String, Object>> categories() {
+  public List<TaxCatalog.Categorie> categories() {
     return catalog.listCategories();
   }
 
-  public List<Map<String, Object>> categoryServices(String id) {
+  public List<TaxCatalog.Service> categoryServices(String id) {
     return catalog.listServices(id);
   }
 
@@ -220,9 +220,9 @@ public class TransactionService {
 
   /** Un service du catalogue est facturé à son tarif officiel, quel que soit le montant envoyé par le navigateur. */
   private Double montantReglementaire(String categorie, String service, int quantite) {
-    for (Map<String, Object> item : catalog.listServices(categorie)) {
-      if (service.equals(item.get("nom")) || service.equals(item.get("id"))) {
-        return montantDuService(((Number) item.get("tarif")).doubleValue(), quantite, item.get("calcul"));
+    for (TaxCatalog.Service item : catalog.listServices(categorie)) {
+      if (service.equals(item.nom()) || service.equals(item.id())) {
+        return montantDuService(item.tarif(), quantite, item.calcul());
       }
     }
     return null;

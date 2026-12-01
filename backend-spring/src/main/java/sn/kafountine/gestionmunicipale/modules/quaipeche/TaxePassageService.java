@@ -74,8 +74,8 @@ public class TaxePassageService {
     Object capacite = expedition.get("camionCapacite");
     String service = tarifPassage(capacite == null ? null : Db.num(expedition, "camionCapacite"), Db.num(expedition, "poids"));
     double tarif = catalog.listServices(CATEGORIE_CAMIONS).stream()
-        .filter(item -> service.equals(item.get("nom")))
-        .mapToDouble(item -> ((Number) item.get("tarif")).doubleValue())
+        .filter(item -> service.equals(item.nom()))
+        .mapToDouble(TaxCatalog.Service::tarif)
         .findFirst()
         .orElseThrow(() -> AppException.validation("Tarif introuvable dans le catalogue : « " + service + " ». Vérifiez les tarifs dans les paramètres."));
     TransactionVues.Ticket ticket = transactions.create(actor, new TransactionService.CreateInput(contribuableId, actor.userId(), CATEGORIE_CAMIONS,

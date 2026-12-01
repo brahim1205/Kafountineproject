@@ -62,10 +62,10 @@ public class EtatCivilService {
   /** Tarif du catalogue (paramétrable) pour ce type de document, ou null s'il n'y figure pas. */
   private Double tarifOfficiel(String typeDocument) {
     String cle = typeDocument == null ? "" : typeDocument.strip();
-    for (Map<String, Object> service : catalog.listServices("etat-civil")) {
-      String nom = String.valueOf(service.get("nom"));
-      if (cle.equals(String.valueOf(service.get("id"))) || cle.equalsIgnoreCase(nom) || cle.equalsIgnoreCase(DocumentLabels.label(nom))) {
-        return service.get("tarif") instanceof Number n ? n.doubleValue() : null;
+    for (TaxCatalog.Service service : catalog.listServices("etat-civil")) {
+      String nom = String.valueOf(service.nom());
+      if (cle.equals(service.id()) || cle.equalsIgnoreCase(nom) || cle.equalsIgnoreCase(DocumentLabels.label(nom))) {
+        return service.tarif();
       }
     }
     return null;
@@ -95,8 +95,8 @@ public class EtatCivilService {
 
   public List<EtatCivilVues.TypeDocument> documentTypes() {
     List<EtatCivilVues.TypeDocument> result = new ArrayList<>();
-    for (Map<String, Object> service : catalog.listServices("etat-civil")) {
-      result.add(new EtatCivilVues.TypeDocument(service.get("id"), DocumentLabels.label((String) service.get("nom")), service.get("tarif"), service.get("unite")));
+    for (TaxCatalog.Service service : catalog.listServices("etat-civil")) {
+      result.add(new EtatCivilVues.TypeDocument(service.id(), DocumentLabels.label(service.nom()), service.tarif(), service.unite()));
     }
     return result;
   }

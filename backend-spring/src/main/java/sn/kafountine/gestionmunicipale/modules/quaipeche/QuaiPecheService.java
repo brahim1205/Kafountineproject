@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
@@ -19,11 +18,10 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 
-/** Quai de pêche : pêcheurs, embarcations, commissions, camions, expéditions (QuaiPecheService côté Node). */
+/** Règles métier du quai de pêche (pêcheurs, embarcations, commissions, camions, expéditions) ; SQL dans {@link QuaiPecheRepository}. */
 @Service
 public class QuaiPecheService {
   public enum Collection { pecheurs, embarcations, commissions, camions, expeditions }
@@ -31,46 +29,17 @@ public class QuaiPecheService {
   private static final Map<Collection, String> NOT_FOUND = Map.of(
       Collection.pecheurs, "Pêcheur introuvable.", Collection.embarcations, "Embarcation introuvable.",
       Collection.commissions, "Commission introuvable.", Collection.camions, "Camion introuvable.", Collection.expeditions, "Expédition introuvable.");
-  private static final Map<Collection, String> TABLE = Map.of(
-      Collection.pecheurs, "Fisherman", Collection.embarcations, "FishingBoat", Collection.commissions, "FishCommission",
-      Collection.camions, "RefrigeratedTruck", Collection.expeditions, "ShippingExpedition");
-
-  private static final String SELECT_FISHERMAN = """
-      SELECT f.*, COALESCE((SELECT COUNT(*) FROM "FishingBoat" b WHERE b."pecheurId" = f."id"), 0)::int AS "embarcationsCount",
-             COALESCE((SELECT COUNT(*) FROM "FishCommission" c WHERE c."pecheurId" = f."id"), 0)::int AS "commissionsCount"
-      FROM "Fisherman" f""";
-  private static final String SELECT_BOAT = """
-      SELECT b.*, f."nom" AS "pecheurNom", f."prenom" AS "pecheurPrenom", f."telephone" AS "pecheurTelephone", f."nin" AS "pecheurNin"
-      FROM "FishingBoat" b LEFT JOIN "Fisherman" f ON f."id" = b."pecheurId\"""";
-  private static final String SELECT_COMMISSION = """
-      SELECT c.*, f."nom" AS "pecheurNom", f."prenom" AS "pecheurPrenom", f."telephone" AS "pecheurTelephone", f."nin" AS "pecheurNin"
-      FROM "FishCommission" c INNER JOIN "Fisherman" f ON f."id" = c."pecheurId\"""";
-  private static final String SELECT_TRUCK = """
-      SELECT t.*, COALESCE((SELECT COUNT(*) FROM "ShippingExpedition" e WHERE e."camionId" = t."id"), 0)::int AS "expeditionsCount"
-      FROM "RefrigeratedTruck" t""";
-  private static final String SELECT_EXPEDITION = """
-      SELECT e.*, t."immatriculation" AS "camionImmatriculation", t."marque" AS "camionMarque", t."modele" AS "camionModele",
-             t."capacite" AS "camionCapacite", t."chauffeur" AS "camionChauffeur", t."telephone" AS "camionTelephone", t."statut" AS "camionStatut",
-             x."numero" AS "ticketNumero", x."statut" AS "ticketStatut", x."montant" AS "ticketMontant", x."modePaiement" AS "ticketMode",
-             x."service" AS "ticketService", x."createdAt" AS "ticketDate",
-             TRIM(COALESCE(k."prenom", '') || ' ' || COALESCE(k."nom", '')) AS "ticketPayeur",
-             TRIM(COALESCE(u."prenom", '') || ' ' || COALESCE(u."nom", '')) AS "ticketAgent"
-      FROM "ShippingExpedition" e INNER JOIN "RefrigeratedTruck" t ON t."id" = e."camionId"
-      LEFT JOIN "Transaction" x ON x."id" = e."transactionId"
-      LEFT JOIN "Contribuable" k ON k."id" = x."contribuableId"
-      LEFT JOIN "User" u ON u."id" = x."agentId\"""";
-
   /** Catégorie du catalogue qui porte la taxe des camions frigorifiques (arrêté du 8 mai 2024, section VI). */
   static final String CATEGORIE_CAMIONS = "stationnement-transport";
 
-  private final Db db;
+  private final QuaiPecheRepository quai;
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
   private final TaxCatalog catalog;
   private final TransactionService transactions;
 
-  public QuaiPecheService(Db db, AuditTrail auditTrail, NumeroSequence numeros, TaxCatalog catalog, TransactionService transactions) {
-    this.db = db;
+  public QuaiPecheService(QuaiPecheRepository quai, AuditTrail auditTrail, NumeroSequence numeros, TaxCatalog catalog, TransactionService transactions) {
+    this.quai = quai;
     this.auditTrail = auditTrail;
     this.numeros = numeros;
     this.catalog = catalog;
@@ -120,21 +89,15 @@ public class QuaiPecheService {
   // --- Lecture -----------------------------------------------------------------------------------
 
   private Map<String, Object> findFisherman(String id) {
-    return db.one(SELECT_FISHERMAN + " WHERE f.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return quai.parId(Collection.pecheurs, id);
   }
 
   private Map<String, Object> findTruck(String id) {
-    return db.one(SELECT_TRUCK + " WHERE t.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return quai.parId(Collection.camions, id);
   }
 
   private Map<String, Object> find(Collection collection, String id) {
-    return switch (collection) {
-      case pecheurs -> findFisherman(id);
-      case embarcations -> db.one(SELECT_BOAT + " WHERE b.\"id\" = :id LIMIT 1", Db.params("id", id));
-      case commissions -> db.one(SELECT_COMMISSION + " WHERE c.\"id\" = :id LIMIT 1", Db.params("id", id));
-      case camions -> findTruck(id);
-      case expeditions -> db.one(SELECT_EXPEDITION + " WHERE e.\"id\" = :id LIMIT 1", Db.params("id", id));
-    };
+    return quai.parId(collection, id);
   }
 
   private Map<String, Object> view(Collection collection, Map<String, Object> row) {
@@ -147,76 +110,29 @@ public class QuaiPecheService {
     };
   }
 
-  private static final Map<Collection, String> SEARCH = Map.of(
-      Collection.pecheurs, "f.\"nom\" ILIKE :like OR f.\"prenom\" ILIKE :like OR f.\"telephone\" ILIKE :like",
-      Collection.embarcations, "b.\"nom\" ILIKE :like OR b.\"immatriculation\" ILIKE :like",
-      Collection.commissions, "c.\"numero\" ILIKE :like OR f.\"nom\" ILIKE :like OR f.\"prenom\" ILIKE :like",
-      Collection.camions, "t.\"immatriculation\" ILIKE :like OR t.\"marque\" ILIKE :like OR t.\"chauffeur\" ILIKE :like",
-      Collection.expeditions, "e.\"numero\" ILIKE :like OR e.\"destination\" ILIKE :like OR t.\"immatriculation\" ILIKE :like");
-  private static final Map<Collection, String> ALIAS = Map.of(Collection.pecheurs, "f", Collection.embarcations, "b",
-      Collection.commissions, "c", Collection.camions, "t", Collection.expeditions, "e");
-  private static final Map<Collection, String> FROM = Map.of(
-      Collection.pecheurs, "\"Fisherman\" f",
-      Collection.embarcations, "\"FishingBoat\" b",
-      Collection.commissions, "\"FishCommission\" c INNER JOIN \"Fisherman\" f ON f.\"id\" = c.\"pecheurId\"",
-      Collection.camions, "\"RefrigeratedTruck\" t",
-      Collection.expeditions, "\"ShippingExpedition\" e INNER JOIN \"RefrigeratedTruck\" t ON t.\"id\" = e.\"camionId\"");
-
   /** Liste paginée avec recherche, compteurs par statut et totaux de toute l'année. */
   public Map<String, Object> page(Collection collection, int year, String search, String statut, Common.Paging paging) {
-    String alias = ALIAS.get(collection);
-    String select = switch (collection) {
-      case pecheurs -> SELECT_FISHERMAN;
-      case embarcations -> SELECT_BOAT;
-      case commissions -> SELECT_COMMISSION;
-      case camions -> SELECT_TRUCK;
-      case expeditions -> SELECT_EXPEDITION;
-    };
-    String order = collection == Collection.commissions || collection == Collection.expeditions ? "date" : "createdAt";
-    MapSqlParameterSource params = Db.params("year", year, "limit", paging.limit(), "offset", paging.offset());
-    StringBuilder where = new StringBuilder(" WHERE " + alias + ".\"year\" = :year");
-    if (!search.isEmpty()) {
-      where.append(" AND (").append(SEARCH.get(collection)).append(")");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
-    }
-    if (statut != null && !statut.isEmpty()) {
-      where.append(" AND ").append(alias).append(".\"statut\" = :statut");
-      params.addValue("statut", statut);
-    }
     List<Map<String, Object>> data = new ArrayList<>();
-    for (Map<String, Object> row : db.list(select + where + " ORDER BY " + alias + ".\"" + order + "\" DESC, " + alias + ".\"id\" DESC LIMIT :limit OFFSET :offset", params)) {
-      data.add(view(collection, row));
-    }
-    long total = db.count("SELECT COUNT(*) FROM " + FROM.get(collection) + where, params);
+    for (Map<String, Object> row : quai.page(collection, year, search, statut, paging.limit(), paging.offset())) data.add(view(collection, row));
+    long total = quai.compter(collection, year, search, statut);
     Map<String, Object> counts = new LinkedHashMap<>();
-    String table = TABLE.get(collection);
-    for (Map<String, Object> row : db.list("SELECT \"statut\", COUNT(*)::bigint AS \"n\" FROM \"" + table + "\" WHERE \"year\" = :year GROUP BY \"statut\"", Db.params("year", year))) {
+    for (Map<String, Object> row : quai.compteParStatut(collection, year)) {
       counts.put(String.valueOf(row.get("statut")), ((Number) row.get("n")).longValue());
     }
     Map<String, Object> meta = paging.meta(total);
     meta.put("counts", counts);
     if (collection == Collection.commissions) {
-      meta.put("somme", db.sum("SELECT COALESCE(SUM(\"poids\"), 0) AS \"total\" FROM \"FishCommission\" WHERE \"year\" = :year", Db.params("year", year)));
+      meta.put("somme", quai.poidsCommissions(year));
     } else if (collection == Collection.expeditions) {
       // Recettes réelles : les taxes de passage payées (tickets), pas les anciens montants saisis à la main.
-      meta.put("somme", db.sum("""
-          SELECT COALESCE(SUM(x."montant"), 0) AS "total" FROM "ShippingExpedition" e
-          INNER JOIN "Transaction" x ON x."id" = e."transactionId" WHERE e."year" = :year AND x."statut" = 'PAYE'
-          """, Db.params("year", year)));
+      meta.put("somme", quai.taxesDePassagePayees(year));
     }
     return Api.map("data", data, "meta", meta);
   }
 
   public List<Map<String, Object>> list(Collection collection, int year) {
-    String sql = switch (collection) {
-      case pecheurs -> SELECT_FISHERMAN + " WHERE f.\"year\" = :year ORDER BY f.\"createdAt\" DESC";
-      case embarcations -> SELECT_BOAT + " WHERE b.\"year\" = :year ORDER BY b.\"createdAt\" DESC";
-      case commissions -> SELECT_COMMISSION + " WHERE c.\"year\" = :year ORDER BY c.\"date\" DESC";
-      case camions -> SELECT_TRUCK + " WHERE t.\"year\" = :year ORDER BY t.\"createdAt\" DESC";
-      case expeditions -> SELECT_EXPEDITION + " WHERE e.\"year\" = :year ORDER BY e.\"date\" DESC";
-    };
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list(sql, Db.params("year", year))) result.add(view(collection, row));
+    for (Map<String, Object> row : quai.annee(collection, year)) result.add(view(collection, row));
     return result;
   }
 
@@ -225,9 +141,9 @@ public class QuaiPecheService {
   }
 
   public Map<String, Object> stats(int year) {
-    List<Map<String, Object>> commissions = db.list("SELECT \"poids\",\"statut\" FROM \"FishCommission\" WHERE \"year\" = :year", Db.params("year", year));
-    long pecheurs = db.list("SELECT \"id\" FROM \"Fisherman\" WHERE \"year\" = :year AND \"statut\" = 'ACTIF'", Db.params("year", year)).size();
-    long embarcations = db.list("SELECT \"id\" FROM \"FishingBoat\" WHERE \"year\" = :year", Db.params("year", year)).size();
+    List<Map<String, Object>> commissions = quai.commissionsPourStatistiques(year);
+    long pecheurs = quai.nombrePecheursActifs(year);
+    long embarcations = quai.nombreEmbarcations(year);
     double poids = 0;
     for (Map<String, Object> c : commissions) poids += Db.num(c, "poids");
     return Api.map("totalCommissions", commissions.size(), "totalPoids", poids,
@@ -260,7 +176,7 @@ public class QuaiPecheService {
    */
   @Transactional
   public Map<String, Object> enregistrerPaiement(Actor actor, String expeditionId, String contribuableId, String modePaiement) {
-    db.one("SELECT \"id\" FROM \"ShippingExpedition\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", expeditionId));
+    quai.verrouillerExpedition(expeditionId);
     Map<String, Object> expedition = required(Collection.expeditions, find(Collection.expeditions, expeditionId));
     if ("PAYE".equals(expedition.get("ticketStatut"))) {
       throw AppException.conflict("La taxe de passage de cette expédition est déjà enregistrée (ticket " + expedition.get("ticketNumero") + ").");
@@ -268,7 +184,7 @@ public class QuaiPecheService {
     if ("ANNULEE".equals(expedition.get("statut"))) {
       throw AppException.validation("Une expédition annulée ne donne pas lieu à une taxe de passage.");
     }
-    if (db.one("SELECT \"id\" FROM \"Contribuable\" WHERE \"id\" = :id", Db.params("id", contribuableId)) == null) {
+    if (!quai.contribuableExiste(contribuableId)) {
       throw AppException.notFound("Contribuable introuvable.");
     }
     Object capacite = expedition.get("camionCapacite");
@@ -280,8 +196,7 @@ public class QuaiPecheService {
         .orElseThrow(() -> AppException.validation("Tarif introuvable dans le catalogue : « " + service + " ». Vérifiez les tarifs dans les paramètres."));
     Map<String, Object> ticket = transactions.create(actor, new TransactionService.CreateInput(contribuableId, actor.userId(), CATEGORIE_CAMIONS,
         CATEGORIE_CAMIONS, service, 1, tarif, modePaiement, "PAYE", null));
-    db.update("UPDATE \"ShippingExpedition\" SET \"transactionId\" = :ticket, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id",
-        Db.params("ticket", ticket.get("id"), "id", expeditionId));
+    quai.lierTicket(expeditionId, ticket.get("id"));
     audit(actor, "Taxe de passage camion", "Expédition " + expedition.get("numero") + " : ticket " + ticket.get("numero")
         + " (" + service + ", " + Js.num(tarif) + " FCFA)");
     return expeditionView(required(Collection.expeditions, find(Collection.expeditions, expeditionId)));
@@ -313,11 +228,7 @@ public class QuaiPecheService {
     int year = truthy(input.get("year")) ? ((Number) input.get("year")).intValue() : Year.now().getValue();
     switch (collection) {
       case pecheurs -> {
-        Map<String, Object> row = db.one("""
-            INSERT INTO "Fisherman" ("id","nom","prenom","telephone","nin","adresse","statut","year","createdAt","updatedAt")
-            VALUES (:id, :nom, :prenom, :telephone, :nin, :adresse, :statut, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            RETURNING *, 0::int AS "embarcationsCount", 0::int AS "commissionsCount"
-            """, Db.params("id", Db.uuid(), "nom", text(input.get("nom")), "prenom", text(input.get("prenom")), "telephone", optionalText(input.get("telephone")),
+        Map<String, Object> row = quai.insererPecheur(Api.map("id", Db.uuid(), "nom", text(input.get("nom")), "prenom", text(input.get("prenom")), "telephone", optionalText(input.get("telephone")),
             "nin", optionalText(input.get("nin")), "adresse", optionalText(input.get("adresse")), "statut", status(input.get("statut"), "ACTIF"), "year", year));
         audit(actor, "Création pêcheur", "Pêcheur " + row.get("prenom") + " " + row.get("nom") + " créé");
         return fishermanView(row);
@@ -325,10 +236,7 @@ public class QuaiPecheService {
       case embarcations -> {
         Object pecheurId = truthy(input.get("pecheurId")) ? input.get("pecheurId").toString() : null;
         Map<String, Object> owner = pecheurId != null ? findFisherman(pecheurId.toString()) : null;
-        Map<String, Object> row = db.one("""
-            INSERT INTO "FishingBoat" ("id","nom","immatriculation","type","taille","moteur","statut","pecheurId","year","createdAt","updatedAt")
-            VALUES (:id, :nom, :immatriculation, :type, :taille, :moteur, :statut, :pecheurId, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *
-            """, Db.params("id", Db.uuid(), "nom", text(input.get("nom")), "immatriculation", text(input.get("immatriculation")).toUpperCase(Locale.ROOT),
+        Map<String, Object> row = quai.insererEmbarcation(Api.map("id", Db.uuid(), "nom", text(input.get("nom")), "immatriculation", text(input.get("immatriculation")).toUpperCase(Locale.ROOT),
             "type", text(input.get("type")), "taille", optionalNumber(input.get("taille")), "moteur", optionalText(input.get("moteur")),
             "statut", status(input.get("statut"), "ACTIF"), "pecheurId", pecheurId, "year", year));
         putOwner(row, owner);
@@ -338,11 +246,7 @@ public class QuaiPecheService {
       case commissions -> {
         Map<String, Object> fisherman = required(Collection.pecheurs, findFisherman(text(input.get("pecheurId"))));
         String numero = numeros.next(NumeroSequence.Series.COMMISSION, year);
-        Map<String, Object> row = db.one("""
-            INSERT INTO "FishCommission" ("id","numero","poids","typePoisson","temperatura","observations","statut","date","pecheurId","year","createdAt","updatedAt")
-            VALUES (:id, :numero, :poids, :typePoisson, :temperatura, :observations, 'ENREGISTREE', CURRENT_TIMESTAMP, :pecheurId, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            RETURNING *
-            """, Db.params("id", Db.uuid(), "numero", numero, "poids", input.get("poids") == null ? 0.0 : input.get("poids"),
+        Map<String, Object> row = quai.insererCommission(Api.map("id", Db.uuid(), "numero", numero, "poids", input.get("poids") == null ? 0.0 : input.get("poids"),
             "typePoisson", text(input.get("typePoisson")), "temperatura", optionalNumber(input.get("temperatura")),
             "observations", optionalText(input.get("observations")), "pecheurId", fisherman.get("id"), "year", year));
         row.put("pecheurNom", fisherman.get("nom"));
@@ -353,11 +257,7 @@ public class QuaiPecheService {
         return commissionView(row);
       }
       case camions -> {
-        Map<String, Object> row = db.one("""
-            INSERT INTO "RefrigeratedTruck" ("id","immatriculation","marque","modele","capacite","chauffeur","telephone","statut","year","createdAt","updatedAt")
-            VALUES (:id, :immatriculation, :marque, :modele, :capacite, :chauffeur, :telephone, :statut, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            RETURNING *, 0::int AS "expeditionsCount"
-            """, Db.params("id", Db.uuid(), "immatriculation", text(input.get("immatriculation")).toUpperCase(Locale.ROOT), "marque", text(input.get("marque")),
+        Map<String, Object> row = quai.insererCamion(Api.map("id", Db.uuid(), "immatriculation", text(input.get("immatriculation")).toUpperCase(Locale.ROOT), "marque", text(input.get("marque")),
             "modele", optionalText(input.get("modele")), "capacite", optionalNumber(input.get("capacite")), "chauffeur", optionalText(input.get("chauffeur")),
             "telephone", optionalText(input.get("telephone")), "statut", status(input.get("statut"), "ACTIF"), "year", year));
         audit(actor, "Création camion frigorifique", "Camion " + row.get("immatriculation") + " créé");
@@ -366,11 +266,7 @@ public class QuaiPecheService {
       default -> {
         Map<String, Object> truck = required(Collection.camions, findTruck(text(input.get("camionId"))));
         String numero = numeros.next(NumeroSequence.Series.EXPEDITION, year);
-        Map<String, Object> row = db.one("""
-            INSERT INTO "ShippingExpedition" ("id","numero","date","poids","destination","montant","statut","observations","camionId","year","createdAt","updatedAt")
-            VALUES (:id, :numero, CURRENT_TIMESTAMP, :poids, :destination, :montant, :statut, :observations, :camionId, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            RETURNING *
-            """, Db.params("id", Db.uuid(), "numero", numero, "poids", input.get("poids") == null ? 0.0 : input.get("poids"),
+        Map<String, Object> row = quai.insererExpedition(Api.map("id", Db.uuid(), "numero", numero, "poids", input.get("poids") == null ? 0.0 : input.get("poids"),
             // Plus de montant saisi à la main : la taxe passe par un ticket (enregistrerPaiement).
             "destination", optionalText(input.get("destination")), "montant", null,
             "statut", status(input.get("statut"), "PLANIFIEE"), "observations", optionalText(input.get("observations")), "camionId", truck.get("id"), "year", year));
@@ -386,10 +282,7 @@ public class QuaiPecheService {
     Map<String, Object> current = required(collection, find(collection, id));
     switch (collection) {
       case pecheurs -> {
-        Map<String, Object> row = db.one("""
-            UPDATE "Fisherman" SET "nom"=:nom,"prenom"=:prenom,"telephone"=:telephone,"nin"=:nin,"adresse"=:adresse,"statut"=:statut,"updatedAt"=CURRENT_TIMESTAMP
-            WHERE "id"=:id RETURNING *, 0::int AS "embarcationsCount", 0::int AS "commissionsCount"
-            """, Db.params("id", id, "nom", pick(input, "nom", current.get("nom"), QuaiPecheService::text),
+        Map<String, Object> row = quai.modifierPecheur(Api.map("id", id, "nom", pick(input, "nom", current.get("nom"), QuaiPecheService::text),
             "prenom", pick(input, "prenom", current.get("prenom"), QuaiPecheService::text),
             "telephone", pick(input, "telephone", current.get("telephone"), QuaiPecheService::optionalText),
             "nin", pick(input, "nin", current.get("nin"), QuaiPecheService::optionalText),
@@ -401,10 +294,7 @@ public class QuaiPecheService {
       case embarcations -> {
         Object pecheurId = pick(input, "pecheurId", current.get("pecheurId"), v -> truthy(v) ? v.toString() : null);
         Map<String, Object> owner = truthy(pecheurId) ? required(Collection.pecheurs, findFisherman(pecheurId.toString())) : null;
-        Map<String, Object> row = db.one("""
-            UPDATE "FishingBoat" SET "nom"=:nom,"immatriculation"=:immatriculation,"type"=:type,"taille"=:taille,"moteur"=:moteur,"statut"=:statut,
-              "pecheurId"=:pecheurId,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *
-            """, Db.params("id", id, "nom", pick(input, "nom", current.get("nom"), QuaiPecheService::text),
+        Map<String, Object> row = quai.modifierEmbarcation(Api.map("id", id, "nom", pick(input, "nom", current.get("nom"), QuaiPecheService::text),
             "immatriculation", pick(input, "immatriculation", current.get("immatriculation"), v -> text(v).toUpperCase(Locale.ROOT)),
             "type", pick(input, "type", current.get("type"), QuaiPecheService::text),
             "taille", pick(input, "taille", current.get("taille"), QuaiPecheService::optionalNumber),
@@ -415,10 +305,7 @@ public class QuaiPecheService {
         return boatView(row);
       }
       case commissions -> {
-        Map<String, Object> row = db.one("""
-            UPDATE "FishCommission" SET "poids"=:poids,"typePoisson"=:typePoisson,"temperatura"=:temperatura,"observations"=:observations,"statut"=:statut,
-              "updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *
-            """, Db.params("id", id, "poids", pick(input, "poids", current.get("poids"), v -> v),
+        Map<String, Object> row = quai.modifierCommission(Api.map("id", id, "poids", pick(input, "poids", current.get("poids"), v -> v),
             "typePoisson", pick(input, "typePoisson", current.get("typePoisson"), QuaiPecheService::text),
             "temperatura", pick(input, "temperatura", current.get("temperatura"), v -> v),
             "observations", pick(input, "observations", current.get("observations"), v -> text(v).isEmpty() ? null : text(v)),
@@ -428,10 +315,7 @@ public class QuaiPecheService {
         return commissionView(row);
       }
       case camions -> {
-        Map<String, Object> row = db.one("""
-            UPDATE "RefrigeratedTruck" SET "immatriculation"=:immatriculation,"marque"=:marque,"modele"=:modele,"capacite"=:capacite,"chauffeur"=:chauffeur,
-              "telephone"=:telephone,"statut"=:statut,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *, 0::int AS "expeditionsCount"
-            """, Db.params("id", id, "immatriculation", pick(input, "immatriculation", current.get("immatriculation"), v -> text(v).toUpperCase(Locale.ROOT)),
+        Map<String, Object> row = quai.modifierCamion(Api.map("id", id, "immatriculation", pick(input, "immatriculation", current.get("immatriculation"), v -> text(v).toUpperCase(Locale.ROOT)),
             "marque", pick(input, "marque", current.get("marque"), QuaiPecheService::text),
             "modele", pick(input, "modele", current.get("modele"), QuaiPecheService::optionalText),
             "capacite", pick(input, "capacite", current.get("capacite"), QuaiPecheService::optionalNumber),
@@ -442,10 +326,7 @@ public class QuaiPecheService {
         return truckView(row);
       }
       default -> {
-        Map<String, Object> row = db.one("""
-            UPDATE "ShippingExpedition" SET "poids"=:poids,"destination"=:destination,"montant"=:montant,"statut"=:statut,"observations"=:observations,
-              "updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *
-            """, Db.params("id", id, "poids", pick(input, "poids", current.get("poids"), v -> v),
+        Map<String, Object> row = quai.modifierExpedition(Api.map("id", id, "poids", pick(input, "poids", current.get("poids"), v -> v),
             "destination", pick(input, "destination", current.get("destination"), v -> text(v).isEmpty() ? null : text(v)),
             // L'ancien montant saisi reste en historique ; il n'est plus modifiable.
             "montant", current.get("montant"),
@@ -460,15 +341,10 @@ public class QuaiPecheService {
   @Transactional
   public void delete(Actor actor, Collection collection, String id) {
     // Une taxe de passage enregistrée est une recette : l'expédition (ou le camion) qui la porte reste.
-    String paye = switch (collection) {
-      case expeditions -> "SELECT COUNT(*) FROM \"ShippingExpedition\" WHERE \"id\" = :id AND \"transactionId\" IS NOT NULL";
-      case camions -> "SELECT COUNT(*) FROM \"ShippingExpedition\" WHERE \"camionId\" = :id AND \"transactionId\" IS NOT NULL";
-      default -> null;
-    };
-    if (paye != null && db.count(paye, Db.params("id", id)) > 0) {
+    if (quai.porteUneTaxe(collection, id)) {
       throw AppException.conflict("Impossible de supprimer : une taxe de passage est enregistrée. Annulez le ticket si nécessaire ; la trace reste.");
     }
-    if (db.update("DELETE FROM \"" + TABLE.get(collection) + "\" WHERE \"id\" = :id", Db.params("id", id)) == 0) {
+    if (quai.supprimer(collection, id) == 0) {
       throw AppException.notFound(NOT_FOUND.get(collection));
     }
     auditTrail.record(actor, "Suppression ressource quai", "Quai de pêche", collection.name() + " " + id + " supprimé", "warning");

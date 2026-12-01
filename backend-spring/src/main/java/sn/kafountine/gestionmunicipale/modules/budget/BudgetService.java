@@ -17,17 +17,15 @@ import sn.kafountine.gestionmunicipale.shared.text.Js;
 /** Lignes et demandes budgétaires (BudgetService et PrismaBudgetRepository côté Node). */
 @Service
 public class BudgetService {
-  private static final String LINE_COLUMNS = "\"id\", \"code\", \"libelle\", \"description\", \"prevu\"::float8 AS \"prevu\", \"depense\"::float8 AS \"depense\", \"year\", \"createdAt\", \"updatedAt\"";
-  private static final String REQUEST_COLUMNS = "\"id\", \"service\", \"description\", \"montant\"::float8 AS \"montant\", \"statut\", \"motif\", \"year\", \"requestedById\", \"approvedById\", \"createdAt\", \"updatedAt\"";
   /** Séparation des tâches : seul le super administrateur approuve ou rejette (l'administrateur est en consultation). */
   private static final Set<String> DECISION_ROLES = Set.of("SUPER_ADMIN");
   private static final Set<String> DECISION_STATUSES = Set.of("APPROUVE", "REJETE");
 
-  private final Db db;
+  private final BudgetRepository budget;
   private final AuditTrail auditTrail;
 
-  public BudgetService(Db db, AuditTrail auditTrail) {
-    this.db = db;
+  public BudgetService(BudgetRepository budget, AuditTrail auditTrail) {
+    this.budget = budget;
     this.auditTrail = auditTrail;
   }
 
@@ -36,15 +34,15 @@ public class BudgetService {
   }
 
   public List<Map<String, Object>> listLines(int year) {
-    return db.list("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"year\" = :year ORDER BY \"code\" ASC, \"libelle\" ASC", Db.params("year", year));
+    return budget.lignes(year);
   }
 
   private Map<String, Object> findLine(String id) {
-    return db.one("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id));
+    return budget.ligne(id);
   }
 
   private Map<String, Object> findLineByCode(String code, int year) {
-    return db.one("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"code\" = :code AND \"year\" = :year LIMIT 1", Db.params("code", code, "year", year));
+    return budget.ligneParCode(code, year);
   }
 
   public record LineInput(String code, String libelle, String description, boolean descriptionProvided, Double prevu, Double depense, Integer year) {}
@@ -60,9 +58,7 @@ public class BudgetService {
     if (code.isEmpty() || libelle.isEmpty()) throw AppException.validation("Le code et le libellé sont requis.");
     if (prevu < 0 || depense < 0) throw AppException.validation("Les montants budgétaires doivent être positifs.");
     if (findLineByCode(code, year) != null) throw AppException.conflict("Une ligne budgétaire avec ce code existe déjà pour cette année.");
-    Map<String, Object> line = db.one("INSERT INTO \"BudgetLine\" (\"id\", \"code\", \"libelle\", \"description\", \"prevu\", \"depense\", \"year\", \"createdAt\", \"updatedAt\")"
-        + " VALUES (:id, :code, :libelle, :description, :prevu, :depense, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING " + LINE_COLUMNS,
-        Db.params("id", Db.uuid(), "code", code, "libelle", libelle, "description", description, "prevu", prevu, "depense", depense, "year", year));
+    Map<String, Object> line = budget.insererLigne(Db.uuid(), new BudgetRepository.Ligne(code, libelle, description, prevu, depense, year));
     auditTrail.record(actor, "Création ligne budgétaire", "Budget", "Création de la ligne " + line.get("code") + " - " + line.get("libelle") + " (" + line.get("year") + ")");
     return line;
   }
@@ -90,10 +86,8 @@ public class BudgetService {
       String trimmed = input.description() == null ? "" : input.description().strip();
       description = trimmed.isEmpty() ? null : trimmed;
     }
-    Map<String, Object> line = db.one("UPDATE \"BudgetLine\" SET \"code\" = :code, \"libelle\" = :libelle, \"description\" = :description, \"prevu\" = :prevu,"
-        + " \"depense\" = :depense, \"year\" = :year, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id RETURNING " + LINE_COLUMNS,
-        Db.params("id", id, "code", nextCode, "libelle", truthy(input.libelle()) ? input.libelle().strip() : existing.get("libelle"),
-            "description", description, "prevu", prevu, "depense", depense, "year", nextYear));
+    Map<String, Object> line = budget.modifierLigne(id, new BudgetRepository.Ligne(nextCode,
+        truthy(input.libelle()) ? input.libelle().strip() : existing.get("libelle"), description, prevu, depense, nextYear));
     auditTrail.record(actor, "Mise à jour ligne budgétaire", "Budget", "Mise à jour de la ligne " + line.get("code") + " - " + line.get("libelle") + " (" + line.get("year") + ")");
     return line;
   }
@@ -102,7 +96,7 @@ public class BudgetService {
   public void deleteLine(Actor actor, String id) {
     Map<String, Object> existing = findLine(id);
     if (existing == null) throw AppException.notFound("Ligne budgétaire introuvable.");
-    db.update("DELETE FROM \"BudgetLine\" WHERE \"id\" = :id", Db.params("id", id));
+    budget.supprimerLigne(id);
     auditTrail.record(actor, "Suppression ligne budgétaire", "Budget",
         "Suppression de la ligne " + existing.get("code") + " - " + existing.get("libelle") + " (" + existing.get("year") + ")");
   }
@@ -125,7 +119,7 @@ public class BudgetService {
   }
 
   public List<Map<String, Object>> listRequests(int year) {
-    return db.list("SELECT " + REQUEST_COLUMNS + " FROM \"BudgetRequest\" WHERE \"year\" = :year ORDER BY \"createdAt\" DESC", Db.params("year", year));
+    return budget.demandes(year);
   }
 
   public record RequestInput(String service, String description, Double montant, String statut, String motif, boolean motifProvided, Integer year) {}
@@ -138,17 +132,14 @@ public class BudgetService {
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
     if (service.isEmpty() || description.isEmpty()) throw AppException.validation("Le service et la description sont requis.");
     if (montant <= 0) throw AppException.validation("Le montant demandé doit être supérieur à zéro.");
-    Map<String, Object> request = db.one("INSERT INTO \"BudgetRequest\" (\"id\", \"service\", \"description\", \"montant\", \"statut\", \"motif\", \"year\", \"requestedById\","
-        + " \"approvedById\", \"createdAt\", \"updatedAt\") VALUES (:id, :service, :description, :montant, 'EN_ATTENTE', NULL, :year, :requestedById, NULL,"
-        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING " + REQUEST_COLUMNS,
-        Db.params("id", Db.uuid(), "service", service, "description", description, "montant", montant, "year", year, "requestedById", actor.userId()));
+    Map<String, Object> request = budget.insererDemande(Db.uuid(), service, description, montant, year, actor.userId());
     auditTrail.record(actor, "Création demande budgétaire", "Budget", "Demande " + request.get("id") + " créée pour " + service + " (" + Js.num(montant) + " FCFA)");
     return request;
   }
 
   @Transactional
   public Map<String, Object> updateRequest(Actor actor, String id, RequestInput input) {
-    Map<String, Object> existing = db.one("SELECT " + REQUEST_COLUMNS + " FROM \"BudgetRequest\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id));
+    Map<String, Object> existing = budget.demande(id);
     if (existing == null) throw AppException.notFound("Demande budgétaire introuvable.");
     double existingMontant = Db.num(existing, "montant");
     double montant = input.montant() == null ? existingMontant : input.montant();
@@ -175,11 +166,9 @@ public class BudgetService {
       String trimmed = input.motif() == null ? "" : input.motif().strip();
       motif = trimmed.isEmpty() ? null : trimmed;
     }
-    Map<String, Object> request = db.one("UPDATE \"BudgetRequest\" SET \"service\" = :service, \"description\" = :description, \"montant\" = :montant,"
-        + " \"statut\" = :statut, \"motif\" = :motif, \"approvedById\" = :approvedById, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id RETURNING " + REQUEST_COLUMNS,
-        Db.params("id", id, "service", truthy(input.service()) ? input.service().strip() : existing.get("service"),
-            "description", truthy(input.description()) ? input.description().strip() : existing.get("description"), "montant", montant,
-            "statut", nextStatut, "motif", motif, "approvedById", approvedById));
+    Map<String, Object> request = budget.modifierDemande(id, new BudgetRepository.Demande(
+        truthy(input.service()) ? input.service().strip() : existing.get("service"),
+        truthy(input.description()) ? input.description().strip() : existing.get("description"), montant, nextStatut, motif, approvedById));
     auditTrail.record(actor, "Mise à jour demande budgétaire", "Budget", "Demande " + request.get("id") + " mise à jour (" + request.get("statut") + ")");
     return request;
   }

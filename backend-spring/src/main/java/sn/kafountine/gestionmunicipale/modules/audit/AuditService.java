@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
@@ -16,40 +15,25 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 /** Journal d'audit (AuditService et PrismaAuditLogRepository côté Node). */
 @Service
 public class AuditService {
-  private static final String FILTER = """
-       WHERE "year" = :year
-        AND (CAST(:module AS text) IS NULL OR "module" = :module)
-        AND (CAST(:status AS text) IS NULL OR "status" = :status)
-        AND (CAST(:search AS text) IS NULL OR ("userName" || ' ' || "action" || ' ' || "details") ILIKE :search ESCAPE '\\')
-      """;
   /** toLocaleDateString / toLocaleTimeString('fr-FR') sur l'heure du serveur. */
   static final DateTimeFormatter DATE_FR = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault());
   static final DateTimeFormatter TIME_FR = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
 
-  private final Db db;
+  private final AuditRepository journal;
 
-  public AuditService(Db db) {
-    this.db = db;
-  }
-
-  /** Motif ILIKE « contient », en neutralisant les jokers saisis. */
-  private static String contains(String text) {
-    return "%" + text.replaceAll("([\\\\%_])", "\\\\$1") + "%";
+  public AuditService(AuditRepository journal) {
+    this.journal = journal;
   }
 
   public Map<String, Object> list(int page, int limit, int year, String search, String module, String status) {
-    MapSqlParameterSource params = Db.params("year", year, "module", module.isEmpty() || module.equals("all") ? null : module,
-        "status", status.isEmpty() || status.equals("all") ? null : status, "search", search.isEmpty() ? null : contains(search));
-    params.addValue("offset", (long) (page - 1) * limit).addValue("limit", limit);
+    String filtreModule = module.isEmpty() || module.equals("all") ? null : module;
+    String filtreStatut = status.isEmpty() || status.equals("all") ? null : status;
+    String filtreRecherche = search.isEmpty() ? null : search;
     List<Map<String, Object>> logs = new ArrayList<>();
-    for (Map<String, Object> row : db.list("SELECT * FROM \"AuditLog\"" + FILTER + " ORDER BY \"timestamp\" DESC, \"id\" DESC OFFSET :offset LIMIT :limit", params)) {
+    for (Map<String, Object> row : journal.page(year, filtreModule, filtreStatut, filtreRecherche, limit, (long) (page - 1) * limit)) {
       logs.add(view(row));
     }
-    Map<String, Object> counts = db.one("""
-        SELECT COUNT(*)::int AS "total", COUNT(*) FILTER (WHERE "status" = 'success')::int AS "success",
-               COUNT(*) FILTER (WHERE "status" = 'warning')::int AS "warning", COUNT(*) FILTER (WHERE "status" = 'error')::int AS "error"
-        FROM "AuditLog"
-        """ + FILTER, params);
+    Map<String, Object> counts = journal.compteurs(year, filtreModule, filtreStatut, filtreRecherche);
     long total = (long) Db.num(counts, "total");
     return Api.map("logs", logs,
         "stats", Api.map("total", total, "success", (long) Db.num(counts, "success"), "warning", (long) Db.num(counts, "warning"), "error", (long) Db.num(counts, "error")),
@@ -59,7 +43,7 @@ public class AuditService {
   public String exportCsv(int year) {
     StringBuilder body = new StringBuilder("date,heure,utilisateur,role,action,module,details,statut,ip\n");
     List<String> lines = new ArrayList<>();
-    for (Map<String, Object> log : db.list("SELECT * FROM \"AuditLog\" WHERE \"year\" = :year ORDER BY \"timestamp\" DESC, \"id\" DESC", Db.params("year", year))) {
+    for (Map<String, Object> log : journal.annee(year)) {
       Instant at = Db.date(log, "timestamp");
       List<Object> fields = List.of(DATE_FR.format(at), TIME_FR.format(at), str(log.get("userName")), str(log.get("role")), str(log.get("action")),
           str(log.get("module")), str(log.get("details")), str(log.get("status")), log.get("ipAddress") == null ? "" : log.get("ipAddress"));

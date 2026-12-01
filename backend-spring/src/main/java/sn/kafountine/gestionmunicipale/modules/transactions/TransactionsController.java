@@ -60,7 +60,7 @@ public class TransactionsController {
   }
 
   /** transactionCriteria : critères communs à la liste et à l'export. */
-  private static TransactionService.Criteria criteria(Input query) {
+  private static TransactionCriteria criteria(Input query) {
     String search = query.str("search").max(100).optional();
     String startDate = query.str("startDate").pattern(DAY, "Date attendue au format AAAA-MM-JJ").optionalPlain();
     String endDate = query.str("endDate").pattern(DAY, "Date attendue au format AAAA-MM-JJ").optionalPlain();
@@ -69,7 +69,7 @@ public class TransactionsController {
     String agentId = query.str("agentId").uuid("ID agent invalide").optionalPlain();
     Integer year = Common.year(query);
     // criteriaFrom : une valeur vide vaut absente.
-    return new TransactionService.Criteria(blank(search), blank(categorie), blank(statut), blank(agentId), blank(startDate), blank(endDate),
+    return new TransactionCriteria(blank(search), blank(categorie), blank(statut), blank(agentId), blank(startDate), blank(endDate),
         year == null || year == 0 ? null : year, null);
   }
 
@@ -84,7 +84,7 @@ public class TransactionsController {
     Input query = Input.query(request.getParameterMap());
     int page = query.num("page").integer().min(1).optionalInt(1);
     int limit = query.num("limit").integer().min(1).max(300).optionalInt(20);
-    TransactionService.Criteria criteria = criteria(query).scopedTo(RequestContext.user().role());
+    TransactionCriteria criteria = criteria(query).scopedTo(RequestContext.user().role());
     query.check();
     Map<String, Object> result = service.list(criteria, Math.max(1, page), Math.min(300, Math.max(1, limit)));
     return Api.okWithMeta(result.get("data"), (Map<String, Object>) result.get("meta"));
@@ -134,10 +134,10 @@ public class TransactionsController {
   @Roles({"ADMIN", "SUPER_ADMIN", "SERVICE_FINANCES", "REGISSEUR"})
   public void export(HttpServletRequest request, HttpServletResponse response) throws IOException {
     Input query = Input.query(request.getParameterMap());
-    TransactionService.Criteria parsed = criteria(query);
+    TransactionCriteria parsed = criteria(query);
     query.check();
     int year = Common.yearOrCurrent(parsed.year());
-    TransactionService.Criteria criteria = new TransactionService.Criteria(parsed.search(), parsed.categorie(), parsed.statut(), parsed.agentId(),
+    TransactionCriteria criteria = new TransactionCriteria(parsed.search(), parsed.categorie(), parsed.statut(), parsed.agentId(),
         parsed.startDate(), parsed.endDate(), year, null).scopedTo(RequestContext.user().role());
     response.setStatus(200);
     response.setHeader("Content-Type", "text/csv; charset=utf-8");

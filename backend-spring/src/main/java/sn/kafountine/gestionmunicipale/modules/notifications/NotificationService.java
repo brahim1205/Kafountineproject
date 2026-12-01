@@ -1,6 +1,5 @@
 package sn.kafountine.gestionmunicipale.modules.notifications;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
@@ -16,36 +15,28 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
-/** Notifications et années (NotificationService et PrismaNotificationRepository côté Node). */
+/** Notifications et années ; SQL dans {@link NotificationRepository}. */
 @Service
 public class NotificationService {
-  private final Db db;
+  private final NotificationRepository notifications;
   private final AuditTrail auditTrail;
 
-  public NotificationService(Db db, AuditTrail auditTrail) {
-    this.db = db;
+  public NotificationService(NotificationRepository notifications, AuditTrail auditTrail) {
+    this.notifications = notifications;
     this.auditTrail = auditTrail;
   }
 
   /** Trois notifications de départ pour une année qui n'en a aucune. */
   void ensureSeed(int year) {
-    long count = db.count("SELECT COUNT(*)::bigint AS count FROM \"AppNotification\" WHERE \"year\" = :year", Db.params("year", year));
-    if (count > 0) return;
-    Timestamp now = Timestamp.from(Instant.now());
-    String sql = "INSERT INTO \"AppNotification\" (\"id\",\"userId\",\"type\",\"titre\",\"message\",\"montant\",\"contribuable\",\"agent\",\"lu\",\"readAt\",\"year\",\"createdAt\",\"updatedAt\")"
-        + " VALUES (:id1, NULL, 'alerte', 'Suivi recouvrement', 'Vérifier les transactions en attente du mois courant.', NULL, NULL, NULL, false, NULL, :year, :now, :now),"
-        + " (:id2, NULL, 'info', 'Sauvegarde recommandée', 'Planifier une sauvegarde applicative avant le prochain déploiement.', NULL, NULL, NULL, false, NULL, :year, :now, :now),"
-        + " (:id3, NULL, 'succes', 'Année active', :message, NULL, NULL, NULL, false, NULL, :year, :now, :now)";
-    db.update(sql, Db.params("id1", Db.uuid(), "id2", Db.uuid(), "id3", Db.uuid(), "year", year, "now", now,
-        "message", "L’année " + year + " est disponible pour la saisie et la consultation."));
+    if (notifications.compter(year) > 0) return;
+    notifications.insererDepart(year, Instant.now(), "L’année " + year + " est disponible pour la saisie et la consultation.");
   }
 
   public List<Map<String, Object>> list(Object year, Object limit, String userId) {
     // Paramètres non validés côté Node : une valeur non numérique échoue en base.
     ensureSeedLoose(year);
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list("SELECT * FROM \"AppNotification\" WHERE \"year\" = :year AND (\"userId\" IS NULL OR \"userId\" = :userId) ORDER BY \"createdAt\" DESC LIMIT :limit",
-        Db.params("year", year, "limit", limit, "userId", userId))) {
+    for (Map<String, Object> row : notifications.visibles(year, limit, userId)) {
       result.add(view(row));
     }
     return result;
@@ -61,34 +52,15 @@ public class NotificationService {
 
   @Transactional
   public void markRead(String id, String userId) {
-    int count = db.update("UPDATE \"AppNotification\" SET \"lu\" = true, \"readAt\" = CURRENT_TIMESTAMP, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id AND (\"userId\" IS NULL OR \"userId\" = :userId)",
-        Db.params("id", id, "userId", userId));
-    if (count == 0) throw AppException.notFound("Notification introuvable.");
+    if (notifications.marquerLue(id, userId) == 0) throw AppException.notFound("Notification introuvable.");
   }
 
   public void markAllRead(int year, String userId) {
-    db.update("UPDATE \"AppNotification\" SET \"lu\" = true, \"readAt\" = CURRENT_TIMESTAMP, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"year\" = :year AND \"lu\" = false AND (\"userId\" IS NULL OR \"userId\" = :userId)",
-        Db.params("year", year, "userId", userId));
+    notifications.marquerToutesLues(year, userId);
   }
 
   public List<Map<String, Object>> listYears() {
-    List<Integer> years = new ArrayList<>();
-    for (Map<String, Object> row : db.list("""
-        SELECT DISTINCT "year"::int AS "year" FROM "Transaction"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "BudgetLine"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "BudgetRequest"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "AuditLog"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "EtatCivilRequest"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "UrbanismeCase"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "MarketPlace"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "MotoRegistration"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "TrainingProgram"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "Fisherman"
-        UNION SELECT DISTINCT "year"::int AS "year" FROM "AppNotification"
-        ORDER BY "year" DESC
-        """)) {
-      years.add((int) Db.num(row, "year"));
-    }
+    List<Integer> years = notifications.annees();
     int current = Year.now().getValue();
     if (years.isEmpty()) years.add(current);
     List<Map<String, Object>> result = new ArrayList<>();

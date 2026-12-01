@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
@@ -29,7 +29,7 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Db;
  * « BackupRecord ». Le format est celui de Node (Decimal en chaîne, dates ISO), si bien qu'une
  * sauvegarde faite par l'un se restaure avec l'autre.
  */
-@Component
+@Repository
 public class BackupStore {
   static final List<String> BACKUP_TABLES = List.of("User", "Contribuable", "Transaction", "BudgetLine", "BudgetRequest", "AuditLog", "EtatCivilRequest",
       "UrbanismeCase", "MarketPlace", "MarketPayment", "MotoRegistration", "MotoPayment", "TrainingProgram", "YouthProfile", "YouthEnrollment",

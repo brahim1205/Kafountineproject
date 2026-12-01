@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,38 +22,30 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
-/** Motos et paiements (MotoService et PrismaMotoRepository côté Node). */
+/** Règles métier des motos et de leurs paiements ; SQL dans {@link MotoRepository}. */
 @Service
 public class MotoService {
   public static final double DROIT_ADHESION = 5000;
   public static final double TARIF_MENSUEL = 2000;
   public static final double PENALITE_RETARD = 10000;
   public static final double AMENDE_POLICE = 25000;
-  private static final String SELECT_MOTO = """
-      SELECT m.*, p."nom" AS "proprietaireNom", p."prenom" AS "proprietairePrenom", p."nin" AS "proprietaireNin", p."telephone" AS "proprietaireTelephone",
-             d."nom" AS "conducteurNom", d."prenom" AS "conducteurPrenom", d."nin" AS "conducteurNin", d."telephone" AS "conducteurTelephone"
-      FROM "MotoRegistration" m
-      INNER JOIN "Contribuable" p ON p."id" = m."proprietaireId"
-      LEFT JOIN "Contribuable" d ON d."id" = m."conducteurId"
-      """;
   private static final List<String> PEOPLE = List.of("proprietaireNom", "proprietairePrenom", "proprietaireNin", "proprietaireTelephone",
       "conducteurNom", "conducteurPrenom", "conducteurNin", "conducteurTelephone");
   private static final DateTimeFormatter MONTH_FR = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH);
 
-  private final Db db;
+  private final MotoRepository motos;
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
 
   private final CaisseService caisse;
 
-  public MotoService(Db db, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros, CaisseService caisse) {
+  public MotoService(MotoRepository motos, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros, CaisseService caisse) {
     this.caisse = caisse;
-    this.db = db;
+    this.motos = motos;
     this.contribuables = contribuables;
     this.auditTrail = auditTrail;
     this.numeros = numeros;
@@ -109,18 +100,13 @@ public class MotoService {
     return result;
   }
 
-  private String findIdBy(String column, String value) {
-    Map<String, Object> row = db.one("SELECT \"id\" FROM \"MotoRegistration\" WHERE \"" + column + "\" = :value LIMIT 1", Db.params("value", value));
-    return row == null ? null : Db.str(row, "id");
-  }
-
   private Map<String, Object> findById(String id) {
-    return db.one(SELECT_MOTO + " WHERE m.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return motos.parId(id);
   }
 
   public List<Map<String, Object>> list(int year, String search, Integer limit) {
     List<Map<String, Object>> filtered = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_MOTO + " WHERE m.\"year\" = :year AND " + VISIBLE + " ORDER BY m.\"createdAt\" DESC", Db.params("year", year))) {
+    for (Map<String, Object> row : motos.annee(year)) {
       if (search.isEmpty()) {
         filtered.add(row);
         continue;
@@ -136,29 +122,13 @@ public class MotoService {
   }
 
   /** Statut d'une moto retirée qui a déjà des paiements : elle disparaît des listes, ses reçus restent. */
-  public static final String SUPPRIMEE = "SUPPRIMEE";
-  /** Filtre SQL (alias m) qui écarte les motos retirées. */
-  public static final String VISIBLE = "m.\"statut\" <> '" + SUPPRIMEE + "'";
-
-  private static final String RETARD = "(m.\"enRetard\" OR m.\"prochainPaiement\" < CURRENT_TIMESTAMP)";
+  public static final String SUPPRIMEE = MotoRepository.STATUT_SUPPRIMEE;
 
   /** Liste paginée : recherche et retards sont évalués en base, sur toute l'année. */
   public Map<String, Object> page(int year, String search, String etat, Common.Paging paging) {
-    MapSqlParameterSource params = Db.params("year", year, "limit", paging.limit(), "offset", paging.offset());
-    StringBuilder where = new StringBuilder(" WHERE m.\"year\" = :year AND " + VISIBLE);
-    if (!search.isEmpty()) {
-      where.append(" AND (m.\"matricule\" ILIKE :like OR m.\"marque\" ILIKE :like OR m.\"modele\" ILIKE :like OR m.\"permis\" ILIKE :like")
-          .append(" OR p.\"nom\" ILIKE :like OR p.\"prenom\" ILIKE :like OR d.\"nom\" ILIKE :like OR d.\"prenom\" ILIKE :like)");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
-    }
-    if ("retard".equals(etat)) where.append(" AND ").append(RETARD);
-    if ("ajour".equals(etat)) where.append(" AND NOT ").append(RETARD);
     List<Map<String, Object>> data = new ArrayList<>();
-    // Les retards se lisent du plus ancien au plus récent : l'échéance la plus dépassée d'abord.
-    String ordre = "retard".equals(etat) ? " ORDER BY m.\"prochainPaiement\" ASC NULLS FIRST, m.\"id\" ASC"
-        : " ORDER BY m.\"createdAt\" DESC, m.\"id\" DESC";
-    for (Map<String, Object> row : db.list(SELECT_MOTO + where + ordre + " LIMIT :limit OFFSET :offset", params)) data.add(motoView(row));
-    long total = db.count("SELECT COUNT(*) FROM \"MotoRegistration\" m INNER JOIN \"Contribuable\" p ON p.\"id\" = m.\"proprietaireId\" LEFT JOIN \"Contribuable\" d ON d.\"id\" = m.\"conducteurId\"" + where, params);
+    for (Map<String, Object> row : motos.page(year, search, etat, paging.limit(), paging.offset())) data.add(motoView(row));
+    long total = motos.compter(year, search, etat);
     return Api.map("data", data, "meta", paging.meta(total));
   }
 
@@ -169,9 +139,6 @@ public class MotoService {
   public record MotoInput(String matricule, String marque, String modele, Integer annee, String couleur, boolean couleurProvided, String proprietaireId,
       String conducteurId, boolean conducteurProvided, String permis, boolean permisProvided, String statut, String photo, boolean photoProvided,
       Boolean enRetard, Double montantPenalite, String prochainPaiement, String dernierPaiement, Integer year) {}
-
-  private static final String UPSERT_COLUMNS = "\"matricule\", \"marque\", \"modele\", \"annee\", \"couleur\", \"proprietaireId\", \"conducteurId\", \"permis\", \"statut\","
-      + " \"photo\", \"enRetard\", \"montantPenalite\", \"prochainPaiement\", \"dernierPaiement\", \"year\"";
 
   @Transactional
   public Map<String, Object> create(Actor actor, MotoInput input) {
@@ -185,22 +152,16 @@ public class MotoService {
     if (matricule.isEmpty() || marque.isEmpty() || modele.isEmpty() || proprietaireId.isEmpty()) {
       throw AppException.validation("La moto doit avoir un matricule, une marque, un modèle et un propriétaire.");
     }
-    if (findIdBy("matricule", matricule) != null) throw AppException.conflict("Ce matricule existe déjà.");
-    if (permis != null && findIdBy("permis", permis) != null) throw AppException.conflict("Ce permis existe déjà.");
+    if (motos.idParMatricule(matricule) != null) throw AppException.conflict("Ce matricule existe déjà.");
+    if (permis != null && motos.idParPermis(permis) != null) throw AppException.conflict("Ce permis existe déjà.");
     Map<String, Object>[] found = findPeople(proprietaireId, conducteurId);
     int motoYear = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
     Common.assertOpenYear(motoYear);
     caisse.assertOuverte(actor.userId(), Instant.now());
-    Map<String, Object> row = db.one("INSERT INTO \"MotoRegistration\" (\"id\", " + UPSERT_COLUMNS + ", \"createdAt\", \"updatedAt\")"
-        + " VALUES (:id, :matricule, :marque, :modele, :annee, :couleur, :proprietaireId, :conducteurId, :permis, :statut, :photo, :enRetard,"
-        + " :montantPenalite, :prochainPaiement, :dernierPaiement, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *",
-        Db.params("id", Db.uuid(), "matricule", matricule, "marque", marque, "modele", modele, "annee", annee,
-            "couleur", truthy(input.couleur()) ? input.couleur().strip() : null, "proprietaireId", proprietaireId,
-            "conducteurId", conducteurId.isEmpty() ? null : conducteurId, "permis", permis,
-            "statut", truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : "ACTIVE",
-            "photo", truthy(input.photo()) ? input.photo() : null, "enRetard", false, "montantPenalite", PENALITE_RETARD,
-            "prochainPaiement", limiteApres(Instant.now()), "dernierPaiement", null,
-            "year", motoYear));
+    Map<String, Object> row = motos.inserer(Db.uuid(), new MotoRepository.Fiche(matricule, marque, modele, annee,
+        truthy(input.couleur()) ? input.couleur().strip() : null, proprietaireId, conducteurId.isEmpty() ? null : conducteurId, permis,
+        truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : "ACTIVE", truthy(input.photo()) ? input.photo() : null,
+        false, PENALITE_RETARD, limiteApres(Instant.now()), null, motoYear));
     row.putAll(people(found[0], found[1]));
     auditTrail.record(actor, "Enregistrement moto", "Motos", "Moto " + row.get("matricule") + " enregistrée");
     // Le droit d'adhésion est encaissé à l'enregistrement, avec son propre reçu.
@@ -236,19 +197,16 @@ public class MotoService {
 
   private void tracerChangement(Actor actor, String motoId, String role, String ancienId, String nouveauId, String motif) {
     if (java.util.Objects.equals(emptyToNull(ancienId), emptyToNull(nouveauId))) return;
-    db.update("""
-        INSERT INTO "MotoHolderChange" ("id", "motoId", "role", "ancienId", "ancienNom", "nouveauId", "nouveauNom", "motif", "parId", "parNom")
-        VALUES (:id, :motoId, :role, :ancienId, :ancienNom, :nouveauId, :nouveauNom, :motif, :parId, :parNom)
-        """, Db.params("id", Db.uuid(), "motoId", motoId, "role", role,
-        "ancienId", emptyToNull(ancienId), "ancienNom", truthy(ancienId) ? nomComplet(contribuables.findById(ancienId)) : null,
-        "nouveauId", emptyToNull(nouveauId), "nouveauNom", truthy(nouveauId) ? nomComplet(contribuables.findById(nouveauId)) : null,
-        "motif", motif == null || motif.isBlank() ? null : motif.strip(), "parId", actor.userId(), "parNom", auditTrail.displayName(actor.userId())));
+    motos.tracerChangement(new MotoRepository.Changement(motoId, role,
+        emptyToNull(ancienId), truthy(ancienId) ? nomComplet(contribuables.findById(ancienId)) : null,
+        emptyToNull(nouveauId), truthy(nouveauId) ? nomComplet(contribuables.findById(nouveauId)) : null,
+        motif == null || motif.isBlank() ? null : motif.strip(), actor.userId(), auditTrail.displayName(actor.userId())));
   }
 
   public List<Map<String, Object>> historique(String motoId) {
-    if (findIdBy("id", motoId) == null) throw AppException.notFound("Moto introuvable.");
+    if (!motos.existe(motoId)) throw AppException.notFound("Moto introuvable.");
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list("SELECT * FROM \"MotoHolderChange\" WHERE \"motoId\" = :id ORDER BY \"createdAt\" DESC", Db.params("id", motoId))) {
+    for (Map<String, Object> row : motos.historique(motoId)) {
       result.add(Api.map("id", row.get("id"), "role", row.get("role"), "ancien", row.get("ancienNom"), "nouveau", row.get("nouveauNom"),
           "motif", row.get("motif"), "par", row.get("parNom"), "date", JacksonConfig.iso(Db.date(row, "createdAt"))));
     }
@@ -263,12 +221,12 @@ public class MotoService {
     if (touche && "AGENT".equalsIgnoreCase(actor.role())) throw AppException.forbidden("Permissions insuffisantes pour cette action");
     String nextMatricule = truthy(input.matricule()) ? input.matricule().strip().toUpperCase(Locale.ROOT) : Db.str(existing, "matricule");
     if (!nextMatricule.equals(Db.str(existing, "matricule"))) {
-      String duplicate = findIdBy("matricule", nextMatricule);
+      String duplicate = motos.idParMatricule(nextMatricule);
       if (duplicate != null && !duplicate.equals(Db.str(existing, "id"))) throw AppException.conflict("Ce matricule existe déjà.");
     }
     String nextPermis = !input.permisProvided() ? Db.str(existing, "permis") : emptyToNull(nz(input.permis()).strip());
     if (nextPermis != null && !nextPermis.equals(Db.str(existing, "permis"))) {
-      String duplicate = findIdBy("permis", nextPermis);
+      String duplicate = motos.idParPermis(nextPermis);
       if (duplicate != null && !duplicate.equals(Db.str(existing, "id"))) throw AppException.conflict("Ce permis existe déjà.");
     }
     String nextProprietaireId = input.proprietaireId() == null ? Db.str(existing, "proprietaireId") : input.proprietaireId().strip();
@@ -276,20 +234,17 @@ public class MotoService {
     Map<String, Object>[] found = findPeople(nextProprietaireId, nextConducteurId);
     Object prochain = input.prochainPaiement() == null ? existing.get("prochainPaiement") : date(input.prochainPaiement());
     Object dernier = input.dernierPaiement() == null ? existing.get("dernierPaiement") : date(input.dernierPaiement());
-    Map<String, Object> row = db.one("UPDATE \"MotoRegistration\" SET \"matricule\" = :matricule, \"marque\" = :marque, \"modele\" = :modele, \"annee\" = :annee,"
-        + " \"couleur\" = :couleur, \"proprietaireId\" = :proprietaireId, \"conducteurId\" = :conducteurId, \"permis\" = :permis, \"statut\" = :statut,"
-        + " \"photo\" = :photo, \"enRetard\" = :enRetard, \"montantPenalite\" = :montantPenalite, \"prochainPaiement\" = :prochainPaiement,"
-        + " \"dernierPaiement\" = :dernierPaiement, \"year\" = :year, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id RETURNING *",
-        Db.params("id", motoId, "matricule", nextMatricule, "marque", truthy(input.marque()) ? input.marque().strip() : existing.get("marque"),
-            "modele", truthy(input.modele()) ? input.modele().strip() : existing.get("modele"),
-            "annee", input.annee() == null ? existing.get("annee") : input.annee(),
-            "couleur", !input.couleurProvided() ? existing.get("couleur") : emptyToNull(nz(input.couleur()).strip()),
-            "proprietaireId", nextProprietaireId, "conducteurId", nextConducteurId, "permis", nextPermis,
-            "statut", truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existing.get("statut"),
-            "photo", !input.photoProvided() ? existing.get("photo") : emptyToNull(nz(input.photo())),
-            "enRetard", input.enRetard() == null ? existing.get("enRetard") : input.enRetard(),
-            "montantPenalite", input.montantPenalite() == null ? existing.get("montantPenalite") : input.montantPenalite(),
-            "prochainPaiement", prochain, "dernierPaiement", dernier, "year", input.year() == null ? existing.get("year") : input.year()));
+    Map<String, Object> row = motos.modifier(motoId, new MotoRepository.Fiche(nextMatricule,
+        truthy(input.marque()) ? input.marque().strip() : existing.get("marque"),
+        truthy(input.modele()) ? input.modele().strip() : existing.get("modele"),
+        input.annee() == null ? existing.get("annee") : input.annee(),
+        !input.couleurProvided() ? existing.get("couleur") : emptyToNull(nz(input.couleur()).strip()),
+        nextProprietaireId, nextConducteurId, nextPermis,
+        truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existing.get("statut"),
+        !input.photoProvided() ? existing.get("photo") : emptyToNull(nz(input.photo())),
+        input.enRetard() == null ? existing.get("enRetard") : input.enRetard(),
+        input.montantPenalite() == null ? existing.get("montantPenalite") : input.montantPenalite(),
+        prochain, dernier, input.year() == null ? existing.get("year") : input.year()));
     row.putAll(people(found[0], found[1]));
     tracerChangement(actor, motoId, "PROPRIETAIRE", Db.str(existing, "proprietaireId"), nextProprietaireId, motif);
     tracerChangement(actor, motoId, "CONDUCTEUR", Db.str(existing, "conducteurId"), nextConducteurId, motif);
@@ -308,14 +263,14 @@ public class MotoService {
   }
 
   public Map<String, Object> stats(int year) {
-    List<Map<String, Object>> motos = db.list("SELECT \"enRetard\", \"statut\", \"prochainPaiement\" FROM \"MotoRegistration\" m WHERE \"year\" = :year AND " + VISIBLE, Db.params("year", year));
-    List<Map<String, Object>> paiements = db.list("SELECT \"montant\", \"datePaiement\" FROM \"MotoPayment\" WHERE \"year\" = :year AND \"statut\" = 'PAYE'", Db.params("year", year));
-    long total = motos.size();
+    List<Map<String, Object>> fiches = motos.fichesPourStatistiques(year);
+    List<Map<String, Object>> paiements = motos.paiementsPayes(year);
+    long total = fiches.size();
     Instant now = Instant.now();
     long enRetard = 0;
     double montantDu = 0;
     double penalites = 0;
-    for (Map<String, Object> moto : motos) {
+    for (Map<String, Object> moto : fiches) {
       if (!estEnRetard(moto, now)) continue;
       enRetard++;
       int mois = moisDus(Db.date(moto, "prochainPaiement"), Boolean.TRUE.equals(moto.get("enRetard")), now);
@@ -359,26 +314,22 @@ public class MotoService {
 
   @Transactional
   public void cancelPayment(Actor actor, String id, String motif) {
-    Map<String, Object> payment = db.one("SELECT * FROM \"MotoPayment\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id));
+    Map<String, Object> payment = motos.verrouillerPaiement(id);
     if (payment == null) throw AppException.notFound("Paiement introuvable.");
     if ("ANNULE".equals(payment.get("statut"))) throw AppException.conflict("Ce paiement est déjà annulé.");
     Common.assertRecordYearOpen((int) Db.num(payment, "year"));
     caisse.assertOuverte(Db.str(payment, "agentId"), Db.date(payment, "datePaiement"));
     String motoId = Db.str(payment, "motoId");
-    Map<String, Object> moto = db.one("SELECT * FROM \"MotoRegistration\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", motoId));
+    Map<String, Object> moto = motos.verrouiller(motoId);
     if ("COTISATION".equals(payment.get("type"))) {
-      List<Map<String, Object>> cotisations = db.list("""
-          SELECT "id", "datePaiement" FROM "MotoPayment" WHERE "motoId" = :id AND "type" = 'COTISATION' AND "statut" = 'PAYE'
-          ORDER BY COALESCE("datePaiement", "createdAt") DESC, "createdAt" DESC LIMIT 2
-          """, Db.params("id", motoId));
+      List<Map<String, Object>> cotisations = motos.deuxDernieresCotisations(motoId);
       if (!id.equals(Db.str(cotisations.get(0), "id"))) throw AppException.conflict("Annulez d'abord la cotisation la plus récente de cette moto.");
       Instant echeance = Db.date(moto, "prochainPaiement");
       LocalDate precedente = echeance.atZone(ZoneOffset.UTC).toLocalDate().withDayOfMonth(1).minusMonths(1);
-      db.update("UPDATE \"MotoRegistration\" SET \"prochainPaiement\" = :prochain, \"dernierPaiement\" = :dernier, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id",
-          Db.params("id", motoId, "prochain", precedente.withDayOfMonth(10).atTime(23, 59, 59, 999_000_000).toInstant(ZoneOffset.UTC),
-              "dernier", cotisations.size() > 1 ? cotisations.get(1).get("datePaiement") : null));
+      motos.reculerEcheance(motoId, precedente.withDayOfMonth(10).atTime(23, 59, 59, 999_000_000).toInstant(ZoneOffset.UTC),
+          cotisations.size() > 1 ? cotisations.get(1).get("datePaiement") : null);
     }
-    db.update("UPDATE \"MotoPayment\" SET \"statut\" = 'ANNULE', \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id", Db.params("id", id));
+    motos.annulerPaiement(id);
     auditTrail.record(actor, "Annulation paiement moto", "Motos", "Paiement " + (payment.get("numeroRecu") == null ? id : payment.get("numeroRecu")) + " de la moto "
         + moto.get("matricule") + " annulé (" + Js.num(Db.num(payment, "montant")) + " FCFA) : " + motif, "warning");
   }
@@ -388,23 +339,11 @@ public class MotoService {
   }
 
   public long countPayments(int year) {
-    return db.count("SELECT COUNT(*) FROM \"MotoPayment\" WHERE \"year\" = :year", Db.params("year", year));
+    return motos.compterPaiements(year);
   }
 
   public List<Map<String, Object>> listPayments(int year, Common.Paging paging) {
-    List<Map<String, Object>> rows = db.list("""
-        SELECT mp.*, m."matricule", m."marque", m."modele", m."annee", m."couleur", m."proprietaireId", m."conducteurId", m."permis",
-               m."statut" AS "motoStatut", m."photo", m."enRetard", m."montantPenalite", m."prochainPaiement", m."dernierPaiement",
-               p."nom" AS "proprietaireNom", p."prenom" AS "proprietairePrenom", p."nin" AS "proprietaireNin", p."telephone" AS "proprietaireTelephone",
-               d."nom" AS "conducteurNom", d."prenom" AS "conducteurPrenom", d."nin" AS "conducteurNin", d."telephone" AS "conducteurTelephone"
-        FROM "MotoPayment" mp
-        INNER JOIN "MotoRegistration" m ON m."id" = mp."motoId"
-        INNER JOIN "Contribuable" p ON p."id" = m."proprietaireId"
-        LEFT JOIN "Contribuable" d ON d."id" = m."conducteurId"
-        WHERE mp."year" = :year
-        ORDER BY COALESCE(mp."datePaiement", mp."createdAt") DESC, mp."id" DESC
-        """ + (paging == null ? "" : " LIMIT :limit OFFSET :offset"),
-        paging == null ? Db.params("year", year) : Db.params("year", year, "limit", paging.limit(), "offset", paging.offset()));
+    List<Map<String, Object>> rows = paging == null ? motos.paiements(year, null, null) : motos.paiements(year, paging.limit(), paging.offset());
     List<Map<String, Object>> result = new ArrayList<>();
     for (Map<String, Object> row : rows) result.add(paymentView(row));
     return result;
@@ -419,7 +358,7 @@ public class MotoService {
     if (motoId.isEmpty()) throw AppException.validation("La moto est requise pour enregistrer un paiement.");
     caisse.assertOuverte(actor.userId(), Instant.now());
     // Deux encaissements simultanés sur la même moto s'exécutent l'un après l'autre.
-    db.one("SELECT \"id\" FROM \"MotoRegistration\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", motoId));
+    motos.verrouiller(motoId);
     Map<String, Object> moto = findById(motoId);
     if (moto == null || SUPPRIMEE.equals(moto.get("statut"))) throw AppException.notFound("Moto introuvable.");
     String type = truthy(input.type()) ? input.type() : "COTISATION";
@@ -445,12 +384,8 @@ public class MotoService {
       String numeroRecu, String agent, int year, Instant nextDue, String agentId, String modePaiement) {
     boolean cotisation = type.equals("COTISATION");
     String motoId = Db.str(moto, "id");
-    Map<String, Object> row = db.one("""
-        INSERT INTO "MotoPayment" ("id", "motoId", "type", "montant", "reference", "statut", "datePaiement", "mois", "numeroRecu", "agent", "year", "agentId", "modePaiement", "createdAt", "updatedAt")
-        VALUES (:id, :motoId, :type, :montant, :reference, 'PAYE', :datePaiement, :mois, :numeroRecu, :agent, :year, :agentId, :modePaiement, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        RETURNING *
-        """, Db.params("id", Db.uuid(), "motoId", motoId, "type", type, "montant", montant, "reference", reference, "datePaiement", paiementDate,
-        "mois", mois, "numeroRecu", numeroRecu, "agent", agent, "year", year, "agentId", agentId, "modePaiement", modePaiement == null ? "ESPECE" : modePaiement));
+    Map<String, Object> row = motos.insererPaiement(new MotoRepository.Paiement(motoId, type, montant, reference, paiementDate, mois, numeroRecu,
+        agent, year, agentId, modePaiement == null ? "ESPECE" : modePaiement));
     for (String key : List.of("matricule", "marque", "modele", "annee", "couleur", "proprietaireId", "conducteurId", "permis", "photo", "montantPenalite")) {
       row.put(key, moto.get(key));
     }
@@ -460,10 +395,7 @@ public class MotoService {
     row.put("dernierPaiement", cotisation ? paiementDate : moto.get("dernierPaiement"));
     for (String key : PEOPLE) row.put(key, moto.get(key));
     if (cotisation) {
-      db.update("""
-          UPDATE "MotoRegistration" SET "enRetard" = false, "dernierPaiement" = :datePaiement, "prochainPaiement" = :prochain, "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "id" = :id
-          """, Db.params("id", motoId, "datePaiement", paiementDate, "prochain", nextDue));
+      motos.avancerEcheance(motoId, paiementDate, nextDue);
     }
     return row;
   }
@@ -540,17 +472,16 @@ public class MotoService {
    */
   @Transactional
   public Map<String, Object> delete(Actor actor, String motoId) {
-    Map<String, Object> moto = db.one("SELECT * FROM \"MotoRegistration\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", motoId));
+    Map<String, Object> moto = motos.verrouiller(motoId);
     if (moto == null || SUPPRIMEE.equals(moto.get("statut"))) throw AppException.notFound("Moto introuvable.");
-    long paiements = db.count("SELECT COUNT(*) FROM \"MotoPayment\" WHERE \"motoId\" = :id", Db.params("id", motoId));
+    long paiements = motos.compterPaiementsDeLaMoto(motoId);
     String matricule = Db.str(moto, "matricule");
     if (paiements > 0) {
-      db.update("UPDATE \"MotoRegistration\" SET \"statut\" = :statut, \"enRetard\" = false, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id",
-          Db.params("statut", SUPPRIMEE, "id", motoId));
+      motos.retirer(motoId);
       auditTrail.record(actor, "Retrait moto", "Motos", "Moto " + matricule + " retirée (" + paiements + " paiement(s) conservé(s))");
       return Api.map("message", "Moto retirée de la liste. Ses paiements déjà enregistrés sont conservés.", "retiree", true);
     }
-    db.update("DELETE FROM \"MotoRegistration\" WHERE \"id\" = :id", Db.params("id", motoId));
+    motos.supprimer(motoId);
     auditTrail.record(actor, "Suppression moto", "Motos", "Moto " + matricule + " supprimée");
     return Api.map("message", "Moto supprimée.", "retiree", false);
   }

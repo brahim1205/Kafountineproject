@@ -1,7 +1,7 @@
 package sn.kafountine.gestionmunicipale.shared.numbering;
 
 import java.util.Map;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
@@ -10,7 +10,7 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Db;
  * Numéros officiels consécutifs par série et par année (PrismaNumeroSequence côté Node), sur la même
  * table « NumeroCounter » : les deux backends peuvent numéroter en alternance sans doublon.
  */
-@Component
+@Repository
 public class NumeroSequence {
   public enum Series {
     TRANSACTION("transaction", "TX", 3, "Transaction", "numero"),

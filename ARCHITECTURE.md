@@ -17,6 +17,25 @@ Navigateur → HTTPS → frontend (Nginx + Angular) → backend (Spring Boot) �
 | `postgres` | Données | image PostgreSQL |
 | `redis` | Sessions et limites de débit | image Redis |
 
+## Couches du backend
+
+Chaque module de `backend-spring/src/main/java/.../modules/` suit le même découpage :
+
+| Couche | Rôle | Exemple |
+|---|---|---|
+| `*Controller` | Route HTTP, droits (`@Roles`), validation des entrées | `TransactionsController` |
+| `*Service` | Règles métier : tarifs officiels, caisse ouverte, séparation des tâches, audit | `TransactionService` |
+| `*Repository` | Tout le SQL du module, et rien d'autre | `TransactionRepository` |
+
+- Le SQL est écrit à la main (Spring JDBC, paramètres nommés), sans JPA : le schéma appartient
+  à Prisma (`database/prisma`), qui le crée et le migre. Aucune requête ne se trouve dans un
+  contrôleur ni dans un service.
+- Les repositories renvoient des objets typés (`record`) quand le service raisonne sur les
+  données (montant d'un ticket, origine d'une recette), et des lignes `Map` quand elles sont
+  seulement mises en forme pour la réponse.
+- Un service se teste sans base en simulant son repository (`TransactionServiceTest`) ;
+  les tests d'API de `database/test` vérifient l'ensemble contre une vraie base.
+
 ## Développement local
 
 `docker-compose.dev.yml` démarre PostgreSQL et Redis.

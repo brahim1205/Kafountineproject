@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,18 +23,9 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
-/** Dossiers d'urbanisme (UrbanismeService et PrismaUrbanismeRepository côté Node). */
+/** Règles métier des dossiers d'urbanisme ; SQL dans {@link UrbanismeRepository}. */
 @Service
 public class UrbanismeService {
-  private static final String SELECT_WITH_RELATIONS = """
-      SELECT u.*, c."nom" AS "contribuableNom", c."prenom" AS "contribuablePrenom", c."nin" AS "contribuableNin",
-             c."telephone" AS "contribuableTelephone", c."adresse" AS "contribuableAdresse", a."nom" AS "agentNom", a."prenom" AS "agentPrenom"
-      FROM "UrbanismeCase" u
-      INNER JOIN "Contribuable" c ON c."id" = u."contribuableId"
-      LEFT JOIN "User" a ON a."id" = u."agentId"
-      """;
-  private static final String FILTER = " WHERE u.\"year\" = :year AND (CAST(:statut AS text) IS NULL OR u.\"statut\" = :statut)"
-      + " AND (CAST(:type AS text) IS NULL OR u.\"type\" = :type)";
   private static final List<String> DISPLAY = List.of("contribuableNom", "contribuablePrenom", "contribuableNin", "contribuableTelephone",
       "contribuableAdresse", "agentNom", "agentPrenom");
 
@@ -59,16 +49,17 @@ public class UrbanismeService {
     TYPE_CATALOG.put("titre foncier", titre);
   }
 
-  private final Db db;
+  private final UrbanismeRepository dossiers;
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
 
   private final CaisseService caisse;
 
-  public UrbanismeService(Db db, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros, CaisseService caisse) {
+  public UrbanismeService(UrbanismeRepository dossiers, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros,
+      CaisseService caisse) {
     this.caisse = caisse;
-    this.db = db;
+    this.dossiers = dossiers;
     this.contribuables = contribuables;
     this.auditTrail = auditTrail;
     this.numeros = numeros;
@@ -86,18 +77,14 @@ public class UrbanismeService {
   }
 
   public Map<String, Object> list(int page, int limit, int year, String statut) {
-    MapSqlParameterSource params = Db.params("year", year, "statut", statut == null || statut.isEmpty() ? null : statut, "type", null);
-    params.addValue("offset", (long) (page - 1) * limit).addValue("limit", limit);
     List<Map<String, Object>> data = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_WITH_RELATIONS + FILTER + " ORDER BY u.\"createdAt\" DESC, u.\"id\" DESC OFFSET :offset LIMIT :limit", params)) {
-      data.add(view(row));
-    }
-    long total = db.count("SELECT COUNT(*)::int AS \"total\" FROM \"UrbanismeCase\" u" + FILTER, params);
+    for (Map<String, Object> row : dossiers.page(year, statut, limit, (long) (page - 1) * limit)) data.add(view(row));
+    long total = dossiers.compter(year, statut);
     return Api.map("data", data, "total", total);
   }
 
   private Map<String, Object> findById(String id) {
-    return db.one(SELECT_WITH_RELATIONS + " WHERE u.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return dossiers.parId(id);
   }
 
   public Map<String, Object> show(String id) {
@@ -154,15 +141,10 @@ public class UrbanismeService {
       throw AppException.forbidden("Un dossier déposé reste en attente : sa validation revient au régisseur.");
     }
     if (recette(statut)) caisse.assertOuverte(actor.userId(), Instant.now());
-    Map<String, Object> row = db.one("""
-        INSERT INTO "UrbanismeCase" ("id", "numero", "contribuableId", "agentId", "type", "description", "surface", "localisation", "nature", "montant", "statut", "year", "modePaiement", "encaisseLe", "encaissePar", "createdAt", "updatedAt")
-        VALUES (:id, :numero, :contribuableId, :agentId, :type, :description, :surface, :localisation, :nature, :montant, :statut, :year, :mode, :encaisseLe, :encaissePar, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        RETURNING *
-        """, Db.params("id", Db.uuid(), "numero", numero, "contribuableId", contribuable.get("id"), "agentId", actor.userId(), "type", urbanismeType.id(),
-        "description", trimmedOrNull(input.description()), "surface", surface, "localisation", trimmedOrNull(input.localisation()),
-        "nature", trimmedOrNull(input.nature()), "montant", montant,
-        "statut", statut, "year", year, "mode", input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
-        "encaisseLe", recette(statut) ? Timestamp.from(Instant.now()) : null, "encaissePar", recette(statut) ? actor.userId() : null));
+    Map<String, Object> row = dossiers.inserer(Db.uuid(), numero, contribuable.get("id"), actor.userId(), year, new UrbanismeRepository.Dossier(
+        urbanismeType.id(), trimmedOrNull(input.description()), surface, trimmedOrNull(input.localisation()), trimmedOrNull(input.nature()), montant,
+        statut, input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
+        recette(statut) ? Timestamp.from(Instant.now()) : null, recette(statut) ? actor.userId() : null));
     row.put("contribuableNom", contribuable.get("nom"));
     row.put("contribuablePrenom", contribuable.get("prenom"));
     row.put("contribuableNin", contribuable.get("nin"));
@@ -211,17 +193,12 @@ public class UrbanismeService {
     } else if (etaitRecette && ((Number) montant).doubleValue() != Db.num(existing, "montant")) {
       caisse.assertOuverte(Db.str(existing, "encaissePar"), Db.date(existing, "encaisseLe"));
     }
-    Map<String, Object> row = db.one("""
-        UPDATE "UrbanismeCase" SET "numero" = :numero, "type" = :type, "description" = :description, "surface" = :surface,
-          "localisation" = :localisation, "nature" = :nature, "montant" = :montant, "statut" = :statut, "encaisseLe" = :encaisseLe, "encaissePar" = :encaissePar,
-          "modePaiement" = COALESCE(:mode, "modePaiement"), "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = :id RETURNING *
-        """, Db.params("id", id, "numero", existing.get("numero"),
-        "type", input.type() != null && !input.type().isEmpty() ? resolveType(input.type()).id() : existing.get("type"),
-        "description", keepOrClear(input.descriptionProvided(), input.description(), existing.get("description")), "surface", surface,
-        "localisation", keepOrClear(input.localisationProvided(), input.localisation(), existing.get("localisation")),
-        "nature", keepOrClear(input.natureProvided(), input.nature(), existing.get("nature")), "montant", montant,
-        "statut", statut, "encaisseLe", encaisseLe, "encaissePar", encaissePar, "mode", input.modePaiement()));
+    Map<String, Object> row = dossiers.modifier(id, existing.get("numero"), new UrbanismeRepository.Dossier(
+        input.type() != null && !input.type().isEmpty() ? resolveType(input.type()).id() : existing.get("type"),
+        keepOrClear(input.descriptionProvided(), input.description(), existing.get("description")), surface,
+        keepOrClear(input.localisationProvided(), input.localisation(), existing.get("localisation")),
+        keepOrClear(input.natureProvided(), input.nature(), existing.get("nature")), montant,
+        statut, input.modePaiement(), encaisseLe, encaissePar));
     for (String key : DISPLAY) row.put(key, existing.get(key));
     auditTrail.record(actor, "Mise à jour dossier urbanisme", "Urbanisme", "Dossier " + row.get("numero") + " mis à jour (" + row.get("statut") + ")",
         "REJETE".equals(row.get("statut")) ? "warning" : "success");
@@ -234,14 +211,13 @@ public class UrbanismeService {
     if (existing == null) throw AppException.notFound("Dossier d'urbanisme introuvable.");
     Common.assertRecordYearOpen((int) Db.num(existing, "year"));
     if (recette(Db.str(existing, "statut"))) throw AppException.conflict("Ce dossier est validé et compte dans les recettes : rejetez-le au lieu de le supprimer.");
-    db.update("DELETE FROM \"UrbanismeCase\" WHERE \"id\" = :id", Db.params("id", id));
+    dossiers.supprimer(id);
     auditTrail.record(actor, "Suppression dossier urbanisme", "Urbanisme",
         "Suppression du dossier " + existing.get("numero") + " (" + existing.get("type") + ")", "warning");
   }
 
   public Map<String, Object> stats(int year) {
-    List<Map<String, Object>> rows = db.list("SELECT \"type\", \"montant\", \"statut\", \"createdAt\", \"encaisseLe\" FROM \"UrbanismeCase\" WHERE \"year\" = :year",
-        Db.params("year", year));
+    List<Map<String, Object>> rows = dossiers.pourStatistiques(year);
     long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.get("statut"))).count();
     long valide = rows.stream().filter(r -> "VALIDE".equals(r.get("statut"))).count();
     long rejete = rows.stream().filter(r -> "REJETE".equals(r.get("statut"))).count();

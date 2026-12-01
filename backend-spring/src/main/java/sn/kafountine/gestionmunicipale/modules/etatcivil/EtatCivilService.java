@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,19 +20,11 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 
-/** Demandes d'état civil (EtatCivilService et PrismaEtatCivilRepository côté Node). */
+/** Règles métier des demandes d'état civil ; SQL dans {@link EtatCivilRepository}. */
 @Service
 public class EtatCivilService {
-  private static final String SELECT_WITH_RELATIONS = """
-      SELECT e.*, c."nom" AS "contribuableNom", c."prenom" AS "contribuablePrenom", c."nin" AS "contribuableNin",
-             c."telephone" AS "contribuableTelephone", u."nom" AS "agentNom", u."prenom" AS "agentPrenom"
-      FROM "EtatCivilRequest" e
-      INNER JOIN "Contribuable" c ON c."id" = e."contribuableId"
-      LEFT JOIN "User" u ON u."id" = e."agentId"
-      """;
   private static final Map<String, String[]> DOCUMENT_CATALOG = new LinkedHashMap<>();
 
   static {
@@ -51,7 +42,7 @@ public class EtatCivilService {
     for (String[] entry : entries) DOCUMENT_CATALOG.put(entry[0], new String[] {entry[1], entry[2], entry[3]});
   }
 
-  private final Db db;
+  private final EtatCivilRepository demandes;
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
@@ -59,9 +50,10 @@ public class EtatCivilService {
 
   private final CaisseService caisse;
 
-  public EtatCivilService(Db db, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros, TaxCatalog catalog, CaisseService caisse) {
+  public EtatCivilService(EtatCivilRepository demandes, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros, TaxCatalog catalog,
+      CaisseService caisse) {
     this.caisse = caisse;
-    this.db = db;
+    this.demandes = demandes;
     this.contribuables = contribuables;
     this.auditTrail = auditTrail;
     this.numeros = numeros;
@@ -112,36 +104,22 @@ public class EtatCivilService {
   }
 
   public Map<String, Object> page(int year, String search, String type, String statut, Common.Paging paging) {
-    MapSqlParameterSource params = Db.params("year", year, "limit", paging.limit(), "offset", paging.offset());
-    StringBuilder where = new StringBuilder(" WHERE e.\"year\" = :year");
-    if (!search.isEmpty()) {
-      where.append(" AND (e.\"numero\" ILIKE :like OR c.\"nom\" ILIKE :like OR c.\"prenom\" ILIKE :like OR c.\"nin\" ILIKE :like)");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
-    }
-    if (type != null && !type.isEmpty()) {
-      where.append(" AND e.\"typeDocument\" = :type");
-      params.addValue("type", type);
-    }
-    if (statut != null && !statut.isEmpty()) {
-      where.append(" AND e.\"statut\" = :statut");
-      params.addValue("statut", statut);
-    }
     List<Map<String, Object>> data = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_WITH_RELATIONS + where + " ORDER BY e.\"createdAt\" DESC, e.\"id\" DESC LIMIT :limit OFFSET :offset", params)) data.add(view(row));
-    long total = db.count("SELECT COUNT(*) FROM \"EtatCivilRequest\" e INNER JOIN \"Contribuable\" c ON c.\"id\" = e.\"contribuableId\"" + where, params);
+    for (Map<String, Object> row : demandes.page(year, search, type, statut, paging.limit(), paging.offset())) data.add(view(row));
+    long total = demandes.compter(year, search, type, statut);
     return Api.map("data", data, "meta", paging.meta(total));
   }
 
   public List<Map<String, Object>> list(int year) {
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_WITH_RELATIONS + " WHERE e.\"year\" = :year ORDER BY e.\"createdAt\" DESC", Db.params("year", year))) {
+    for (Map<String, Object> row : demandes.annee(year)) {
       result.add(view(row));
     }
     return result;
   }
 
   private Map<String, Object> findById(String id) {
-    return db.one(SELECT_WITH_RELATIONS + " WHERE e.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return demandes.parId(id);
   }
 
   public record Input(String contribuableId, String typeDocument, Integer exemplaires, Double montant, String statut, String observations,
@@ -167,14 +145,10 @@ public class EtatCivilService {
     if (montant < 0) throw AppException.validation("Le montant de la demande d'état civil est invalide.");
     if (recette(statut)) caisse.assertOuverte(actor.userId(), Instant.now());
     String numero = numeros.next(NumeroSequence.Series.ETAT_CIVIL, year);
-    Map<String, Object> row = db.one("""
-        INSERT INTO "EtatCivilRequest" ("id", "numero", "contribuableId", "agentId", "typeDocument", "exemplaires", "montant", "statut", "observations", "year", "modePaiement", "encaisseLe", "encaissePar", "createdAt", "updatedAt")
-        VALUES (:id, :numero, :contribuableId, :agentId, :typeDocument, :exemplaires, :montant, :statut, :observations, :year, :mode, :encaisseLe, :encaissePar, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        RETURNING *
-        """, Db.params("id", Db.uuid(), "numero", numero, "contribuableId", contribuable.get("id"), "agentId", actor.userId(),
-        "typeDocument", DocumentLabels.label(documentType[1]), "exemplaires", exemplaires, "montant", montant, "statut", statut,
-        "observations", observations, "year", year, "mode", input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
-        "encaisseLe", recette(statut) ? Timestamp.from(Instant.now()) : null, "encaissePar", recette(statut) ? actor.userId() : null));
+    Map<String, Object> row = demandes.inserer(Db.uuid(), numero, actor.userId(), year, new EtatCivilRepository.Demande(
+        Db.str(contribuable, "id"), DocumentLabels.label(documentType[1]), exemplaires, montant, statut, observations,
+        input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
+        recette(statut) ? Timestamp.from(Instant.now()) : null, recette(statut) ? actor.userId() : null));
     row.put("contribuableNom", contribuable.get("nom"));
     row.put("contribuablePrenom", contribuable.get("prenom"));
     row.put("contribuableNin", contribuable.get("nin"));
@@ -232,13 +206,8 @@ public class EtatCivilService {
       String trimmed = input.observations() == null ? "" : input.observations().strip();
       observations = trimmed.isEmpty() ? null : trimmed;
     }
-    Map<String, Object> row = db.one("""
-        UPDATE "EtatCivilRequest" SET "contribuableId" = :contribuableId, "typeDocument" = :typeDocument, "exemplaires" = :exemplaires,
-          "montant" = :montant, "statut" = :statut, "observations" = :observations, "encaisseLe" = :encaisseLe, "encaissePar" = :encaissePar,
-          "modePaiement" = COALESCE(:mode, "modePaiement"), "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = :id RETURNING *
-        """, Db.params("id", id, "contribuableId", nextContribuableId, "typeDocument", typeDocument, "exemplaires", exemplaires, "montant", montant,
-        "statut", statut, "observations", observations, "encaisseLe", encaisseLe, "encaissePar", encaissePar, "mode", input.modePaiement()));
+    Map<String, Object> row = demandes.modifier(id, new EtatCivilRepository.Demande(nextContribuableId, typeDocument, exemplaires, montant,
+        statut, observations, input.modePaiement(), encaisseLe, encaissePar));
     for (String key : List.of("contribuableNom", "contribuablePrenom", "contribuableNin", "contribuableTelephone", "agentNom", "agentPrenom")) {
       row.put(key, display.get(key));
     }
@@ -254,12 +223,12 @@ public class EtatCivilService {
     Common.assertRecordYearOpen((int) Db.num(existing, "year"));
     // Un acte délivré est une recette : on la rejette (trace conservée), on ne l'efface jamais.
     if (recette(Db.str(existing, "statut"))) throw AppException.conflict("Cet acte est délivré et compte dans les recettes : rejetez la demande au lieu de la supprimer.");
-    db.update("DELETE FROM \"EtatCivilRequest\" WHERE \"id\" = :id", Db.params("id", id));
+    demandes.supprimer(id);
     auditTrail.record(actor, "Suppression demande état civil", "État civil", "Suppression de la demande " + existing.get("numero"), "warning");
   }
 
   public Map<String, Object> stats(int year) {
-    List<Map<String, Object>> rows = db.list("SELECT \"montant\", \"statut\", \"typeDocument\" FROM \"EtatCivilRequest\" WHERE \"year\" = :year", Db.params("year", year));
+    List<Map<String, Object>> rows = demandes.pourStatistiques(year);
     long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.get("statut"))).count();
     long delivrees = rows.stream().filter(r -> "DELIVREE".equals(r.get("statut")) || "VALIDE".equals(r.get("statut"))).count();
     long rejetees = rows.stream().filter(r -> "REJETEE".equals(r.get("statut")) || "REJETE".equals(r.get("statut"))).count();

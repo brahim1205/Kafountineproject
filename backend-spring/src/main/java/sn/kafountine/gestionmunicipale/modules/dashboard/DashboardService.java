@@ -1,6 +1,5 @@
 package sn.kafountine.gestionmunicipale.modules.dashboard;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -18,44 +17,17 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
-/** Tableau de bord (GetDashboardStatisticsUseCase et PrismaDashboardRepository côté Node). */
+/** Indicateurs du tableau de bord ; SQL dans {@link DashboardRepository}. */
 @Service
 public class DashboardService {
-  /**
-   * Toutes les recettes encaissées de l'année, quel que soit le module qui les enregistre :
-   * tickets payés, paiements du marché et des motos, actes délivrés, dossiers d'urbanisme validés.
-   */
-  public static final String LEDGER = """
-      WITH recettes AS (
-        SELECT 'Taxes et tickets'::text AS source, "categorie"::text AS categorie, "montant", "createdAt" AS d
-          FROM "Transaction" WHERE "year" = :year AND "statut" = 'PAYE'
-        UNION ALL
-        SELECT 'Marché', 'Marché', "montant", COALESCE("datePaiement", "createdAt")
-          FROM "MarketPayment" WHERE "year" = :year AND "statut" = 'PAYE'
-        UNION ALL
-        SELECT 'Motos', 'Motos', "montant", COALESCE("datePaiement", "createdAt")
-          FROM "MotoPayment" WHERE "year" = :year AND "statut" = 'PAYE'
-        UNION ALL
-        SELECT 'État civil', 'État civil', "montant", COALESCE("encaisseLe", "createdAt")
-          FROM "EtatCivilRequest" WHERE "year" = :year AND "statut" IN ('DELIVREE', 'VALIDE')
-        UNION ALL
-        SELECT 'Urbanisme', 'Urbanisme', "montant", COALESCE("encaisseLe", "createdAt")
-          FROM "UrbanismeCase" WHERE "year" = :year AND "statut" = 'VALIDE'
-      )""";
-  private static final String TOTAL_SQL = LEDGER + " SELECT COALESCE(SUM(montant), 0)::float8 AS montant FROM recettes";
-  private static final String BY_SOURCE_SQL = LEDGER + " SELECT source, SUM(montant)::float8 AS montant, COUNT(*)::int AS nombre FROM recettes GROUP BY source ORDER BY 2 DESC";
-  private static final String BY_CATEGORY_SQL = LEDGER + " SELECT categorie, SUM(montant)::float8 AS montant FROM recettes GROUP BY categorie";
-  private static final String BY_MONTH_SQL = LEDGER + " SELECT EXTRACT(MONTH FROM d)::int AS mois, SUM(montant)::float8 AS montant, COUNT(*)::int AS nombre FROM recettes GROUP BY 1";
-  private static final String BETWEEN_SQL = LEDGER + " SELECT COALESCE(SUM(montant), 0)::float8 AS montant, COUNT(*)::int AS nombre"
-      + " FROM recettes WHERE d >= :from AND (CAST(:to AS timestamp) IS NULL OR d < CAST(:to AS timestamp))";
   private static final String[] MONTHS = {"Jan", "Fev", "Mar", "Avr", "Mai", "Jun", "Jul", "Aou", "Sep", "Oct", "Nov", "Dec"};
 
-  private final Db db;
+  private final DashboardRepository tableau;
   private final CategoryLabels labels;
   private final RecouvrementService recouvrement;
 
-  public DashboardService(Db db, CategoryLabels labels, RecouvrementService recouvrement) {
-    this.db = db;
+  public DashboardService(DashboardRepository tableau, CategoryLabels labels, RecouvrementService recouvrement) {
+    this.tableau = tableau;
     this.labels = labels;
     this.recouvrement = recouvrement;
   }
@@ -68,24 +40,20 @@ public class DashboardService {
     }
   }
 
-  private long count(String sql, Object... params) {
-    return db.count(sql, Db.params(params));
-  }
-
   private static Instant startOfToday() {
     return LocalDate.now(ZoneId.systemDefault()).atStartOfDay(ZoneId.systemDefault()).toInstant();
   }
 
   private Map<String, Object> revenueBetween(int year, Instant from, Instant to) {
-    Map<String, Object> row = db.one(BETWEEN_SQL, Db.params("year", year, "from", Timestamp.from(from), "to", to == null ? null : Timestamp.from(to)));
-    return Api.map("montant", Db.num(row, "montant"), "nombre", (long) Db.num(row, "nombre"));
+    DashboardRepository.Totaux totaux = tableau.recettesEntre(year, from, to);
+    return Api.map("montant", totaux.montant(), "nombre", totaux.nombre());
   }
 
   /** Même forme de requête que Prisma (liste puis relations), pour le même ordre entre tickets de même date. */
   private List<Map<String, Object>> recentTransactions(int year) {
-    List<Map<String, Object>> rows = db.list("SELECT * FROM \"Transaction\" WHERE \"year\" = :year ORDER BY \"createdAt\" DESC LIMIT 10", Db.params("year", year));
-    Map<String, Map<String, Object>> contribuables = byId("SELECT \"id\", \"nom\", \"prenom\", \"nin\", \"telephone\" FROM \"Contribuable\" WHERE \"id\" IN (:ids)", rows, "contribuableId");
-    Map<String, Map<String, Object>> agents = byId("SELECT \"id\", \"nom\", \"prenom\" FROM \"User\" WHERE \"id\" IN (:ids)", rows, "agentId");
+    List<Map<String, Object>> rows = tableau.derniersTickets(year);
+    Map<String, Map<String, Object>> contribuables = tableau.contribuablesParId(ids(rows, "contribuableId"));
+    Map<String, Map<String, Object>> agents = tableau.utilisateursParId(ids(rows, "agentId"));
     List<Map<String, Object>> items = new ArrayList<>();
     for (Map<String, Object> row : rows) {
       Map<String, Object> c = contribuables.get(Db.str(row, "contribuableId"));
@@ -98,12 +66,8 @@ public class DashboardService {
     return items;
   }
 
-  private Map<String, Map<String, Object>> byId(String sql, List<Map<String, Object>> rows, String key) {
-    List<String> ids = rows.stream().map(row -> Db.str(row, key)).distinct().toList();
-    Map<String, Map<String, Object>> result = new LinkedHashMap<>();
-    if (ids.isEmpty()) return result;
-    for (Map<String, Object> row : db.list(sql, Db.params("ids", ids))) result.put(Db.str(row, "id"), row);
-    return result;
+  private static List<String> ids(List<Map<String, Object>> rows, String key) {
+    return rows.stream().map(row -> Db.str(row, key)).distinct().toList();
   }
 
   private static double sum(List<Map<String, Object>> rows, String key) {
@@ -117,45 +81,43 @@ public class DashboardService {
   }
 
   private Map<String, Object> formationsStats(int year) {
-    List<Map<String, Object>> formations = db.list("SELECT \"budget\", \"statut\" FROM \"TrainingProgram\" WHERE \"year\" = :year", Db.params("year", year));
-    List<Map<String, Object>> jeunes = db.list("SELECT \"id\" FROM \"YouthProfile\" WHERE \"year\" = :year", Db.params("year", year));
-    List<Map<String, Object>> enrollments = db.list("""
-        SELECT e."statutFinal" FROM "YouthEnrollment" e INNER JOIN "TrainingProgram" f ON f."id" = e."formationId" WHERE f."year" = :year
-        """, Db.params("year", year));
+    List<Map<String, Object>> formations = tableau.formations(year);
+    long jeunes = tableau.nombreJeunes(year);
+    List<Map<String, Object>> enrollments = tableau.inscriptions(year);
     long certifies = countWhere(enrollments, "statutFinal", "Certifié");
     return Api.map("totalFormations", formations.size(), "formationsEnCours", countWhere(formations, "statut", "EN_COURS"),
-        "formationsTerminees", countWhere(formations, "statut", "TERMINEE"), "totalJeunes", jeunes.size(), "totalJeunesFormes", jeunes.size(),
+        "formationsTerminees", countWhere(formations, "statut", "TERMINEE"), "totalJeunes", jeunes, "totalJeunesFormes", jeunes,
         "certifies", certifies, "totalCertifies", certifies, "budgetTotal", sum(formations, "budget"));
   }
 
   private Map<String, Object> motosStats(int year) {
     // Même règle que la page des motos : échéance dépassée ou retard signalé.
-    List<Map<String, Object>> motos = db.list("SELECT \"enRetard\", \"prochainPaiement\" FROM \"MotoRegistration\" m WHERE \"year\" = :year AND " + MotoService.VISIBLE, Db.params("year", year));
+    List<Map<String, Object>> motos = tableau.motos(year);
     Instant now = Instant.now();
     long enRetard = motos.stream().filter(row -> MotoService.estEnRetard(row, now)).count();
     return Api.map("totalMotos", motos.size(), "enRetard", enRetard);
   }
 
   private Map<String, Object> marcheStats(int year) {
-    List<Map<String, Object>> places = db.list("SELECT \"statut\", \"occupantId\" FROM \"MarketPlace\" WHERE \"year\" = :year", Db.params("year", year));
+    List<Map<String, Object>> places = tableau.places(year);
     return Api.map("placesTotales", places.size(), "placesOccupees", countWhere(places, "statut", "OCCUPEE"));
   }
 
   private long etatCivilEnAttente(int year) {
-    return countWhere(db.list("SELECT \"montant\", \"statut\" FROM \"EtatCivilRequest\" WHERE \"year\" = :year", Db.params("year", year)), "statut", "EN_ATTENTE");
+    return countWhere(tableau.demandesEtatCivil(year), "statut", "EN_ATTENTE");
   }
 
   private Map<String, Object> urbanismeStats(int year) {
-    List<Map<String, Object>> rows = db.list("SELECT \"montant\", \"statut\" FROM \"UrbanismeCase\" WHERE \"year\" = :year", Db.params("year", year));
+    List<Map<String, Object>> rows = tableau.dossiersUrbanisme(year);
     return Api.map("total", rows.size(), "enAttente", countWhere(rows, "statut", "EN_ATTENTE"));
   }
 
   private long quaiPecheEnAttente(int year) {
-    return countWhere(db.list("SELECT \"poids\", \"statut\" FROM \"FishCommission\" WHERE \"year\" = :year", Db.params("year", year)), "statut", "ENREGISTREE");
+    return countWhere(tableau.commissions(year), "statut", "ENREGISTREE");
   }
 
   private long budgetEnAttente(int year) {
-    return countWhere(db.list("SELECT \"statut\" FROM \"BudgetRequest\" WHERE \"year\" = :year", Db.params("year", year)), "statut", "EN_ATTENTE");
+    return countWhere(tableau.demandesBudget(year), "statut", "EN_ATTENTE");
   }
 
   private static Object get(Map<String, Object> stats, String key) {
@@ -167,11 +129,11 @@ public class DashboardService {
   }
 
   public Map<String, Object> statistics(int year) {
-    long totalContribuables = count("SELECT COUNT(*) FROM \"Contribuable\"");
-    long totalTransactions = count("SELECT COUNT(*) FROM \"Transaction\" WHERE \"year\" = :year", "year", year);
-    double totalRecettes = Db.num(db.one(TOTAL_SQL, Db.params("year", year)), "montant");
+    long totalContribuables = tableau.nombreContribuables();
+    long totalTransactions = tableau.nombreTickets(year);
+    double totalRecettes = tableau.totalRecettes(year);
     List<Map<String, Object>> transactionsRecentes = recentTransactions(year);
-    List<Map<String, Object>> categories = db.list(BY_CATEGORY_SQL, Db.params("year", year));
+    List<Map<String, Object>> categories = tableau.recettesParCategorie(year);
     Instant today = startOfToday();
     LocalDate now = LocalDate.now(ZoneId.systemDefault());
     double recettesAujourdhui = Db.num(revenueBetween(year, today, null), "montant");
@@ -186,20 +148,17 @@ public class DashboardService {
       evolutionSemaine.add(Api.map("jour", JacksonConfig.iso(from).substring(0, 10), "montant", row.get("montant"), "transactions", row.get("nombre")));
     }
     Map<Integer, Map<String, Object>> byMonth = new LinkedHashMap<>();
-    for (Map<String, Object> row : db.list(BY_MONTH_SQL, Db.params("year", year))) byMonth.put((int) Db.num(row, "mois"), row);
+    for (Map<String, Object> row : tableau.recettesParMois(year)) byMonth.put((int) Db.num(row, "mois"), row);
     List<Map<String, Object>> evolutionMensuelle = new ArrayList<>();
     for (int m = 0; m < 12; m++) {
       Map<String, Object> row = byMonth.get(m + 1);
       evolutionMensuelle.add(Api.map("mois", MONTHS[m], "montant", Db.num(row, "montant"), "transactions", (long) Db.num(row, "nombre")));
     }
 
-    List<Map<String, Object>> topAgentsRaw = orElse(() -> db.list("""
-        SELECT "agentId", SUM("montant") AS montant, COUNT(*) AS nombre FROM "Transaction"
-        WHERE "year" = :year AND "statut" = 'PAYE' GROUP BY "agentId" ORDER BY SUM("montant") DESC LIMIT 5
-        """, Db.params("year", year)), List.of());
-    long totalUsers = orElse(() -> count("SELECT COUNT(*) FROM \"User\""), 0L);
-    long totalAdmins = orElse(() -> count("SELECT COUNT(*) FROM \"User\" WHERE \"role\" = 'ADMIN'"), 0L);
-    long totalAgents = orElse(() -> count("SELECT COUNT(*) FROM \"User\" WHERE \"role\" = 'AGENT'"), 0L);
+    List<Map<String, Object>> topAgentsRaw = orElse(() -> tableau.meilleursAgents(year), List.of());
+    long totalUsers = orElse(() -> tableau.nombreUtilisateurs(null), 0L);
+    long totalAdmins = orElse(() -> tableau.nombreUtilisateurs("ADMIN"), 0L);
+    long totalAgents = orElse(() -> tableau.nombreUtilisateurs("AGENT"), 0L);
     Map<String, Object> formations = orElse(() -> formationsStats(year), null);
     Map<String, Object> motos = orElse(() -> motosStats(year), null);
     Map<String, Object> marche = orElse(() -> marcheStats(year), null);
@@ -208,7 +167,7 @@ public class DashboardService {
     Long quaiPeche = orElse(() -> quaiPecheEnAttente(year), null);
     Long budget = orElse(() -> budgetEnAttente(year), null);
     List<Map<String, Object>> recettesParSource = new ArrayList<>();
-    for (Map<String, Object> row : db.list(BY_SOURCE_SQL, Db.params("year", year))) {
+    for (Map<String, Object> row : tableau.recettesParSource(year)) {
       recettesParSource.add(Api.map("source", row.get("source"), "montant", Db.num(row, "montant"), "nombre", (long) Db.num(row, "nombre")));
     }
     UnaryOperator<String> label = labels.labeler();
@@ -216,19 +175,17 @@ public class DashboardService {
     Map<String, Double> byCategory = new LinkedHashMap<>();
     for (Map<String, Object> item : categories) byCategory.merge(label.apply(Db.str(item, "categorie")), Db.num(item, "montant"), Double::sum);
 
-    long transactionsAujourdhui = count("SELECT COUNT(*) FROM \"Transaction\" WHERE \"year\" = :year AND \"createdAt\" >= :today", "year", year, "today", today);
+    long transactionsAujourdhui = tableau.nombreTicketsDepuis(year, today);
     // Mêmes fenêtres que les recettes affichées à côté : les 7 derniers jours, puis le mois civil en cours.
     Instant debutSemaine = now.minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant();
     Instant debutMois = now.withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
-    long transactionsSemaine = count("SELECT COUNT(*) FROM \"Transaction\" WHERE \"year\" = :year AND \"createdAt\" >= :from", "year", year, "from", Timestamp.from(debutSemaine));
-    long transactionsMois = count("SELECT COUNT(*) FROM \"Transaction\" WHERE \"year\" = :year AND \"createdAt\" >= :from", "year", year, "from", Timestamp.from(debutMois));
+    long transactionsSemaine = tableau.nombreTicketsDepuis(year, debutSemaine);
+    long transactionsMois = tableau.nombreTicketsDepuis(year, debutMois);
     List<Map<String, Object>> topAgents = new ArrayList<>();
     if (!topAgentsRaw.isEmpty()) {
-      Map<String, Map<String, Object>> users = new LinkedHashMap<>();
-      List<Object> ids = topAgentsRaw.stream().map(row -> row.get("agentId")).toList();
-      for (Map<String, Object> user : db.list("SELECT \"id\", \"nom\", \"prenom\" FROM \"User\" WHERE \"id\" IN (:ids)", Db.params("ids", ids))) {
-        users.put(Db.str(user, "id"), user);
-      }
+      List<Object> ids = new ArrayList<>();
+      for (Map<String, Object> row : topAgentsRaw) ids.add(row.get("agentId"));
+      Map<String, Map<String, Object>> users = tableau.utilisateursParId(ids);
       for (Map<String, Object> item : topAgentsRaw) {
         Map<String, Object> user = users.get(Db.str(item, "agentId"));
         String nom = user == null ? null : Db.str(user, "nom");
@@ -298,15 +255,12 @@ public class DashboardService {
   }
 
   public List<Map<String, Object>> topContribuables(int year, int limit) {
-    List<Map<String, Object>> top = db.list("""
-        SELECT "contribuableId", SUM("montant") AS montant FROM "Transaction"
-        WHERE "year" = :year AND "statut" = 'PAYE' GROUP BY "contribuableId" ORDER BY SUM("montant") DESC LIMIT :take
-        """, Db.params("year", year, "take", limit + 5));
+    List<Map<String, Object>> top = tableau.meilleursContribuables(year, limit + 5);
     List<Map<String, Object>> results = new ArrayList<>();
     for (Map<String, Object> tx : top) {
       String id = Db.str(tx, "contribuableId");
       if (id == null || id.isEmpty()) continue;
-      Map<String, Object> contribuable = db.one("SELECT \"id\", \"nom\", \"prenom\" FROM \"Contribuable\" WHERE \"id\" = :id", Db.params("id", id));
+      Map<String, Object> contribuable = tableau.contribuable(id);
       if (contribuable != null) {
         results.add(Api.map("id", contribuable.get("id"), "prenom", contribuable.get("prenom") == null ? "" : contribuable.get("prenom"),
             "nom", contribuable.get("nom") == null ? "" : contribuable.get("nom"), "montantTotal", Db.num(tx, "montant")));

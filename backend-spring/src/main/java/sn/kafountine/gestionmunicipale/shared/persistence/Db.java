@@ -50,6 +50,13 @@ public class Db {
     return value;
   }
 
+  /** Paramètres nommés à partir d'une table clé → valeur ; les Instant deviennent des Timestamp. */
+  public static MapSqlParameterSource params(Map<String, ?> values) {
+    MapSqlParameterSource source = new MapSqlParameterSource();
+    values.forEach((key, value) -> source.addValue(key, value instanceof Instant instant ? Timestamp.from(instant) : value));
+    return source;
+  }
+
   public static MapSqlParameterSource params(Object... keyValues) {
     MapSqlParameterSource source = new MapSqlParameterSource();
     for (int i = 0; i + 1 < keyValues.length; i += 2) {
@@ -85,6 +92,16 @@ public class Db {
   public double sum(String sql, MapSqlParameterSource params) {
     Number value = jdbc.queryForObject(sql, params, Number.class);
     return value == null ? 0 : value.doubleValue();
+  }
+
+  /** Vrai si la base répond (sonde /ready), comme {@link Kv#ping()} pour Redis. */
+  public boolean ping() {
+    try {
+      jdbc.getJdbcTemplate().queryForObject("SELECT 1", Integer.class);
+      return true;
+    } catch (RuntimeException e) {
+      return false;
+    }
   }
 
   public NamedParameterJdbcTemplate jdbc() {

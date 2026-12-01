@@ -34,11 +34,11 @@ public class RapportService {
   private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH).withZone(ZoneId.systemDefault());
   private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault());
 
-  private final Db db;
+  private final RapportRepository lignes;
   private final AuditTrail auditTrail;
 
-  public RapportService(Db db, AuditTrail auditTrail) {
-    this.db = db;
+  public RapportService(RapportRepository lignes, AuditTrail auditTrail) {
+    this.lignes = lignes;
     this.auditTrail = auditTrail;
   }
 
@@ -63,15 +63,11 @@ public class RapportService {
   }
 
   private Map<String, Map<String, Object>> byId(String table, List<Map<String, Object>> rows, String key) {
-    List<String> ids = rows.stream().map(r -> Db.str(r, key)).filter(id -> id != null).distinct().toList();
-    Map<String, Map<String, Object>> result = new LinkedHashMap<>();
-    if (ids.isEmpty()) return result;
-    for (Map<String, Object> row : db.list("SELECT * FROM \"" + table + "\" WHERE \"id\" IN (:ids)", Db.params("ids", ids))) result.put(Db.str(row, "id"), row);
-    return result;
+    return lignes.parId(table, rows.stream().map(r -> Db.str(r, key)).filter(id -> id != null).distinct().toList());
   }
 
   private List<Map<String, Object>> rows(String table, int year) {
-    return db.list("SELECT * FROM \"" + table + "\" WHERE \"year\" = :year ORDER BY \"createdAt\" ASC", Db.params("year", year));
+    return lignes.annee(table, year);
   }
 
   public List<Entry> entriesForYear(int year) {

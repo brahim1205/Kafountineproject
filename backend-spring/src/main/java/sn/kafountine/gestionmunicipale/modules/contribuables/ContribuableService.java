@@ -25,62 +25,60 @@ public class ContribuableService {
     this.auditTrail = auditTrail;
   }
 
-  private Map<String, Object> findById(String id) {
+  private Contribuable findById(String id) {
     return contribuables.parId(id);
   }
 
-  private Map<String, Object> findByNin(String nin) {
+  private Contribuable findByNin(String nin) {
     return contribuables.parNin(nin);
   }
 
-  private Map<String, Object> findByTelephone(String telephone) {
+  private Contribuable findByTelephone(String telephone) {
     return contribuables.parTelephone(telephone);
   }
 
   public ContribuableVues.Telephone checkTelephone(String telephone) {
-    Map<String, Object> contribuable = findByTelephone(telephone);
-    return new ContribuableVues.Telephone(contribuable != null, ContribuableVues.contribuable(contribuable));
+    Contribuable contribuable = findByTelephone(telephone);
+    return new ContribuableVues.Telephone(contribuable != null, contribuable);
   }
 
   public ContribuableVues.Page list(String search, Boolean isActive, int page, int limit) {
-    List<ContribuableVues.Contribuable> data = contribuables.page(search, isActive, limit, (long) (page - 1) * limit).stream()
-        .map(ContribuableVues::contribuable).toList();
+    List<Contribuable> data = contribuables.page(search, isActive, limit, (long) (page - 1) * limit);
     long total = contribuables.compter(search, isActive);
     return new ContribuableVues.Page(data, Api.map("page", page, "limit", limit, "total", total));
   }
 
   @Transactional
-  public ContribuableVues.Contribuable create(Map<String, Object> input) {
-    String nin = input.get("nin") == null || input.get("nin").toString().isBlank() ? null : input.get("nin").toString().strip();
-    String telephone = (String) input.get("telephone");
+  public Contribuable create(ContribuableInput input) {
+    String nin = input.nin() == null || input.nin().isBlank() ? null : input.nin().strip();
     if (nin != null && findByNin(nin) != null) {
       throw AppException.conflict("Ce numéro de carte d'identité (NIN) est déjà utilisé par un autre contribuable");
     }
-    if (findByTelephone(telephone) != null) {
+    if (findByTelephone(input.telephone()) != null) {
       throw AppException.conflict("Ce numéro de téléphone est déjà utilisé par un autre contribuable");
     }
     String id = Db.uuid();
     Map<String, Object> valeurs = new LinkedHashMap<>();
     valeurs.put("id", id);
     valeurs.put("nin", nin);
-    valeurs.put("nom", input.get("nom"));
-    valeurs.put("prenom", input.get("prenom"));
-    valeurs.put("dateNaiss", date((String) input.get("dateNaiss")));
-    valeurs.put("lieuNaiss", input.get("lieuNaiss"));
-    valeurs.put("adresse", input.get("adresse"));
-    valeurs.put("telephone", telephone);
-    valeurs.put("email", blankToNull(input.get("email")));
-    valeurs.put("profession", blankToNull(input.get("profession")));
-    valeurs.put("typeContribuable", input.get("typeContribuable") == null || input.get("typeContribuable").toString().isEmpty() ? "PARTICULIER" : input.get("typeContribuable"));
-    valeurs.put("zone", blankToNull(input.get("zone")));
-    valeurs.put("montantImpot", input.get("montantImpot") == null ? 0.0 : input.get("montantImpot"));
-    valeurs.put("isActive", !Boolean.FALSE.equals(input.get("isActive")));
+    valeurs.put("nom", input.nom());
+    valeurs.put("prenom", input.prenom());
+    valeurs.put("dateNaiss", date(input.dateNaiss()));
+    valeurs.put("lieuNaiss", input.lieuNaiss());
+    valeurs.put("adresse", input.adresse());
+    valeurs.put("telephone", input.telephone());
+    valeurs.put("email", blankToNull(input.email()));
+    valeurs.put("profession", blankToNull(input.profession()));
+    valeurs.put("typeContribuable", blankToNull(input.typeContribuable()) == null ? "PARTICULIER" : input.typeContribuable());
+    valeurs.put("zone", blankToNull(input.zone()));
+    valeurs.put("montantImpot", input.montantImpot() == null ? 0.0 : input.montantImpot());
+    valeurs.put("isActive", !Boolean.FALSE.equals(input.isActive()));
     contribuables.inserer(valeurs, Instant.now());
-    return ContribuableVues.contribuable(findById(id));
+    return findById(id);
   }
 
-  private static Object blankToNull(Object value) {
-    return value == null || value.toString().isEmpty() ? null : value;
+  private static String blankToNull(String value) {
+    return value == null || value.isEmpty() ? null : value;
   }
 
   /** new Date(chaîne) côté Node : une date invalide fait échouer l'écriture. */
@@ -90,31 +88,39 @@ public class ContribuableService {
     return instant;
   }
 
-  private static final List<String> UPDATABLE = List.of("nin", "nom", "prenom", "lieuNaiss", "adresse", "telephone", "email", "profession",
-      "typeContribuable", "zone", "montantImpot", "isActive");
+  private static void siPresent(Map<String, Object> changes, String colonne, Object valeur) {
+    if (valeur != null) changes.put(colonne, valeur);
+  }
 
   @Transactional
-  public ContribuableVues.Contribuable update(String id, Map<String, Object> input) {
-    Map<String, Object> existing = findById(id);
+  public Contribuable update(String id, ContribuableInput input) {
+    Contribuable existing = findById(id);
     if (existing == null) throw AppException.notFound("Contribuable introuvable");
-    Object nin = input.get("nin");
-    if (nin != null && !nin.toString().isEmpty() && !nin.equals(existing.get("nin")) && findByNin(nin.toString()) != null) {
+    String nin = input.nin();
+    if (nin != null && !nin.isEmpty() && !nin.equals(existing.nin()) && findByNin(nin) != null) {
       throw AppException.conflict("Ce numéro de carte d'identité (NIN) est déjà utilisé par un autre contribuable");
     }
-    Object telephone = input.get("telephone");
-    if (telephone != null && !telephone.toString().isEmpty() && !telephone.equals(existing.get("telephone")) && findByTelephone(telephone.toString()) != null) {
+    String telephone = input.telephone();
+    if (telephone != null && !telephone.isEmpty() && !telephone.equals(existing.telephone()) && findByTelephone(telephone) != null) {
       throw AppException.conflict("Ce numéro de téléphone est déjà utilisé par un autre contribuable");
     }
     Map<String, Object> changes = new LinkedHashMap<>();
-    for (String key : UPDATABLE) {
-      if (input.containsKey(key) && input.get(key) != null) changes.put(key, input.get(key));
-    }
     // Un NIN effacé devient NULL : plusieurs fiches sans CNI ne se heurtent pas à l'unicité.
-    if ("".equals(changes.get("nin"))) changes.put("nin", null);
-    Object dateNaiss = input.get("dateNaiss");
-    if (dateNaiss != null && !dateNaiss.toString().isEmpty()) changes.put("dateNaiss", date(dateNaiss.toString()));
+    if (nin != null) changes.put("nin", nin.isEmpty() ? null : nin);
+    siPresent(changes, "nom", input.nom());
+    siPresent(changes, "prenom", input.prenom());
+    siPresent(changes, "lieuNaiss", input.lieuNaiss());
+    siPresent(changes, "adresse", input.adresse());
+    siPresent(changes, "telephone", telephone);
+    siPresent(changes, "email", input.email());
+    siPresent(changes, "profession", input.profession());
+    siPresent(changes, "typeContribuable", input.typeContribuable());
+    siPresent(changes, "zone", input.zone());
+    siPresent(changes, "montantImpot", input.montantImpot());
+    siPresent(changes, "isActive", input.isActive());
+    if (input.dateNaiss() != null && !input.dateNaiss().isEmpty()) changes.put("dateNaiss", date(input.dateNaiss()));
     contribuables.modifier(id, changes, Instant.now());
-    return ContribuableVues.contribuable(findById(id));
+    return findById(id);
   }
 
   private static String plural(long count, String singular, String pluralForm) {
@@ -124,7 +130,7 @@ public class ContribuableService {
   /** Refusée si des tickets, actes, dossiers ou motos sont rattachés (la cascade effacerait des recettes). */
   @Transactional
   public void delete(Actor actor, String id) {
-    Map<String, Object> existing = findById(id);
+    Contribuable existing = findById(id);
     if (existing == null) throw AppException.notFound("Contribuable introuvable");
     ContribuableRepository.Rattachements r = contribuables.rattachements(id);
     List<String> parts = new ArrayList<>();
@@ -141,7 +147,7 @@ public class ContribuableService {
           + ". Désactivez plutôt sa fiche pour conserver l'historique.");
     }
     contribuables.supprimer(id);
-    String name = ("Suppression de la fiche " + nz(existing.get("prenom")) + " " + nz(existing.get("nom")) + (existing.get("nin") == null ? "" : " (" + existing.get("nin") + ")")).replaceAll("\\s+", " ");
+    String name = ("Suppression de la fiche " + nz(existing.prenom()) + " " + nz(existing.nom()) + (existing.nin() == null ? "" : " (" + existing.nin() + ")")).replaceAll("\\s+", " ");
     auditTrail.record(actor, "Suppression contribuable", "Contribuables", name, "warning");
   }
 

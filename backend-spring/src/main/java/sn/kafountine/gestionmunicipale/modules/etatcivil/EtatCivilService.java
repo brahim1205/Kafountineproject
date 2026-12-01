@@ -1,7 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.etatcivil;
 
 import java.time.Year;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -103,17 +102,17 @@ public class EtatCivilService {
 
   public EtatCivilVues.Page page(int year, String search, String type, String statut, Common.Paging paging) {
     List<EtatCivilVues.Demande> data = new ArrayList<>();
-    for (Map<String, Object> row : demandes.page(year, search, type, statut, paging.limit(), paging.offset())) data.add(EtatCivilVues.demande(row));
+    for (DemandeEtatCivil d : demandes.page(year, search, type, statut, paging.limit(), paging.offset())) data.add(EtatCivilVues.demande(d));
     return new EtatCivilVues.Page(data, paging.meta(demandes.compter(year, search, type, statut)));
   }
 
   public List<EtatCivilVues.Demande> list(int year) {
     List<EtatCivilVues.Demande> result = new ArrayList<>();
-    for (Map<String, Object> row : demandes.annee(year)) result.add(EtatCivilVues.demande(row));
+    for (DemandeEtatCivil d : demandes.annee(year)) result.add(EtatCivilVues.demande(d));
     return result;
   }
 
-  private Map<String, Object> findById(String id) {
+  private DemandeEtatCivil findById(String id) {
     return demandes.parId(id);
   }
 
@@ -140,101 +139,89 @@ public class EtatCivilService {
     if (montant < 0) throw AppException.validation("Le montant de la demande d'état civil est invalide.");
     if (recette(statut)) caisse.assertOuverte(actor.userId(), Instant.now());
     String numero = numeros.next(NumeroSequence.Series.ETAT_CIVIL, year);
-    Map<String, Object> row = demandes.inserer(Db.uuid(), numero, actor.userId(), year, new EtatCivilRepository.Demande(
+    DemandeEtatCivil demande = demandes.inserer(Db.uuid(), numero, actor.userId(), year, new EtatCivilRepository.Demande(
         contribuable.id(), DocumentLabels.label(documentType[1]), exemplaires, montant, statut, observations,
         input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
-        recette(statut) ? Timestamp.from(Instant.now()) : null, recette(statut) ? actor.userId() : null));
-    row.put("contribuableNom", contribuable.nom());
-    row.put("contribuablePrenom", contribuable.prenom());
-    row.put("contribuableNin", contribuable.nin());
-    row.put("contribuableTelephone", contribuable.telephone());
-    row.put("agentNom", null);
-    row.put("agentPrenom", null);
-    auditTrail.record(actor, "Création demande état civil", "État civil", "Demande " + row.get("numero") + " créée pour " + documentType[1]);
-    return EtatCivilVues.demande(row);
+        recette(statut) ? Instant.now() : null, recette(statut) ? actor.userId() : null)).avec(DemandeEtatCivil.Demandeur.de(contribuable), null, null);
+    auditTrail.record(actor, "Création demande état civil", "État civil", "Demande " + demande.numero() + " créée pour " + documentType[1]);
+    return EtatCivilVues.demande(demande);
   }
 
   @Transactional
   public EtatCivilVues.Demande update(Actor actor, String id, Input input) {
-    Map<String, Object> existing = findById(id);
+    DemandeEtatCivil existing = findById(id);
     if (existing == null) throw AppException.notFound("Demande d'état civil introuvable.");
-    Common.assertRecordYearOpen((int) Db.num(existing, "year"));
-    String nextContribuableId = input.contribuableId() != null && !input.contribuableId().isEmpty() ? input.contribuableId().strip() : Db.str(existing, "contribuableId");
-    Map<String, Object> display = new LinkedHashMap<>(existing);
-    if (!nextContribuableId.equals(Db.str(existing, "contribuableId"))) {
+    Common.assertRecordYearOpen(existing.year() == null ? 0 : existing.year());
+    String nextContribuableId = input.contribuableId() != null && !input.contribuableId().isEmpty() ? input.contribuableId().strip() : existing.contribuableId();
+    DemandeEtatCivil.Demandeur demandeur = existing.demandeur();
+    if (!nextContribuableId.equals(existing.contribuableId())) {
       ContribuableLookup.Resume contribuable = contribuables.findById(nextContribuableId);
       if (contribuable == null) throw AppException.notFound("Contribuable introuvable.");
-      display.put("contribuableNom", contribuable.nom());
-      display.put("contribuablePrenom", contribuable.prenom());
-      display.put("contribuableNin", contribuable.nin());
-      display.put("contribuableTelephone", contribuable.telephone());
+      demandeur = DemandeEtatCivil.Demandeur.de(contribuable);
     }
-    String typeDocument = input.typeDocument() != null && !input.typeDocument().isEmpty() ? DocumentLabels.label(input.typeDocument()) : Db.str(existing, "typeDocument");
-    Object exemplaires = input.exemplaires() != null ? Math.max(1, input.exemplaires()) : existing.get("exemplaires");
-    Object montant = input.montant() != null ? input.montant() : existing.get("montant");
+    String typeDocument = input.typeDocument() != null && !input.typeDocument().isEmpty() ? DocumentLabels.label(input.typeDocument()) : existing.typeDocument();
+    int exemplaires = input.exemplaires() != null ? Math.max(1, input.exemplaires()) : existing.exemplaires();
+    double montant = input.montant() != null ? input.montant() : existing.montant();
     if (!superAdmin(actor)) {
       // Hors super administrateur, le montant est recalculé au tarif officiel du type et du nombre d'exemplaires.
       Double tarif = tarifOfficiel(input.typeDocument() != null && !input.typeDocument().isEmpty() ? input.typeDocument() : typeDocument);
-      if (tarif != null) montant = tarif * ((Number) exemplaires).doubleValue();
-      else if (input.montant() != null) montant = existing.get("montant");
+      if (tarif != null) montant = tarif * exemplaires;
+      else if (input.montant() != null) montant = existing.montant();
     }
-    String statut = input.statut() != null && !input.statut().isEmpty() ? normalizeStatus(input.statut()) : Db.str(existing, "statut");
-    boolean etaitRecette = recette(Db.str(existing, "statut"));
+    String statut = input.statut() != null && !input.statut().isEmpty() ? normalizeStatus(input.statut()) : existing.statut();
+    boolean etaitRecette = recette(existing.statut());
     // Un acte délivré a été payé : le faire repasser en attente ou rejeté retirerait l'argent des recettes.
     if (etaitRecette && !recette(statut) && !superAdmin(actor)) {
       throw AppException.forbidden("Un acte délivré ne peut plus être rejeté : la correction revient au super administrateur.");
     }
-    Object encaisseLe = existing.get("encaisseLe");
-    Object encaissePar = existing.get("encaissePar");
+    Instant encaisseLe = existing.encaisseLe();
+    String encaissePar = existing.encaissePar();
     if (recette(statut) != etaitRecette) {
       // La recette entre ou sort de la caisse de la personne qui l'a encaissée.
-      caisse.assertOuverte(etaitRecette ? Db.str(existing, "encaissePar") : actor.userId(), etaitRecette ? Db.date(existing, "encaisseLe") : Instant.now());
-      encaisseLe = etaitRecette ? null : Timestamp.from(Instant.now());
+      caisse.assertOuverte(etaitRecette ? existing.encaissePar() : actor.userId(), etaitRecette ? existing.encaisseLe() : Instant.now());
+      encaisseLe = etaitRecette ? null : Instant.now();
       encaissePar = etaitRecette ? null : actor.userId();
-    } else if (etaitRecette && input.montant() != null && input.montant() != Db.num(existing, "montant")) {
-      caisse.assertOuverte(Db.str(existing, "encaissePar"), Db.date(existing, "encaisseLe"));
+    } else if (etaitRecette && input.montant() != null && input.montant() != existing.montant()) {
+      caisse.assertOuverte(existing.encaissePar(), existing.encaisseLe());
     }
     String observations;
     if (!input.observationsProvided()) {
-      observations = Db.str(existing, "observations");
+      observations = existing.observations();
     } else {
       String trimmed = input.observations() == null ? "" : input.observations().strip();
       observations = trimmed.isEmpty() ? null : trimmed;
     }
-    Map<String, Object> row = demandes.modifier(id, new EtatCivilRepository.Demande(nextContribuableId, typeDocument, exemplaires, montant,
-        statut, observations, input.modePaiement(), encaisseLe, encaissePar));
-    for (String key : List.of("contribuableNom", "contribuablePrenom", "contribuableNin", "contribuableTelephone", "agentNom", "agentPrenom")) {
-      row.put(key, display.get(key));
-    }
-    auditTrail.record(actor, "Mise à jour demande état civil", "État civil", "Demande " + row.get("numero") + " mise à jour",
-        "REJETEE".equals(row.get("statut")) ? "warning" : "success");
-    return EtatCivilVues.demande(row);
+    DemandeEtatCivil demande = demandes.modifier(id, new EtatCivilRepository.Demande(nextContribuableId, typeDocument, exemplaires, montant,
+        statut, observations, input.modePaiement(), encaisseLe, encaissePar)).avec(demandeur, existing.agentNom(), existing.agentPrenom());
+    auditTrail.record(actor, "Mise à jour demande état civil", "État civil", "Demande " + demande.numero() + " mise à jour",
+        "REJETEE".equals(demande.statut()) ? "warning" : "success");
+    return EtatCivilVues.demande(demande);
   }
 
   @Transactional
   public void delete(Actor actor, String id) {
-    Map<String, Object> existing = findById(id);
+    DemandeEtatCivil existing = findById(id);
     if (existing == null) throw AppException.notFound("Demande d'état civil introuvable.");
-    Common.assertRecordYearOpen((int) Db.num(existing, "year"));
+    Common.assertRecordYearOpen(existing.year() == null ? 0 : existing.year());
     // Un acte délivré est une recette : on la rejette (trace conservée), on ne l'efface jamais.
-    if (recette(Db.str(existing, "statut"))) throw AppException.conflict("Cet acte est délivré et compte dans les recettes : rejetez la demande au lieu de la supprimer.");
+    if (recette(existing.statut())) throw AppException.conflict("Cet acte est délivré et compte dans les recettes : rejetez la demande au lieu de la supprimer.");
     demandes.supprimer(id);
-    auditTrail.record(actor, "Suppression demande état civil", "État civil", "Suppression de la demande " + existing.get("numero"), "warning");
+    auditTrail.record(actor, "Suppression demande état civil", "État civil", "Suppression de la demande " + existing.numero(), "warning");
   }
 
   public EtatCivilVues.Statistiques stats(int year) {
-    List<Map<String, Object>> rows = demandes.pourStatistiques(year);
-    long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.get("statut"))).count();
-    long delivrees = rows.stream().filter(r -> "DELIVREE".equals(r.get("statut")) || "VALIDE".equals(r.get("statut"))).count();
-    long rejetees = rows.stream().filter(r -> "REJETEE".equals(r.get("statut")) || "REJETE".equals(r.get("statut"))).count();
+    List<EtatCivilRepository.Resume> rows = demandes.pourStatistiques(year);
+    long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.statut())).count();
+    long delivrees = rows.stream().filter(r -> "DELIVREE".equals(r.statut()) || "VALIDE".equals(r.statut())).count();
+    long rejetees = rows.stream().filter(r -> "REJETEE".equals(r.statut()) || "REJETE".equals(r.statut())).count();
     double recettes = 0;
     // Par type d'acte : demandes, actes délivrés et recettes, du plus demandé au moins demandé.
     Map<String, EtatCivilVues.ParType> parType = new LinkedHashMap<>();
-    for (Map<String, Object> row : rows) {
-      boolean encaissee = recette(Db.str(row, "statut"));
-      double montant = encaissee ? Db.num(row, "montant") : 0;
+    for (EtatCivilRepository.Resume row : rows) {
+      boolean encaissee = recette(row.statut());
+      double montant = encaissee ? row.montant() : 0;
       recettes += montant;
-      String type = DocumentLabels.label(Db.str(row, "typeDocument"));
+      String type = DocumentLabels.label(row.typeDocument());
       EtatCivilVues.ParType ligne = parType.getOrDefault(type, new EtatCivilVues.ParType(type, 0, 0, 0d));
       parType.put(type, new EtatCivilVues.ParType(type, ligne.demandes() + 1, ligne.delivrees() + (encaissee ? 1 : 0), ligne.recettes() + montant));
     }

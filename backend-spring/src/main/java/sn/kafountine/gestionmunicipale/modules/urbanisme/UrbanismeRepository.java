@@ -1,7 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.urbanisme;
 
+import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
@@ -23,6 +23,9 @@ public class UrbanismeRepository {
   public record Dossier(Object type, Object description, Object surface, Object localisation, Object nature, Object montant, Object statut,
       String modePaiement, Object encaisseLe, Object encaissePar) {}
 
+  /** Type, montant, statut et dates d'un dossier, pour les statistiques. */
+  public record Resume(String type, double montant, String statut, Instant createdAt, Instant encaisseLe) {}
+
   private final Db db;
 
   public UrbanismeRepository(Db db) {
@@ -33,40 +36,41 @@ public class UrbanismeRepository {
     return Db.params("year", year, "statut", statut == null || statut.isEmpty() ? null : statut, "type", null);
   }
 
-  public List<Map<String, Object>> page(int year, String statut, int limit, long offset) {
+  public List<DossierUrbanisme> page(int year, String statut, int limit, long offset) {
     MapSqlParameterSource params = filtre(year, statut).addValue("offset", offset).addValue("limit", limit);
-    return db.list(SELECT_WITH_RELATIONS + FILTER + " ORDER BY u.\"createdAt\" DESC, u.\"id\" DESC OFFSET :offset LIMIT :limit", params);
+    return db.list(SELECT_WITH_RELATIONS + FILTER + " ORDER BY u.\"createdAt\" DESC, u.\"id\" DESC OFFSET :offset LIMIT :limit", params).stream()
+        .map(DossierUrbanisme::depuis).toList();
   }
 
   public long compter(int year, String statut) {
     return db.count("SELECT COUNT(*)::int AS \"total\" FROM \"UrbanismeCase\" u" + FILTER, filtre(year, statut));
   }
 
-  public Map<String, Object> parId(String id) {
-    return db.one(SELECT_WITH_RELATIONS + " WHERE u.\"id\" = :id LIMIT 1", Db.params("id", id));
+  public DossierUrbanisme parId(String id) {
+    return DossierUrbanisme.depuis(db.one(SELECT_WITH_RELATIONS + " WHERE u.\"id\" = :id LIMIT 1", Db.params("id", id)));
   }
 
   /** Insère le dossier et renvoie la ligne créée (sans les relations). */
-  public Map<String, Object> inserer(String id, String numero, Object contribuableId, String agentId, int year, Dossier d) {
-    return db.one("""
+  public DossierUrbanisme inserer(String id, String numero, Object contribuableId, String agentId, int year, Dossier d) {
+    return DossierUrbanisme.depuis(db.one("""
         INSERT INTO "UrbanismeCase" ("id", "numero", "contribuableId", "agentId", "type", "description", "surface", "localisation", "nature", "montant", "statut", "year", "modePaiement", "encaisseLe", "encaissePar", "createdAt", "updatedAt")
         VALUES (:id, :numero, :contribuableId, :agentId, :type, :description, :surface, :localisation, :nature, :montant, :statut, :year, :mode, :encaisseLe, :encaissePar, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *
         """, Db.params("id", id, "numero", numero, "contribuableId", contribuableId, "agentId", agentId, "type", d.type(),
         "description", d.description(), "surface", d.surface(), "localisation", d.localisation(), "nature", d.nature(), "montant", d.montant(),
-        "statut", d.statut(), "year", year, "mode", d.modePaiement(), "encaisseLe", d.encaisseLe(), "encaissePar", d.encaissePar()));
+        "statut", d.statut(), "year", year, "mode", d.modePaiement(), "encaisseLe", d.encaisseLe(), "encaissePar", d.encaissePar())));
   }
 
   /** Met à jour le dossier (le mode de paiement est conservé s'il est absent) et renvoie la ligne. */
-  public Map<String, Object> modifier(String id, Object numero, Dossier d) {
-    return db.one("""
+  public DossierUrbanisme modifier(String id, Object numero, Dossier d) {
+    return DossierUrbanisme.depuis(db.one("""
         UPDATE "UrbanismeCase" SET "numero" = :numero, "type" = :type, "description" = :description, "surface" = :surface,
           "localisation" = :localisation, "nature" = :nature, "montant" = :montant, "statut" = :statut, "encaisseLe" = :encaisseLe, "encaissePar" = :encaissePar,
           "modePaiement" = COALESCE(:mode, "modePaiement"), "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = :id RETURNING *
         """, Db.params("id", id, "numero", numero, "type", d.type(), "description", d.description(), "surface", d.surface(),
         "localisation", d.localisation(), "nature", d.nature(), "montant", d.montant(), "statut", d.statut(), "encaisseLe", d.encaisseLe(),
-        "encaissePar", d.encaissePar(), "mode", d.modePaiement()));
+        "encaissePar", d.encaissePar(), "mode", d.modePaiement())));
   }
 
   public void supprimer(String id) {
@@ -74,8 +78,9 @@ public class UrbanismeRepository {
   }
 
   /** Type, montant, statut et dates de chaque dossier de l'année. */
-  public List<Map<String, Object>> pourStatistiques(int year) {
+  public List<Resume> pourStatistiques(int year) {
     return db.list("SELECT \"type\", \"montant\", \"statut\", \"createdAt\", \"encaisseLe\" FROM \"UrbanismeCase\" WHERE \"year\" = :year",
-        Db.params("year", year));
+        Db.params("year", year)).stream()
+        .map(r -> new Resume(Db.str(r, "type"), Db.num(r, "montant"), Db.str(r, "statut"), Db.date(r, "createdAt"), Db.date(r, "encaisseLe"))).toList();
   }
 }

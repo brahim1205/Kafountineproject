@@ -11,6 +11,10 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 /** Accès SQL aux notifications ("AppNotification") et aux années présentes en base. */
 @Repository
 public class NotificationRepository {
+  /** Notification lue en base ; sans destinataire, elle s'adresse à tous. */
+  public record Notification(String id, String userId, String type, String titre, String message, Double montant, String contribuable, String agent,
+      Boolean lu, Instant createdAt) {}
+
   private final Db db;
 
   public NotificationRepository(Db db) {
@@ -31,9 +35,13 @@ public class NotificationRepository {
   }
 
   /** Notifications de l'année visibles par l'utilisateur (les siennes et celles de tous), plus récentes d'abord. */
-  public List<Map<String, Object>> visibles(Object year, Object limit, String userId) {
+  public List<Notification> visibles(Object year, Object limit, String userId) {
     return db.list("SELECT * FROM \"AppNotification\" WHERE \"year\" = :year AND (\"userId\" IS NULL OR \"userId\" = :userId) ORDER BY \"createdAt\" DESC LIMIT :limit",
-        Db.params("year", year, "limit", limit, "userId", userId));
+        Db.params("year", year, "limit", limit, "userId", userId)).stream()
+        .map(r -> new Notification(Db.str(r, "id"), Db.str(r, "userId"), Db.str(r, "type"), Db.str(r, "titre"), Db.str(r, "message"),
+            r.get("montant") == null ? null : Db.num(r, "montant"), Db.str(r, "contribuable"), Db.str(r, "agent"),
+            r.get("lu") instanceof Boolean b ? b : null, Db.date(r, "createdAt")))
+        .toList();
   }
 
   /** Nombre de notifications marquées lues (0 si elle n'existe pas ou n'est pas visible). */

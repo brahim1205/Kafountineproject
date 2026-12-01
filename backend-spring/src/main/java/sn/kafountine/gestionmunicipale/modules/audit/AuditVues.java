@@ -4,9 +4,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API du journal d'audit : DTO typés. */
 public final class AuditVues {
@@ -25,9 +23,9 @@ public final class AuditVues {
 
   public record Journal(List<Entree> logs, Statistiques stats, Pagination pagination) {}
 
-  public static Entree entree(Map<String, Object> row) {
-    Instant at = Db.date(row, "timestamp");
-    return new Entree(row.get("id"), DATE_FR.format(at), TIME_FR.format(at), JacksonConfig.iso(at), row.get("userName"), row.get("role"),
-        row.get("action"), row.get("module"), row.get("details"), row.get("ipAddress"), row.get("status"));
+  public static Entree entree(AuditRepository.Entree e) {
+    Instant at = e.timestamp();
+    return new Entree(e.id(), DATE_FR.format(at), TIME_FR.format(at), JacksonConfig.iso(at), e.userName(), e.role(), e.action(), e.module(), e.details(),
+        e.ipAddress(), e.status());
   }
 }

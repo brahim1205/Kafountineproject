@@ -80,20 +80,13 @@ public class TransactionService {
 
   // --- Lecture -----------------------------------------------------------------------------------
 
-  private static Map<String, Object> contribuableJson(Map<String, Object> row) {
-    if (row == null) return null;
-    Map<String, Object> copy = new LinkedHashMap<>(row);
-    copy.put("montantImpot", Js.decimal(row.get("montantImpot")));
-    return copy;
-  }
-
   private static Set<String> ids(List<Map<String, Object>> rows, String key) {
     Set<String> ids = new LinkedHashSet<>();
     for (Map<String, Object> row : rows) ids.add(Db.str(row, key));
     return ids;
   }
 
-  public Map<String, Object> list(TransactionCriteria input, int page, int limit) {
+  public TransactionVues.PageTickets list(TransactionCriteria input, int page, int limit) {
     TransactionCriteria criteria = withCategoryVariants(input);
     List<Map<String, Object>> rows = tickets.page(criteria, limit, (long) (page - 1) * limit);
     long total = tickets.compter(criteria);
@@ -101,36 +94,33 @@ public class TransactionService {
 
     Map<String, Map<String, Object>> contribuables = tickets.contribuablesParId(ids(rows, "contribuableId"));
     Map<String, Map<String, Object>> agents = tickets.agentsParId(ids(rows, "agentId"));
-    List<Map<String, Object>> data = new ArrayList<>();
+    List<TransactionVues.TicketDetaille> data = new ArrayList<>();
     for (Map<String, Object> row : rows) {
-      Map<String, Object> item = new LinkedHashMap<>(row);
-      item.put("contribuable", contribuableJson(contribuables.get(Db.str(row, "contribuableId"))));
-      item.put("agent", agents.get(Db.str(row, "agentId")));
-      data.add(item);
+      data.add(TransactionVues.ticket(row, contribuables.get(Db.str(row, "contribuableId")), agents.get(Db.str(row, "agentId"))));
     }
     Map<String, Object> meta = Api.map("page", page, "limit", limit, "total", total,
         "totalPages", Math.max(1, (long) Math.ceil((double) total / limit)),
         "montantPaye", paid.montant(), "nombrePaye", paid.nombre());
-    return Api.map("data", data, "meta", meta);
+    return new TransactionVues.PageTickets(data, meta);
   }
 
-  public List<Map<String, Object>> usedCategories(int year) {
+  public List<TransactionVues.CategorieUtilisee> usedCategories(int year) {
     UnaryOperator<String> label = labels.labeler();
-    Map<String, Map<String, Object>> byLabel = new LinkedHashMap<>();
+    Map<String, TransactionVues.CategorieUtilisee> byLabel = new LinkedHashMap<>();
     for (Map<String, Object> row : tickets.compteParCategorie(year)) {
       String libelle = label.apply(Db.str(row, "categorie"));
-      Map<String, Object> current = byLabel.get(libelle);
-      byLabel.put(libelle, Api.map("valeur", current != null ? current.get("valeur") : row.get("categorie"), "libelle", libelle,
-          "nombre", (current != null ? (long) current.get("nombre") : 0L) + (long) Db.num(row, "nombre")));
+      TransactionVues.CategorieUtilisee current = byLabel.get(libelle);
+      byLabel.put(libelle, new TransactionVues.CategorieUtilisee(current != null ? current.valeur() : row.get("categorie"), libelle,
+          (current != null ? current.nombre() : 0L) + (long) Db.num(row, "nombre")));
     }
     Collator collator = Collator.getInstance(Locale.FRENCH);
-    List<Map<String, Object>> result = new ArrayList<>(byLabel.values());
-    result.sort((a, b) -> collator.compare((String) a.get("libelle"), (String) b.get("libelle")));
+    List<TransactionVues.CategorieUtilisee> result = new ArrayList<>(byLabel.values());
+    result.sort((a, b) -> collator.compare(a.libelle(), b.libelle()));
     return result;
   }
 
   /** Recettes encaissées (PAYE) d'une période, réparties par catégorie (periodStats). */
-  private Map<String, Object> periodStats(List<Map<String, Object>> rows, UnaryOperator<String> label) {
+  private TransactionVues.Periode periodStats(List<Map<String, Object>> rows, UnaryOperator<String> label) {
     Map<String, Double> byCategory = new LinkedHashMap<>();
     double total = 0;
     long transactions = 0;
@@ -144,15 +134,14 @@ public class TransactionService {
     final double sum = total;
     List<Map.Entry<String, Double>> entries = new ArrayList<>(byCategory.entrySet());
     entries.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
-    List<Map<String, Object>> categories = new ArrayList<>();
+    List<TransactionVues.PartCategorie> categories = new ArrayList<>();
     for (var entry : entries) {
-      categories.add(Api.map("nom", entry.getKey(), "montant", entry.getValue(),
-          "pourcentage", sum > 0 ? Math.round(entry.getValue() / sum * 100) : 0));
+      categories.add(new TransactionVues.PartCategorie(entry.getKey(), entry.getValue(), sum > 0 ? Math.round(entry.getValue() / sum * 100) : 0));
     }
-    return Api.map("total", total, "transactions", transactions, "categories", categories);
+    return new TransactionVues.Periode(total, transactions, categories);
   }
 
-  public Map<String, Object> statistics(int year) {
+  public TransactionVues.Statistiques statistics(int year) {
     ZoneId zone = ZoneId.systemDefault();
     LocalDate today = LocalDate.now(zone);
     Instant startOfDay = today.atStartOfDay(zone).toInstant();
@@ -161,14 +150,9 @@ public class TransactionService {
     Instant startOfNextMonth = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(zone).toInstant();
     UnaryOperator<String> label = labels.labeler();
     TransactionRepository.Totaux totals = tickets.totauxAnnee(year);
-    Map<String, Object> annee = periodStats(tickets.payesParCategorie(year, null, null), label);
-    return Api.map(
-        "aujourdhui", periodStats(tickets.payesParCategorie(year, startOfDay, startOfNextDay), label),
-        "mois", periodStats(tickets.payesParCategorie(year, startOfMonth, startOfNextMonth), label),
-        "annee", annee,
-        "totalTransactions", totals.nombre(),
-        "recettesPayees", annee.get("total"),
-        "recettesTotal", totals.montant());
+    TransactionVues.Periode annee = periodStats(tickets.payesParCategorie(year, null, null), label);
+    return new TransactionVues.Statistiques(periodStats(tickets.payesParCategorie(year, startOfDay, startOfNextDay), label),
+        periodStats(tickets.payesParCategorie(year, startOfMonth, startOfNextMonth), label), annee, totals.nombre(), annee.total(), totals.montant());
   }
 
   // --- Export CSV --------------------------------------------------------------------------------
@@ -220,11 +204,8 @@ public class TransactionService {
   // --- Écritures ---------------------------------------------------------------------------------
 
   /** Ligne Transaction telle que Prisma la rend après create/update : montants Decimal en chaîne. */
-  private Map<String, Object> rawTransaction(String id) {
-    Map<String, Object> row = tickets.ligne(id);
-    row.put("tarifUnitaire", Js.decimal(row.get("tarifUnitaire")));
-    row.put("montant", Js.decimal(row.get("montant")));
-    return row;
+  private TransactionVues.Ticket ticketEcrit(String id) {
+    return TransactionVues.ticketEcrit(tickets.ligne(id));
   }
 
   public record CreateInput(String contribuableId, String agentId, String categorie, String type, String service, Integer quantite,
@@ -264,7 +245,7 @@ public class TransactionService {
   }
 
   @Transactional
-  public Map<String, Object> create(Actor actor, CreateInput input) {
+  public TransactionVues.Ticket create(Actor actor, CreateInput input) {
     int year = Year.now().getValue();
     if ("PAYE".equals(input.statut())) caisse.assertOuverte(actor.userId(), Instant.now());
     String categorie = firstNonEmpty(input.categorie(), input.type(), "TAXE");
@@ -295,7 +276,7 @@ public class TransactionService {
     String id = Db.uuid();
     tickets.inserer(new TransactionRepository.Nouveau(id, numero, input.contribuableId(), input.agentId(), categorie, service, quantite, montant,
         firstNonEmpty(input.modePaiement(), "ESPECE"), firstNonEmpty(input.statut(), "PAYE"), date, year, Instant.now()));
-    Map<String, Object> created = rawTransaction(id);
+    TransactionVues.Ticket created = ticketEcrit(id);
     auditTrail.record(actor, "Encaissement", "Recettes", "Transaction " + numero + " enregistrée : " + service + " (" + Js.num(montant) + " FCFA)");
     return created;
   }
@@ -340,7 +321,7 @@ public class TransactionService {
   }
 
   @Transactional
-  public Map<String, Object> update(Actor actor, String id, UpdateInput input) {
+  public TransactionVues.Ticket update(Actor actor, String id, UpdateInput input) {
     TransactionRepository.Resume before = tickets.resume(id).orElseThrow(() -> AppException.notFound("Transaction introuvable."));
     assertModifiable(id);
     Map<String, Object> changes = new LinkedHashMap<>();
@@ -361,7 +342,7 @@ public class TransactionService {
     if (tickets.modifier(id, changes, Instant.now()) == 0) {
       throw AppException.notFound("Ressource introuvable");
     }
-    Map<String, Object> updated = rawTransaction(id);
+    TransactionVues.Ticket updated = ticketEcrit(id);
     String montant = montantFinal == null || montantFinal == before.montant() ? ""
         : " ; montant " + Js.num(before.montant()) + " → " + Js.num(montantFinal) + " FCFA";
     auditTrail.record(actor, "Modification transaction", "Recettes", "Transaction " + before.numero() + " modifiée" + montant, "warning");

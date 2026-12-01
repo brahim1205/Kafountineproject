@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.modules.quaipeche.QuaiPecheService.Collection;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
 import sn.kafountine.gestionmunicipale.modules.transactions.TransactionService;
+import sn.kafountine.gestionmunicipale.modules.transactions.TransactionVues;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
@@ -77,10 +78,10 @@ public class TaxePassageService {
         .mapToDouble(item -> ((Number) item.get("tarif")).doubleValue())
         .findFirst()
         .orElseThrow(() -> AppException.validation("Tarif introuvable dans le catalogue : « " + service + " ». Vérifiez les tarifs dans les paramètres."));
-    Map<String, Object> ticket = transactions.create(actor, new TransactionService.CreateInput(contribuableId, actor.userId(), CATEGORIE_CAMIONS,
+    TransactionVues.Ticket ticket = transactions.create(actor, new TransactionService.CreateInput(contribuableId, actor.userId(), CATEGORIE_CAMIONS,
         CATEGORIE_CAMIONS, service, 1, tarif, modePaiement, "PAYE", null));
-    quai.lierTicket(expeditionId, ticket.get("id"));
-    auditTrail.record(actor, "Taxe de passage camion", "Quai de pêche", "Expédition " + expedition.get("numero") + " : ticket " + ticket.get("numero")
+    quai.lierTicket(expeditionId, ticket.id());
+    auditTrail.record(actor, "Taxe de passage camion", "Quai de pêche", "Expédition " + expedition.get("numero") + " : ticket " + ticket.numero()
         + " (" + service + ", " + Js.num(tarif) + " FCFA)", "success");
     return QuaiPecheVues.expedition(expedition(expeditionId));
   }

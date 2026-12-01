@@ -119,7 +119,7 @@ public class MotoService {
   public List<MotoVues.Changement> historique(String motoId) {
     if (!motos.existe(motoId)) throw AppException.notFound("Moto introuvable.");
     List<MotoVues.Changement> result = new ArrayList<>();
-    for (Map<String, Object> row : motos.historique(motoId)) result.add(MotoVues.changement(row));
+    for (MotoRepository.ChangementTrace c : motos.historique(motoId)) result.add(MotoVues.changement(c));
     return result;
   }
 

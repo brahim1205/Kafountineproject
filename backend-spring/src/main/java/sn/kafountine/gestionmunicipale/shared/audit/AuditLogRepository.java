@@ -16,9 +16,18 @@ public class AuditLogRepository {
     this.db = db;
   }
 
+  /** Auteur d'une action, tel qu'il est inscrit au journal. */
+  public record Auteur(String id, String nom, String prenom, String role) {
+    /** Prénom et nom, comme dans le journal (un champ absent s'écrit « null »). */
+    public String nomAffiche() {
+      return (prenom + " " + nom).trim();
+    }
+  }
+
   /** Compte (id, nom, prénom, rôle), null s'il n'existe pas. */
-  public Map<String, Object> compte(String userId) {
-    return db.one("SELECT \"id\", \"nom\", \"prenom\", \"role\" FROM \"User\" WHERE \"id\" = :id", Db.params("id", userId));
+  public Auteur compte(String userId) {
+    Map<String, Object> r = db.one("SELECT \"id\", \"nom\", \"prenom\", \"role\" FROM \"User\" WHERE \"id\" = :id", Db.params("id", userId));
+    return r == null ? null : new Auteur(Db.str(r, "id"), Db.str(r, "nom"), Db.str(r, "prenom"), Db.str(r, "role"));
   }
 
   /** Ajoute l'entrée dans la transaction en cours, horodatée par la base. */

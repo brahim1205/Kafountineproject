@@ -35,8 +35,12 @@ public class IdempotencyRepository {
     db.update("DELETE FROM \"IdempotencyKey\" WHERE \"key\" = :key", Db.params("key", key));
   }
 
-  /** Réponse mémorisée (status, contentType, body), null si la clé n'existe plus. */
-  public Map<String, Object> reponse(String key) {
-    return db.one("SELECT * FROM \"IdempotencyKey\" WHERE \"key\" = :key", Db.params("key", key));
+  /** Réponse mémorisée ; status vaut 0 tant que la première requête n'a pas répondu. */
+  public record Reponse(int status, String contentType, String body) {}
+
+  /** Réponse mémorisée, null si la clé n'existe plus. */
+  public Reponse reponse(String key) {
+    Map<String, Object> r = db.one("SELECT * FROM \"IdempotencyKey\" WHERE \"key\" = :key", Db.params("key", key));
+    return r == null ? null : new Reponse((int) Db.num(r, "status"), Db.str(r, "contentType"), Db.str(r, "body"));
   }
 }

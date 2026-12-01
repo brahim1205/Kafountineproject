@@ -2,9 +2,7 @@ package sn.kafountine.gestionmunicipale.modules.motos;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
-import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API des motos : DTO typés et leur construction à partir des lignes du repository. */
 public final class MotoVues {
@@ -29,7 +27,7 @@ public final class MotoVues {
       @JsonInclude(JsonInclude.Include.NON_NULL) Object mois, @JsonInclude(JsonInclude.Include.NON_NULL) Object numeroRecu,
       Object agent, Object modePaiement, Moto moto) {}
 
-  public record Changement(Object id, Object role, Object ancien, Object nouveau, Object motif, Object par, String date) {}
+  public record Changement(String id, String role, String ancien, String nouveau, String motif, String par, String date) {}
 
   private static String orOwner(String conducteur, String proprietaire) {
     return conducteur != null && !conducteur.isEmpty() ? conducteur : proprietaire;
@@ -70,8 +68,7 @@ public final class MotoVues {
         moto(p.moto(), now));
   }
 
-  public static Changement changement(Map<String, Object> row) {
-    return new Changement(row.get("id"), row.get("role"), row.get("ancienNom"), row.get("nouveauNom"), row.get("motif"), row.get("parNom"),
-        JacksonConfig.iso(Db.date(row, "createdAt")));
+  public static Changement changement(MotoRepository.ChangementTrace c) {
+    return new Changement(c.id(), c.role(), c.ancienNom(), c.nouveauNom(), c.motif(), c.parNom(), JacksonConfig.iso(c.createdAt()));
   }
 }

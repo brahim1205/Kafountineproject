@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,7 +12,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Crée le loyer dû de chaque place occupée, une fois par période et sans rattrapage du passé. */
 @Service
@@ -79,9 +77,9 @@ public class LoyerService {
     int annee = jour.getYear();
     if (placeId == null) reconduire(annee);
     int crees = 0;
-    for (Map<String, Object> place : loyers.placesALouer(annee, placeId)) {
-      String libelle = libelle(Db.str(place, "periode"), jour);
-      crees += loyers.creerLoyerSiAbsent(place.get("id"), place.get("tarif"), libelle, moisSeul(libelle), annee);
+    for (LoyerRepository.PlaceALouer place : loyers.placesALouer(annee, placeId)) {
+      String libelle = libelle(place.periode(), jour);
+      crees += loyers.creerLoyerSiAbsent(place.id(), place.tarif(), libelle, moisSeul(libelle), annee);
     }
     return crees;
   }

@@ -140,8 +140,14 @@ public class MotoRepository {
         "nouveauId", c.nouveauId(), "nouveauNom", c.nouveauNom(), "motif", c.motif(), "parId", c.parId(), "parNom", c.parNom()));
   }
 
-  public List<Map<String, Object>> historique(String motoId) {
-    return db.list("SELECT * FROM \"MotoHolderChange\" WHERE \"motoId\" = :id ORDER BY \"createdAt\" DESC", Db.params("id", motoId));
+  /** Changement de titulaire tel qu'il est tracé, du plus récent au plus ancien. */
+  public record ChangementTrace(String id, String role, String ancienNom, String nouveauNom, String motif, String parNom, Instant createdAt) {}
+
+  public List<ChangementTrace> historique(String motoId) {
+    return db.list("SELECT * FROM \"MotoHolderChange\" WHERE \"motoId\" = :id ORDER BY \"createdAt\" DESC", Db.params("id", motoId)).stream()
+        .map(r -> new ChangementTrace(Db.str(r, "id"), Db.str(r, "role"), Db.str(r, "ancienNom"), Db.str(r, "nouveauNom"), Db.str(r, "motif"),
+            Db.str(r, "parNom"), Db.date(r, "createdAt")))
+        .toList();
   }
 
   /** Fiche verrouillée jusqu'à la fin de la transaction (FOR UPDATE), null si elle n'existe pas. */

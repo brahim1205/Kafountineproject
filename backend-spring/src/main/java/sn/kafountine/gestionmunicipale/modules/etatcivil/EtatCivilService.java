@@ -14,10 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
-import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
@@ -95,26 +93,23 @@ public class EtatCivilService {
     return "EN_ATTENTE";
   }
 
-  public List<Map<String, Object>> documentTypes() {
-    List<Map<String, Object>> result = new ArrayList<>();
+  public List<EtatCivilVues.TypeDocument> documentTypes() {
+    List<EtatCivilVues.TypeDocument> result = new ArrayList<>();
     for (Map<String, Object> service : catalog.listServices("etat-civil")) {
-      result.add(Api.map("id", service.get("id"), "nom", DocumentLabels.label((String) service.get("nom")), "tarif", service.get("tarif"), "unite", service.get("unite")));
+      result.add(new EtatCivilVues.TypeDocument(service.get("id"), DocumentLabels.label((String) service.get("nom")), service.get("tarif"), service.get("unite")));
     }
     return result;
   }
 
-  public Map<String, Object> page(int year, String search, String type, String statut, Common.Paging paging) {
-    List<Map<String, Object>> data = new ArrayList<>();
-    for (Map<String, Object> row : demandes.page(year, search, type, statut, paging.limit(), paging.offset())) data.add(view(row));
-    long total = demandes.compter(year, search, type, statut);
-    return Api.map("data", data, "meta", paging.meta(total));
+  public EtatCivilVues.Page page(int year, String search, String type, String statut, Common.Paging paging) {
+    List<EtatCivilVues.Demande> data = new ArrayList<>();
+    for (Map<String, Object> row : demandes.page(year, search, type, statut, paging.limit(), paging.offset())) data.add(EtatCivilVues.demande(row));
+    return new EtatCivilVues.Page(data, paging.meta(demandes.compter(year, search, type, statut)));
   }
 
-  public List<Map<String, Object>> list(int year) {
-    List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : demandes.annee(year)) {
-      result.add(view(row));
-    }
+  public List<EtatCivilVues.Demande> list(int year) {
+    List<EtatCivilVues.Demande> result = new ArrayList<>();
+    for (Map<String, Object> row : demandes.annee(year)) result.add(EtatCivilVues.demande(row));
     return result;
   }
 
@@ -126,7 +121,7 @@ public class EtatCivilService {
       boolean observationsProvided, String modePaiement) {}
 
   @Transactional
-  public Map<String, Object> create(Actor actor, Input input) {
+  public EtatCivilVues.Demande create(Actor actor, Input input) {
     String contribuableId = input.contribuableId() == null ? "" : input.contribuableId().strip();
     String typeDocument = input.typeDocument() == null ? "" : input.typeDocument().strip();
     int exemplaires = Math.max(1, input.exemplaires() == null || input.exemplaires() == 0 ? 1 : input.exemplaires());
@@ -156,11 +151,11 @@ public class EtatCivilService {
     row.put("agentNom", null);
     row.put("agentPrenom", null);
     auditTrail.record(actor, "Création demande état civil", "État civil", "Demande " + row.get("numero") + " créée pour " + documentType[1]);
-    return view(row);
+    return EtatCivilVues.demande(row);
   }
 
   @Transactional
-  public Map<String, Object> update(Actor actor, String id, Input input) {
+  public EtatCivilVues.Demande update(Actor actor, String id, Input input) {
     Map<String, Object> existing = findById(id);
     if (existing == null) throw AppException.notFound("Demande d'état civil introuvable.");
     Common.assertRecordYearOpen((int) Db.num(existing, "year"));
@@ -213,7 +208,7 @@ public class EtatCivilService {
     }
     auditTrail.record(actor, "Mise à jour demande état civil", "État civil", "Demande " + row.get("numero") + " mise à jour",
         "REJETEE".equals(row.get("statut")) ? "warning" : "success");
-    return view(row);
+    return EtatCivilVues.demande(row);
   }
 
   @Transactional
@@ -227,51 +222,24 @@ public class EtatCivilService {
     auditTrail.record(actor, "Suppression demande état civil", "État civil", "Suppression de la demande " + existing.get("numero"), "warning");
   }
 
-  public Map<String, Object> stats(int year) {
+  public EtatCivilVues.Statistiques stats(int year) {
     List<Map<String, Object>> rows = demandes.pourStatistiques(year);
     long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.get("statut"))).count();
     long delivrees = rows.stream().filter(r -> "DELIVREE".equals(r.get("statut")) || "VALIDE".equals(r.get("statut"))).count();
     long rejetees = rows.stream().filter(r -> "REJETEE".equals(r.get("statut")) || "REJETE".equals(r.get("statut"))).count();
     double recettes = 0;
     // Par type d'acte : demandes, actes délivrés et recettes, du plus demandé au moins demandé.
-    Map<String, Map<String, Object>> parType = new LinkedHashMap<>();
+    Map<String, EtatCivilVues.ParType> parType = new LinkedHashMap<>();
     for (Map<String, Object> row : rows) {
       boolean encaissee = recette(Db.str(row, "statut"));
-      if (encaissee) recettes += Db.num(row, "montant");
+      double montant = encaissee ? Db.num(row, "montant") : 0;
+      recettes += montant;
       String type = DocumentLabels.label(Db.str(row, "typeDocument"));
-      Map<String, Object> ligne = parType.computeIfAbsent(type, t -> Api.map("type", t, "demandes", 0L, "delivrees", 0L, "recettes", 0d));
-      ligne.put("demandes", (long) ligne.get("demandes") + 1);
-      if (encaissee) {
-        ligne.put("delivrees", (long) ligne.get("delivrees") + 1);
-        ligne.put("recettes", (double) ligne.get("recettes") + Db.num(row, "montant"));
-      }
+      EtatCivilVues.ParType ligne = parType.getOrDefault(type, new EtatCivilVues.ParType(type, 0, 0, 0d));
+      parType.put(type, new EtatCivilVues.ParType(type, ligne.demandes() + 1, ligne.delivrees() + (encaissee ? 1 : 0), ligne.recettes() + montant));
     }
-    List<Map<String, Object>> types = new ArrayList<>(parType.values());
-    types.sort((x, y) -> Long.compare((long) y.get("demandes"), (long) x.get("demandes")));
-    return Api.map("totalDemandes", rows.size(), "demandesEnAttente", enAttente, "demandesDelivrees", delivrees, "demandesRejetees", rejetees,
-        "enAttente", enAttente, "validees", delivrees, "recettes", recettes, "parType", types);
-  }
-
-  private static Map<String, Object> view(Map<String, Object> row) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("numero", row.get("numero"));
-    view.put("contribuableId", row.get("contribuableId"));
-    view.put("typeDocument", DocumentLabels.label(Db.str(row, "typeDocument")));
-    view.put("exemplaires", (long) Db.num(row, "exemplaires"));
-    view.put("montant", Db.num(row, "montant"));
-    view.put("statut", row.get("statut"));
-    String observations = Db.str(row, "observations");
-    if (observations != null && !observations.isEmpty()) view.put("observations", observations);
-    String created = JacksonConfig.iso(Db.date(row, "createdAt"));
-    view.put("date", created);
-    view.put("createdAt", created);
-    view.put("updatedAt", JacksonConfig.iso(Db.date(row, "updatedAt")));
-    String agentPrenom = Db.str(row, "agentPrenom");
-    String agentNom = Db.str(row, "agentNom");
-    view.put("agent", agentPrenom != null && !agentPrenom.isEmpty() && agentNom != null && !agentNom.isEmpty() ? (agentPrenom + " " + agentNom).strip() : "Agent État Civil");
-    view.put("contribuable", Api.map("id", row.get("contribuableId"), "nom", row.get("contribuableNom"), "prenom", row.get("contribuablePrenom"),
-        "nin", row.get("contribuableNin"), "telephone", row.get("contribuableTelephone")));
-    return view;
+    List<EtatCivilVues.ParType> types = new ArrayList<>(parType.values());
+    types.sort((x, y) -> Long.compare(y.demandes(), x.demandes()));
+    return new EtatCivilVues.Statistiques(rows.size(), enAttente, delivrees, rejetees, enAttente, delivrees, recettes, types);
   }
 }

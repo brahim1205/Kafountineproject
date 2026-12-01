@@ -16,10 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
-import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
@@ -76,21 +74,20 @@ public class UrbanismeService {
     return normalized.equals("VALIDE") || normalized.equals("REJETE") || normalized.equals("EN_ATTENTE") ? normalized : "EN_ATTENTE";
   }
 
-  public Map<String, Object> list(int page, int limit, int year, String statut) {
-    List<Map<String, Object>> data = new ArrayList<>();
-    for (Map<String, Object> row : dossiers.page(year, statut, limit, (long) (page - 1) * limit)) data.add(view(row));
-    long total = dossiers.compter(year, statut);
-    return Api.map("data", data, "total", total);
+  public UrbanismeVues.Page list(int page, int limit, int year, String statut) {
+    List<UrbanismeVues.Dossier> data = new ArrayList<>();
+    for (Map<String, Object> row : dossiers.page(year, statut, limit, (long) (page - 1) * limit)) data.add(UrbanismeVues.dossier(row));
+    return new UrbanismeVues.Page(data, dossiers.compter(year, statut));
   }
 
   private Map<String, Object> findById(String id) {
     return dossiers.parId(id);
   }
 
-  public Map<String, Object> show(String id) {
+  public UrbanismeVues.Dossier show(String id) {
     Map<String, Object> row = findById(id);
     if (row == null) throw AppException.notFound("Dossier d'urbanisme introuvable.");
-    return view(row);
+    return UrbanismeVues.dossier(row);
   }
 
   private static double montantOfficiel(Type type, Double surface) {
@@ -118,7 +115,7 @@ public class UrbanismeService {
   }
 
   @Transactional
-  public Map<String, Object> create(Actor actor, Input input) {
+  public UrbanismeVues.Dossier create(Actor actor, Input input) {
     String contribuableId = input.contribuableId() == null ? "" : input.contribuableId().strip();
     String type = input.type() == null ? "" : input.type().strip();
     if (contribuableId.isEmpty() || type.isEmpty()) throw AppException.validation("Le contribuable et le type de dossier d'urbanisme sont requis.");
@@ -153,7 +150,7 @@ public class UrbanismeService {
     row.put("agentNom", null);
     row.put("agentPrenom", null);
     auditTrail.record(actor, "Création dossier urbanisme", "Urbanisme", "Dossier " + row.get("numero") + " créé (" + urbanismeType.nom() + ")");
-    return view(row);
+    return UrbanismeVues.dossier(row);
   }
 
   private static Object keepOrClear(boolean provided, String value, Object existing) {
@@ -163,7 +160,7 @@ public class UrbanismeService {
   }
 
   @Transactional
-  public Map<String, Object> update(Actor actor, String id, Input input) {
+  public UrbanismeVues.Dossier update(Actor actor, String id, Input input) {
     Map<String, Object> existing = findById(id);
     if (existing == null) throw AppException.notFound("Dossier d'urbanisme introuvable.");
     Common.assertRecordYearOpen((int) Db.num(existing, "year"));
@@ -202,7 +199,7 @@ public class UrbanismeService {
     for (String key : DISPLAY) row.put(key, existing.get(key));
     auditTrail.record(actor, "Mise à jour dossier urbanisme", "Urbanisme", "Dossier " + row.get("numero") + " mis à jour (" + row.get("statut") + ")",
         "REJETE".equals(row.get("statut")) ? "warning" : "success");
-    return view(row);
+    return UrbanismeVues.dossier(row);
   }
 
   @Transactional
@@ -216,7 +213,7 @@ public class UrbanismeService {
         "Suppression du dossier " + existing.get("numero") + " (" + existing.get("type") + ")", "warning");
   }
 
-  public Map<String, Object> stats(int year) {
+  public UrbanismeVues.Statistiques stats(int year) {
     List<Map<String, Object>> rows = dossiers.pourStatistiques(year);
     long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.get("statut"))).count();
     long valide = rows.stream().filter(r -> "VALIDE".equals(r.get("statut"))).count();
@@ -249,42 +246,13 @@ public class UrbanismeService {
         }
       }
     }
-    List<Map<String, Object>> types = new ArrayList<>();
-    parType.forEach((type, t) -> types.add(Api.map("type", type, "total", (long) t[0], "valides", (long) t[1], "rejetes", (long) t[2], "recettes", t[3])));
-    List<Map<String, Object>> mois = new ArrayList<>();
+    List<UrbanismeVues.ParType> types = new ArrayList<>();
+    parType.forEach((type, t) -> types.add(new UrbanismeVues.ParType(type, (long) t[0], (long) t[1], (long) t[2], t[3])));
+    List<UrbanismeVues.ParMois> mois = new ArrayList<>();
     for (int m = 0; m < 12; m++) {
-      mois.add(Api.map("mois", String.format("%d-%02d", year, m + 1), "deposes", (long) parMois[m][0], "valides", (long) parMois[m][1], "recettes", parMois[m][2]));
+      mois.add(new UrbanismeVues.ParMois(String.format("%d-%02d", year, m + 1), (long) parMois[m][0], (long) parMois[m][1], parMois[m][2]));
     }
-    return Api.map("total", rows.size(), "enAttente", enAttente, "valide", valide, "rejete", rejete, "montantTotal", total,
-        "totalDossiers", rows.size(), "dossiersEnAttente", enAttente, "dossiersValides", valide, "dossiersRejetes", rejete, "recettes", recettes,
-        "montantEnAttente", montantEnAttente, "parType", types, "parMois", mois);
-  }
-
-  private static void putIfPresent(Map<String, Object> target, String key, Object value) {
-    if (value != null && !value.toString().isEmpty()) target.put(key, value);
-  }
-
-  private static Map<String, Object> view(Map<String, Object> row) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", row.get("id"));
-    view.put("numero", row.get("numero"));
-    view.put("contribuableId", row.get("contribuableId"));
-    view.put("type", row.get("type"));
-    putIfPresent(view, "description", row.get("description"));
-    if (row.get("surface") != null) view.put("surface", Db.num(row, "surface"));
-    putIfPresent(view, "localisation", row.get("localisation"));
-    putIfPresent(view, "nature", row.get("nature"));
-    view.put("montant", Db.num(row, "montant"));
-    String agentPrenom = Db.str(row, "agentPrenom");
-    String agentNom = Db.str(row, "agentNom");
-    view.put("agent", agentPrenom != null && !agentPrenom.isEmpty() && agentNom != null && !agentNom.isEmpty() ? (agentPrenom + " " + agentNom).strip() : "Agent Urbanisme");
-    view.put("statut", row.get("statut"));
-    String created = JacksonConfig.iso(Db.date(row, "createdAt"));
-    view.put("date", created);
-    view.put("createdAt", created);
-    view.put("updatedAt", JacksonConfig.iso(Db.date(row, "updatedAt")));
-    view.put("contribuable", Api.map("id", row.get("contribuableId"), "nom", row.get("contribuableNom"), "prenom", row.get("contribuablePrenom"),
-        "nin", row.get("contribuableNin"), "telephone", row.get("contribuableTelephone"), "adresse", row.get("contribuableAdresse")));
-    return view;
+    return new UrbanismeVues.Statistiques(rows.size(), enAttente, valide, rejete, total, rows.size(), enAttente, valide, rejete, recettes,
+        montantEnAttente, types, mois);
   }
 }

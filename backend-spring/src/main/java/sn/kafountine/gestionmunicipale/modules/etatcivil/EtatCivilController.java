@@ -2,7 +2,6 @@ package sn.kafountine.gestionmunicipale.modules.etatcivil;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -48,9 +47,8 @@ public class EtatCivilController {
     int resolved = Common.yearOrCurrent(year == null || year == 0 ? null : year);
     Common.Paging paging = Common.paging(page, limit);
     if (paging == null) return Api.ok(service.list(resolved));
-    Map<String, Object> result = service.page(resolved, search == null ? "" : search.strip(), type, statut, paging);
-    @SuppressWarnings("unchecked") Map<String, Object> meta = (Map<String, Object>) result.get("meta");
-    return Api.okWithMeta(result.get("data"), meta);
+    EtatCivilVues.Page result = service.page(resolved, search == null ? "" : search.strip(), type, statut, paging);
+    return Api.okWithMeta(result.data(), result.meta());
   }
 
   @GetMapping("/types-documents")
@@ -79,11 +77,9 @@ public class EtatCivilController {
     String mode = input.str("modePaiement").oneOf(Common.MODES_PAIEMENT).optional();
     input.check();
     Actor actor = RequestContext.actor();
-    Map<String, Object> created = service.create(actor, new EtatCivilService.Input(contribuableId, typeDocument,
+    EtatCivilVues.Demande created = service.create(actor, new EtatCivilService.Input(contribuableId, typeDocument,
         exemplaires == null ? null : exemplaires.intValue(), montant, statut, observations, observations != null, mode));
-    Map<String, Object> body2 = new LinkedHashMap<>(created);
-    body2.put("agent", auditTrail.displayName(actor.userId()));
-    return Api.created(body2);
+    return Api.created(created.avecAgent(auditTrail.displayName(actor.userId())));
   }
 
   @PutMapping("/{id}")

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API de l'état civil : DTO typés et leur construction à partir des lignes du repository. */
 public final class EtatCivilVues {
@@ -36,16 +35,12 @@ public final class EtatCivilVues {
     return value != null && !value.isEmpty();
   }
 
-  public static Demande demande(Map<String, Object> row) {
-    String observations = Db.str(row, "observations");
-    String created = JacksonConfig.iso(Db.date(row, "createdAt"));
-    String agentPrenom = Db.str(row, "agentPrenom");
-    String agentNom = Db.str(row, "agentNom");
-    return new Demande(row.get("id"), row.get("numero"), row.get("contribuableId"), DocumentLabels.label(Db.str(row, "typeDocument")),
-        (long) Db.num(row, "exemplaires"), Db.num(row, "montant"), row.get("statut"), present(observations) ? observations : null, created, created,
-        JacksonConfig.iso(Db.date(row, "updatedAt")),
-        present(agentPrenom) && present(agentNom) ? (agentPrenom + " " + agentNom).strip() : "Agent État Civil",
-        new Demandeur(row.get("contribuableId"), row.get("contribuableNom"), row.get("contribuablePrenom"), row.get("contribuableNin"),
-            row.get("contribuableTelephone")));
+  public static Demande demande(DemandeEtatCivil d) {
+    String created = JacksonConfig.iso(d.createdAt());
+    DemandeEtatCivil.Demandeur c = d.demandeur();
+    return new Demande(d.id(), d.numero(), d.contribuableId(), DocumentLabels.label(d.typeDocument()), d.exemplaires(), d.montant(), d.statut(),
+        present(d.observations()) ? d.observations() : null, created, created, JacksonConfig.iso(d.updatedAt()),
+        present(d.agentPrenom()) && present(d.agentNom()) ? (d.agentPrenom() + " " + d.agentNom()).strip() : "Agent État Civil",
+        new Demandeur(d.contribuableId(), c.nom(), c.prenom(), c.nin(), c.telephone()));
   }
 }

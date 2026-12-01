@@ -16,7 +16,6 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
@@ -72,13 +71,12 @@ public class CaisseService {
     Map<String, Double> parMode = new LinkedHashMap<>();
     Map<String, Double> parSource = new LinkedHashMap<>();
     double total = 0;
-    for (Map<String, Object> row : caisses.encaissements(cible, date, sansEtatCivil)) {
-      double montant = Db.num(row, "montant");
+    for (CaisseRepository.Encaissement e : caisses.encaissements(cible, date, sansEtatCivil)) {
+      double montant = e.montant();
       total += montant;
-      parMode.merge(Db.str(row, "mode"), montant, Double::sum);
-      parSource.merge(Db.str(row, "source"), montant, Double::sum);
-      lignes.add(new CaisseVues.Ligne(row.get("source"), row.get("numero"), row.get("libelle"), montant, row.get("mode"),
-          JacksonConfig.iso(Db.date(row, "d"))));
+      parMode.merge(e.mode(), montant, Double::sum);
+      parSource.merge(e.source(), montant, Double::sum);
+      lignes.add(new CaisseVues.Ligne(e.source(), e.numero(), e.libelle(), montant, e.mode(), JacksonConfig.iso(e.date())));
     }
     String agent = caisses.nomAgent(cible).orElseThrow(() -> AppException.notFound("Agent introuvable."));
     return new CaisseVues.Journal(date.toString(), cible, agent, total, lignes.size(), parMode, parSource, lignes,
@@ -91,14 +89,13 @@ public class CaisseService {
     Map<String, CaisseVues.AgentDuJour> agents = new LinkedHashMap<>();
     double total = 0;
     boolean sansEtatCivil = horsPerimetreEtatCivil(actor);
-    for (Map<String, Object> row : caisses.totauxParAgent(date, sansEtatCivil)) {
-      double montant = Db.num(row, "montant");
-      total += montant;
-      agents.put(Db.str(row, "agentId"), new CaisseVues.AgentDuJour(row.get("agentId"), row.get("agent"), montant, row.get("nombre"), null));
+    for (CaisseRepository.TotalAgent row : caisses.totauxParAgent(date, sansEtatCivil)) {
+      total += row.montant();
+      agents.put(row.agentId(), new CaisseVues.AgentDuJour(row.agentId(), row.agent(), row.montant(), row.nombre(), null));
     }
-    for (Map<String, Object> row : caisses.cloturesDuJour(date, sansEtatCivil)) {
-      CaisseVues.AgentDuJour agent = agents.getOrDefault(Db.str(row, "agentId"), new CaisseVues.AgentDuJour(row.get("agentId"), row.get("agent"), 0d, 0, null));
-      agents.put(Db.str(row, "agentId"), agent.avecCloture(CaisseVues.cloture(row)));
+    for (ClotureCaisse c : caisses.cloturesDuJour(date, sansEtatCivil)) {
+      CaisseVues.AgentDuJour agent = agents.getOrDefault(c.agentId(), new CaisseVues.AgentDuJour(c.agentId(), c.agent(), 0d, 0, null));
+      agents.put(c.agentId(), agent.avecCloture(CaisseVues.cloture(c)));
     }
     return new CaisseVues.Synthese(date.toString(), total, new ArrayList<>(agents.values()));
   }
@@ -154,12 +151,12 @@ public class CaisseService {
     for (String module : modules) totauxParModule.put(module, 0d);
     double total = 0;
     long nombre = 0;
-    for (Map<String, Object> row : caisses.recettesParModule(b[0], b[1])) {
-      String module = Db.str(row, "module");
+    for (CaisseRepository.RecetteModule row : caisses.recettesParModule(b[0], b[1])) {
+      String module = row.module();
       if (!modules.contains(module)) continue;
-      double montant = Db.num(row, "montant");
-      long n = (long) Db.num(row, "nombre");
-      Cumul agent = agents.computeIfAbsent(Db.str(row, "agentId"), id -> new Cumul(id, row.get("agent"), row.get("role"), modules));
+      double montant = row.montant();
+      long n = row.nombre();
+      Cumul agent = agents.computeIfAbsent(row.agentId(), id -> new Cumul(id, row.agent(), row.role(), modules));
       agent.parModule.merge(module, montant, Double::sum);
       agent.total += montant;
       agent.nombre += n;
@@ -176,7 +173,7 @@ public class CaisseService {
 
   public List<CaisseVues.Cloture> clotures(Actor actor, String statut, int limit) {
     List<CaisseVues.Cloture> result = new ArrayList<>();
-    for (Map<String, Object> row : caisses.clotures(superviseur(actor) ? null : actor.userId(), statut, limit)) result.add(CaisseVues.cloture(row));
+    for (ClotureCaisse c : caisses.clotures(superviseur(actor) ? null : actor.userId(), statut, limit)) result.add(CaisseVues.cloture(c));
     return result;
   }
 
@@ -208,30 +205,30 @@ public class CaisseService {
     return CaisseVues.cloture(caisses.cloture(cible, date));
   }
 
-  private Map<String, Object> verrou(String id) {
+  private ClotureCaisse verrou(String id) {
     return caisses.verrouiller(id).orElseThrow(() -> AppException.notFound("Clôture introuvable."));
   }
 
   @Transactional
   public CaisseVues.Cloture valider(Actor actor, String id) {
-    Map<String, Object> row = verrou(id);
-    if (!"CLOTUREE".equals(row.get("statut"))) throw AppException.conflict("Cette clôture est déjà validée.");
+    ClotureCaisse row = verrou(id);
+    if (!"CLOTUREE".equals(row.statut())) throw AppException.conflict("Cette clôture est déjà validée.");
     // Séparation des tâches : on ne valide pas sa propre caisse.
-    if (actor.userId().equals(row.get("agentId"))) throw AppException.forbidden("Votre propre caisse doit être validée par une autre personne.");
+    if (actor.userId().equals(row.agentId())) throw AppException.forbidden("Votre propre caisse doit être validée par une autre personne.");
     caisses.valider(id, actor.userId());
-    auditTrail.record(actor, "Validation de caisse", "Caisse", "Clôture du " + row.get("jour") + " validée");
+    auditTrail.record(actor, "Validation de caisse", "Caisse", "Clôture du " + row.jour() + " validée");
     return CaisseVues.cloture(caisses.clotureParId(id));
   }
 
   @Transactional
   public void rouvrir(Actor actor, String id, String motif) {
-    Map<String, Object> row = verrou(id);
-    if (!"CLOTUREE".equals(row.get("statut"))) throw AppException.conflict("Une clôture validée ne peut plus être rouverte.");
+    ClotureCaisse row = verrou(id);
+    if (!"CLOTUREE".equals(row.statut())) throw AppException.conflict("Une clôture validée ne peut plus être rouverte.");
     if (motif == null || motif.isBlank()) throw AppException.validation("Le motif de réouverture est requis.");
     // Séparation des tâches : rouvrir sa propre caisse permettrait d'y retoucher ses recettes après coup.
-    if (actor.userId().equals(row.get("agentId"))) throw AppException.forbidden("Votre propre caisse doit être rouverte par une autre personne.");
+    if (actor.userId().equals(row.agentId())) throw AppException.forbidden("Votre propre caisse doit être rouverte par une autre personne.");
     caisses.supprimer(id);
-    auditTrail.record(actor, "Réouverture de caisse", "Caisse", "Clôture du " + row.get("jour") + " rouverte : " + motif.strip()
-        + " (attendu " + Js.num(Db.num(row, "montantAttendu")) + " FCFA, compté " + Js.num(Db.num(row, "montantCompte")) + " FCFA)", "warning");
+    auditTrail.record(actor, "Réouverture de caisse", "Caisse", "Clôture du " + row.jour() + " rouverte : " + motif.strip()
+        + " (attendu " + Js.num(row.montantAttendu()) + " FCFA, compté " + Js.num(row.montantCompte()) + " FCFA)", "warning");
   }
 }

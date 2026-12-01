@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import sn.kafountine.gestionmunicipale.shared.web.Body;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
@@ -138,10 +137,10 @@ public class ParametresController {
     Input params = Input.params(Map.of("filename", filename));
     String name = params.str("filename").noTrim().pattern(BACKUP_FILENAME, "Nom de fichier de sauvegarde invalide").required();
     params.check();
-    Map<String, Object> backup = service.getBackup(name.strip());
+    BackupStore.Sauvegarde backup = service.getBackup(name.strip());
     return ResponseEntity.ok()
         .header("Content-Type", "application/json; charset=utf-8")
-        .header("Content-Disposition", "attachment; filename=\"" + backup.get("filename") + "\"")
-        .body(Db.str(backup, "snapshot").getBytes(StandardCharsets.UTF_8));
+        .header("Content-Disposition", "attachment; filename=\"" + backup.filename() + "\"")
+        .body(backup.snapshot().getBytes(StandardCharsets.UTF_8));
   }
 }

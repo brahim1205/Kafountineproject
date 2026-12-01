@@ -13,7 +13,6 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.time.Year;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,7 +47,8 @@ class TransactionServiceTest {
     when(tickets.tarification("t1")).thenReturn(Optional.of(new TransactionRepository.Tarification("marche", "Place", 15, 1500)));
     when(tickets.statut("t1")).thenReturn("PAYE");
     when(tickets.modifier(anyString(), anyMap(), any())).thenReturn(1);
-    when(tickets.ligne(anyString())).thenAnswer(appel -> new LinkedHashMap<>(Map.<String, Object>of("id", appel.<String>getArgument(0), "montant", 1500, "tarifUnitaire", 1500)));
+    when(tickets.ligne(anyString())).thenAnswer(appel -> new Ticket(appel.getArgument(0), "TK-1", "c1", "u-agent", "marche", "Place", 15, 100, 1500,
+        "ESPECE", "PAYE", Instant.now(), Year.now().getValue(), Instant.now(), Instant.now()));
   }
 
   private static TransactionService.UpdateInput montant(double montant) {

@@ -1,7 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.budget;
 
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
@@ -21,54 +20,54 @@ public class BudgetRepository {
     this.db = db;
   }
 
-  public List<Map<String, Object>> lignes(int year) {
-    return db.list("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"year\" = :year ORDER BY \"code\" ASC, \"libelle\" ASC", Db.params("year", year));
+  public List<BudgetVues.Ligne> lignes(int year) {
+    return db.list("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"year\" = :year ORDER BY \"code\" ASC, \"libelle\" ASC", Db.params("year", year)).stream().map(BudgetVues.Ligne::depuis).toList();
   }
 
-  public Map<String, Object> ligne(String id) {
-    return db.one("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id));
+  public BudgetVues.Ligne ligne(String id) {
+    return BudgetVues.Ligne.depuis(db.one("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id)));
   }
 
-  public Map<String, Object> ligneParCode(String code, int year) {
-    return db.one("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"code\" = :code AND \"year\" = :year LIMIT 1", Db.params("code", code, "year", year));
+  public BudgetVues.Ligne ligneParCode(String code, int year) {
+    return BudgetVues.Ligne.depuis(db.one("SELECT " + LINE_COLUMNS + " FROM \"BudgetLine\" WHERE \"code\" = :code AND \"year\" = :year LIMIT 1", Db.params("code", code, "year", year)));
   }
 
-  public Map<String, Object> insererLigne(String id, Ligne l) {
-    return db.one("INSERT INTO \"BudgetLine\" (\"id\", \"code\", \"libelle\", \"description\", \"prevu\", \"depense\", \"year\", \"createdAt\", \"updatedAt\")"
+  public BudgetVues.Ligne insererLigne(String id, Ligne l) {
+    return BudgetVues.Ligne.depuis(db.one("INSERT INTO \"BudgetLine\" (\"id\", \"code\", \"libelle\", \"description\", \"prevu\", \"depense\", \"year\", \"createdAt\", \"updatedAt\")"
         + " VALUES (:id, :code, :libelle, :description, :prevu, :depense, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING " + LINE_COLUMNS,
-        Db.params("id", id, "code", l.code(), "libelle", l.libelle(), "description", l.description(), "prevu", l.prevu(), "depense", l.depense(), "year", l.year()));
+        Db.params("id", id, "code", l.code(), "libelle", l.libelle(), "description", l.description(), "prevu", l.prevu(), "depense", l.depense(), "year", l.year())));
   }
 
-  public Map<String, Object> modifierLigne(String id, Ligne l) {
-    return db.one("UPDATE \"BudgetLine\" SET \"code\" = :code, \"libelle\" = :libelle, \"description\" = :description, \"prevu\" = :prevu,"
+  public BudgetVues.Ligne modifierLigne(String id, Ligne l) {
+    return BudgetVues.Ligne.depuis(db.one("UPDATE \"BudgetLine\" SET \"code\" = :code, \"libelle\" = :libelle, \"description\" = :description, \"prevu\" = :prevu,"
         + " \"depense\" = :depense, \"year\" = :year, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id RETURNING " + LINE_COLUMNS,
-        Db.params("id", id, "code", l.code(), "libelle", l.libelle(), "description", l.description(), "prevu", l.prevu(), "depense", l.depense(), "year", l.year()));
+        Db.params("id", id, "code", l.code(), "libelle", l.libelle(), "description", l.description(), "prevu", l.prevu(), "depense", l.depense(), "year", l.year())));
   }
 
   public void supprimerLigne(String id) {
     db.update("DELETE FROM \"BudgetLine\" WHERE \"id\" = :id", Db.params("id", id));
   }
 
-  public List<Map<String, Object>> demandes(int year) {
-    return db.list("SELECT " + REQUEST_COLUMNS + " FROM \"BudgetRequest\" WHERE \"year\" = :year ORDER BY \"createdAt\" DESC", Db.params("year", year));
+  public List<BudgetVues.Demande> demandes(int year) {
+    return db.list("SELECT " + REQUEST_COLUMNS + " FROM \"BudgetRequest\" WHERE \"year\" = :year ORDER BY \"createdAt\" DESC", Db.params("year", year)).stream().map(BudgetVues.Demande::depuis).toList();
   }
 
-  public Map<String, Object> demande(String id) {
-    return db.one("SELECT " + REQUEST_COLUMNS + " FROM \"BudgetRequest\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id));
+  public BudgetVues.Demande demande(String id) {
+    return BudgetVues.Demande.depuis(db.one("SELECT " + REQUEST_COLUMNS + " FROM \"BudgetRequest\" WHERE \"id\" = :id LIMIT 1", Db.params("id", id)));
   }
 
   /** Nouvelle demande, toujours en attente de décision. */
-  public Map<String, Object> insererDemande(String id, String service, String description, double montant, int year, String requestedById) {
-    return db.one("INSERT INTO \"BudgetRequest\" (\"id\", \"service\", \"description\", \"montant\", \"statut\", \"motif\", \"year\", \"requestedById\","
+  public BudgetVues.Demande insererDemande(String id, String service, String description, double montant, int year, String requestedById) {
+    return BudgetVues.Demande.depuis(db.one("INSERT INTO \"BudgetRequest\" (\"id\", \"service\", \"description\", \"montant\", \"statut\", \"motif\", \"year\", \"requestedById\","
         + " \"approvedById\", \"createdAt\", \"updatedAt\") VALUES (:id, :service, :description, :montant, 'EN_ATTENTE', NULL, :year, :requestedById, NULL,"
         + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING " + REQUEST_COLUMNS,
-        Db.params("id", id, "service", service, "description", description, "montant", montant, "year", year, "requestedById", requestedById));
+        Db.params("id", id, "service", service, "description", description, "montant", montant, "year", year, "requestedById", requestedById)));
   }
 
-  public Map<String, Object> modifierDemande(String id, Demande d) {
-    return db.one("UPDATE \"BudgetRequest\" SET \"service\" = :service, \"description\" = :description, \"montant\" = :montant,"
+  public BudgetVues.Demande modifierDemande(String id, Demande d) {
+    return BudgetVues.Demande.depuis(db.one("UPDATE \"BudgetRequest\" SET \"service\" = :service, \"description\" = :description, \"montant\" = :montant,"
         + " \"statut\" = :statut, \"motif\" = :motif, \"approvedById\" = :approvedById, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id RETURNING " + REQUEST_COLUMNS,
         Db.params("id", id, "service", d.service(), "description", d.description(), "montant", d.montant(), "statut", d.statut(), "motif", d.motif(),
-            "approvedById", d.approvedById()));
+            "approvedById", d.approvedById())));
   }
 }

@@ -1,10 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.incidents;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API des incidents : DTO typés. */
 public final class IncidentVues {
@@ -19,11 +16,8 @@ public final class IncidentVues {
 
   public record Liste(List<Incident> incidents, Statistiques stats, Pagination pagination) {}
 
-  public static Incident incident(Map<String, Object> row) {
-    Instant traiteLe = row.get("traiteLe") == null ? null : Db.date(row, "traiteLe");
-    return new Incident(row.get("id"), row.get("source"), row.get("lieu"), row.get("message"), row.get("requestId"), row.get("userName"),
-        row.get("role"), row.get("statut"), row.get("note"), row.get("traitePar"), (long) Db.num(row, "occurrences"),
-        JacksonConfig.iso(Db.date(row, "premiereFois")), JacksonConfig.iso(Db.date(row, "derniereFois")),
-        traiteLe == null ? null : JacksonConfig.iso(traiteLe));
+  public static Incident incident(IncidentRepository.Incident i) {
+    return new Incident(i.id(), i.source(), i.lieu(), i.message(), i.requestId(), i.userName(), i.role(), i.statut(), i.note(), i.traitePar(),
+        i.occurrences(), JacksonConfig.iso(i.premiereFois()), JacksonConfig.iso(i.derniereFois()), i.traiteLe() == null ? null : JacksonConfig.iso(i.traiteLe()));
   }
 }

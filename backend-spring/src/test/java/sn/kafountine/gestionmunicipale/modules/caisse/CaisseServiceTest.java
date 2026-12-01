@@ -38,20 +38,18 @@ class CaisseServiceTest {
     caisses = mock(CaisseRepository.class);
     service = new CaisseService(caisses, mock(AuditTrail.class));
     when(caisses.nomAgent(anyString())).thenReturn(Optional.of("Awa Diatta"));
-    // Par défaut, aucune caisse n'est clôturée (Mockito renverrait une Map vide, lue comme une clôture).
-    when(caisses.cloture(anyString(), any())).thenReturn(null);
     // Journée de l'agent : un ticket de 1 500 et un acte d'état civil de 500.
     when(caisses.encaissements(eq("agent-1"), any(), eq(false))).thenReturn(List.of(
         ligne("Tickets", 1500), ligne("État civil", 500)));
     when(caisses.encaissements(eq("agent-1"), any(), eq(true))).thenReturn(List.of(ligne("Tickets", 1500)));
   }
 
-  private static Map<String, Object> ligne(String source, double montant) {
-    return Map.of("source", source, "numero", "N-1", "libelle", "Place", "montant", montant, "mode", "ESPECE", "d", Instant.now());
+  private static CaisseRepository.Encaissement ligne(String source, double montant) {
+    return new CaisseRepository.Encaissement(source, "N-1", "Place", montant, "ESPECE", Instant.now());
   }
 
-  private static Map<String, Object> cloture(String agentId, String statut) {
-    return Map.of("id", "c1", "jour", AUJOURDHUI.toString(), "agentId", agentId, "statut", statut, "montantAttendu", 2000.0, "montantCompte", 2000.0);
+  private static ClotureCaisse cloture(String agentId, String statut) {
+    return new ClotureCaisse("c1", AUJOURDHUI.atStartOfDay().toInstant(ZoneOffset.UTC), agentId, "Awa Diatta", 2000, 2000, 0, 2, null, statut);
   }
 
   @Test

@@ -6,7 +6,6 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -79,47 +78,33 @@ public class MotoService {
     return instant;
   }
 
-  /** peopleDisplay : le conducteur vaut le propriétaire quand il est absent. */
-  private static Map<String, Object> people(Map<String, Object> proprietaire, Map<String, Object> conducteur) {
-    Map<String, Object> people = new LinkedHashMap<>();
-    people.put("proprietaireNom", proprietaire.get("nom"));
-    people.put("proprietairePrenom", proprietaire.get("prenom"));
-    people.put("proprietaireNin", proprietaire.get("nin"));
-    people.put("proprietaireTelephone", proprietaire.get("telephone"));
-    for (String field : List.of("nom", "prenom", "nin", "telephone")) {
-      Object own = conducteur == null ? null : conducteur.get(field);
-      people.put("conducteur" + Character.toUpperCase(field.charAt(0)) + field.substring(1),
-          own != null && !own.toString().isEmpty() ? own : proprietaire.get(field));
-    }
-    return people;
-  }
-
   /** Propriétaire (obligatoire) et conducteur (facultatif), qui doivent exister. */
-  private Map<String, Object> titulaires(String proprietaireId, String conducteurId) {
-    Map<String, Object> proprietaire = contribuables.findById(proprietaireId);
-    Map<String, Object> conducteur = truthy(conducteurId) ? contribuables.findById(conducteurId) : null;
+  private MotoFiche.Titulaires titulaires(String proprietaireId, String conducteurId) {
+    ContribuableLookup.Resume proprietaire = contribuables.findById(proprietaireId);
+    ContribuableLookup.Resume conducteur = truthy(conducteurId) ? contribuables.findById(conducteurId) : null;
     if (proprietaire == null) throw AppException.notFound("Propriétaire introuvable.");
     if (truthy(conducteurId) && conducteur == null) throw AppException.notFound("Conducteur introuvable.");
-    return people(proprietaire, conducteur);
+    return MotoFiche.Titulaires.de(proprietaire, conducteur);
   }
 
   // --- Lecture -----------------------------------------------------------------------------------
 
   public List<MotoVues.Moto> list(int year, String search, Integer limit) {
-    List<Map<String, Object>> filtered = new ArrayList<>();
-    for (Map<String, Object> row : motos.annee(year)) {
+    List<MotoFiche> filtered = new ArrayList<>();
+    for (MotoFiche f : motos.annee(year)) {
       if (search.isEmpty()) {
-        filtered.add(row);
+        filtered.add(f);
         continue;
       }
-      String haystack = String.join(" ", nz(row.get("matricule")), nz(row.get("marque")), nz(row.get("modele")), nz(row.get("permis")),
-          nz(row.get("proprietaireNom")), nz(row.get("proprietairePrenom")), nz(row.get("conducteurNom")), nz(row.get("conducteurPrenom"))).toLowerCase(Locale.ROOT);
-      if (haystack.contains(search)) filtered.add(row);
+      MotoFiche.Titulaires t = f.titulaires();
+      String haystack = String.join(" ", nz(f.matricule()), nz(f.marque()), nz(f.modele()), nz(f.permis()),
+          nz(t.proprietaireNom()), nz(t.proprietairePrenom()), nz(t.conducteurNom()), nz(t.conducteurPrenom())).toLowerCase(Locale.ROOT);
+      if (haystack.contains(search)) filtered.add(f);
     }
     int count = limit != null && limit > 0 ? Math.min(limit, filtered.size()) : filtered.size();
     Instant now = Instant.now();
     List<MotoVues.Moto> result = new ArrayList<>();
-    for (Map<String, Object> row : filtered.subList(0, count)) result.add(MotoVues.moto(row, now));
+    for (MotoFiche f : filtered.subList(0, count)) result.add(MotoVues.moto(f, now));
     return result;
   }
 
@@ -127,27 +112,27 @@ public class MotoService {
   public Page page(int year, String search, String etat, Common.Paging paging) {
     Instant now = Instant.now();
     List<MotoVues.Moto> data = new ArrayList<>();
-    for (Map<String, Object> row : motos.page(year, search, etat, paging.limit(), paging.offset())) data.add(MotoVues.moto(row, now));
+    for (MotoFiche f : motos.page(year, search, etat, paging.limit(), paging.offset())) data.add(MotoVues.moto(f, now));
     return new Page(data, paging.meta(motos.compter(year, search, etat)));
   }
 
   public List<MotoVues.Changement> historique(String motoId) {
     if (!motos.existe(motoId)) throw AppException.notFound("Moto introuvable.");
     List<MotoVues.Changement> result = new ArrayList<>();
-    for (Map<String, Object> row : motos.historique(motoId)) result.add(MotoVues.changement(row));
+    for (MotoRepository.ChangementTrace c : motos.historique(motoId)) result.add(MotoVues.changement(c));
     return result;
   }
 
   public Statistiques stats(int year) {
-    List<Map<String, Object>> fiches = motos.fichesPourStatistiques(year);
+    List<MotoRepository.Echeance> fiches = motos.fichesPourStatistiques(year);
     long total = fiches.size();
     Instant now = Instant.now();
     long enRetard = 0;
     double montantDu = 0;
     double penalites = 0;
-    for (Map<String, Object> moto : fiches) {
-      boolean marquee = Boolean.TRUE.equals(moto.get("enRetard"));
-      Instant echeance = Db.date(moto, "prochainPaiement");
+    for (MotoRepository.Echeance moto : fiches) {
+      boolean marquee = moto.enRetard();
+      Instant echeance = moto.prochainPaiement();
       if (!MotoReglement.estEnRetard(marquee, echeance, now)) continue;
       enRetard++;
       int mois = MotoReglement.moisDus(echeance, marquee, now);
@@ -158,10 +143,10 @@ public class MotoService {
     double recettesMois = 0;
     long paiementsMois = 0;
     YearMonth courant = YearMonth.from(now.atZone(ZoneOffset.UTC));
-    for (Map<String, Object> p : motos.paiementsPayes(year)) {
-      double montant = Db.num(p, "montant");
+    for (MotoRepository.Encaisse p : motos.paiementsPayes(year)) {
+      double montant = p.montant();
       recettes += montant;
-      Instant date = Db.date(p, "datePaiement");
+      Instant date = p.datePaiement();
       if (date != null && YearMonth.from(date.atZone(ZoneOffset.UTC)).equals(courant)) {
         recettesMois += montant;
         paiementsMois++;
@@ -187,25 +172,24 @@ public class MotoService {
     }
     if (motos.idParMatricule(matricule) != null) throw AppException.conflict("Ce matricule existe déjà.");
     if (permis != null && motos.idParPermis(permis) != null) throw AppException.conflict("Ce permis existe déjà.");
-    Map<String, Object> personnes = titulaires(proprietaireId, conducteurId);
+    MotoFiche.Titulaires personnes = titulaires(proprietaireId, conducteurId);
     int motoYear = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
     Common.assertOpenYear(motoYear);
     caisse.assertOuverte(actor.userId(), Instant.now());
-    Map<String, Object> row = motos.inserer(Db.uuid(), new MotoRepository.Fiche(matricule, marque, modele, annee,
+    MotoFiche fiche = motos.inserer(Db.uuid(), new MotoRepository.Fiche(matricule, marque, modele, annee,
         truthy(input.couleur()) ? input.couleur().strip() : null, proprietaireId, conducteurId.isEmpty() ? null : conducteurId, permis,
         truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : "ACTIVE", truthy(input.photo()) ? input.photo() : null,
-        false, MotoReglement.PENALITE_RETARD, MotoReglement.limiteApres(Instant.now()), null, motoYear));
-    row.putAll(personnes);
-    auditTrail.record(actor, "Enregistrement moto", "Motos", "Moto " + row.get("matricule") + " enregistrée");
+        false, MotoReglement.PENALITE_RETARD, MotoReglement.limiteApres(Instant.now()), null, motoYear)).avecTitulaires(personnes);
+    auditTrail.record(actor, "Enregistrement moto", "Motos", "Moto " + fiche.matricule() + " enregistrée");
     // Le droit d'adhésion est encaissé à l'enregistrement, avec son propre reçu.
     Instant paiementDate = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-    Map<String, Object> adhesion = paiements.encaisser(row, "ADHESION", MotoReglement.DROIT_ADHESION, null, paiementDate,
+    PaiementMoto adhesion = paiements.encaisser(fiche, "ADHESION", MotoReglement.DROIT_ADHESION, null, paiementDate,
         MotoReglement.libelleMois(paiementDate.atZone(ZoneOffset.UTC).toLocalDate()), numeros.next(NumeroSequence.Series.RECU_MOTO, motoYear),
-        auditTrail.displayName(actor.userId()), motoYear, Db.date(row, "prochainPaiement"), actor.userId(), null);
-    auditTrail.record(actor, "Paiement moto", "Motos", "Droit d'adhésion encaissé pour la moto " + row.get("matricule") + " ("
+        auditTrail.displayName(actor.userId()), motoYear, fiche.prochainPaiement(), actor.userId(), null);
+    auditTrail.record(actor, "Paiement moto", "Motos", "Droit d'adhésion encaissé pour la moto " + fiche.matricule() + " ("
         + Js.num(MotoReglement.DROIT_ADHESION) + " FCFA)");
     Instant now = Instant.now();
-    return MotoVues.moto(row, now).avecAdhesion(MotoVues.paiement(adhesion, now));
+    return MotoVues.moto(fiche, now).avecAdhesion(MotoVues.paiement(adhesion, now));
   }
 
   @Transactional
@@ -222,10 +206,8 @@ public class MotoService {
     return update(actor, motoId, input, motif);
   }
 
-  private static String nomComplet(Map<String, Object> personne) {
-    if (personne == null) return null;
-    String nom = (nz(personne.get("prenom")) + " " + nz(personne.get("nom"))).strip();
-    return nom.isEmpty() ? null : nom;
+  private static String nomComplet(ContribuableLookup.Resume personne) {
+    return personne == null ? null : personne.nomComplet();
   }
 
   private void tracerChangement(Actor actor, String motoId, String role, String ancienId, String nouveauId, String motif) {
@@ -237,42 +219,41 @@ public class MotoService {
   }
 
   private MotoVues.Moto update(Actor actor, String motoId, MotoInput input, String motif) {
-    Map<String, Object> existing = motos.parId(motoId);
+    MotoFiche existing = motos.parId(motoId);
     if (existing == null) throw AppException.notFound("Moto introuvable.");
     // Échéance et pénalité font la dette : seul un responsable peut les corriger.
     boolean touche = input.enRetard() != null || input.montantPenalite() != null || input.prochainPaiement() != null || input.dernierPaiement() != null;
     if (touche && "AGENT".equalsIgnoreCase(actor.role())) throw AppException.forbidden("Permissions insuffisantes pour cette action");
-    String nextMatricule = truthy(input.matricule()) ? input.matricule().strip().toUpperCase(Locale.ROOT) : Db.str(existing, "matricule");
-    if (!nextMatricule.equals(Db.str(existing, "matricule"))) {
+    String nextMatricule = truthy(input.matricule()) ? input.matricule().strip().toUpperCase(Locale.ROOT) : existing.matricule();
+    if (!nextMatricule.equals(existing.matricule())) {
       String duplicate = motos.idParMatricule(nextMatricule);
-      if (duplicate != null && !duplicate.equals(Db.str(existing, "id"))) throw AppException.conflict("Ce matricule existe déjà.");
+      if (duplicate != null && !duplicate.equals(existing.id())) throw AppException.conflict("Ce matricule existe déjà.");
     }
-    String nextPermis = !input.permisProvided() ? Db.str(existing, "permis") : emptyToNull(nz(input.permis()).strip());
-    if (nextPermis != null && !nextPermis.equals(Db.str(existing, "permis"))) {
+    String nextPermis = !input.permisProvided() ? existing.permis() : emptyToNull(nz(input.permis()).strip());
+    if (nextPermis != null && !nextPermis.equals(existing.permis())) {
       String duplicate = motos.idParPermis(nextPermis);
-      if (duplicate != null && !duplicate.equals(Db.str(existing, "id"))) throw AppException.conflict("Ce permis existe déjà.");
+      if (duplicate != null && !duplicate.equals(existing.id())) throw AppException.conflict("Ce permis existe déjà.");
     }
-    String nextProprietaireId = input.proprietaireId() == null ? Db.str(existing, "proprietaireId") : input.proprietaireId().strip();
-    String nextConducteurId = !input.conducteurProvided() ? Db.str(existing, "conducteurId") : emptyToNull(nz(input.conducteurId()).strip());
-    Map<String, Object> personnes = titulaires(nextProprietaireId, nextConducteurId);
-    Object prochain = input.prochainPaiement() == null ? existing.get("prochainPaiement") : date(input.prochainPaiement());
-    Object dernier = input.dernierPaiement() == null ? existing.get("dernierPaiement") : date(input.dernierPaiement());
-    Map<String, Object> row = motos.modifier(motoId, new MotoRepository.Fiche(nextMatricule,
-        truthy(input.marque()) ? input.marque().strip() : existing.get("marque"),
-        truthy(input.modele()) ? input.modele().strip() : existing.get("modele"),
-        input.annee() == null ? existing.get("annee") : input.annee(),
-        !input.couleurProvided() ? existing.get("couleur") : emptyToNull(nz(input.couleur()).strip()),
+    String nextProprietaireId = input.proprietaireId() == null ? existing.proprietaireId() : input.proprietaireId().strip();
+    String nextConducteurId = !input.conducteurProvided() ? existing.conducteurId() : emptyToNull(nz(input.conducteurId()).strip());
+    MotoFiche.Titulaires personnes = titulaires(nextProprietaireId, nextConducteurId);
+    Instant prochain = input.prochainPaiement() == null ? existing.prochainPaiement() : date(input.prochainPaiement());
+    Instant dernier = input.dernierPaiement() == null ? existing.dernierPaiement() : date(input.dernierPaiement());
+    MotoFiche fiche = motos.modifier(motoId, new MotoRepository.Fiche(nextMatricule,
+        truthy(input.marque()) ? input.marque().strip() : existing.marque(),
+        truthy(input.modele()) ? input.modele().strip() : existing.modele(),
+        input.annee() == null ? existing.annee() : input.annee(),
+        !input.couleurProvided() ? existing.couleur() : emptyToNull(nz(input.couleur()).strip()),
         nextProprietaireId, nextConducteurId, nextPermis,
-        truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existing.get("statut"),
-        !input.photoProvided() ? existing.get("photo") : emptyToNull(nz(input.photo())),
-        input.enRetard() == null ? existing.get("enRetard") : input.enRetard(),
-        input.montantPenalite() == null ? existing.get("montantPenalite") : input.montantPenalite(),
-        prochain, dernier, input.year() == null ? existing.get("year") : input.year()));
-    row.putAll(personnes);
-    tracerChangement(actor, motoId, "PROPRIETAIRE", Db.str(existing, "proprietaireId"), nextProprietaireId, motif);
-    tracerChangement(actor, motoId, "CONDUCTEUR", Db.str(existing, "conducteurId"), nextConducteurId, motif);
-    auditTrail.record(actor, "Mise à jour moto", "Motos", "Moto " + row.get("matricule") + " mise à jour");
-    return MotoVues.moto(row, Instant.now());
+        truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existing.statut(),
+        !input.photoProvided() ? existing.photo() : emptyToNull(nz(input.photo())),
+        input.enRetard() == null ? existing.enRetard() : input.enRetard(),
+        input.montantPenalite() == null ? existing.montantPenalite() : input.montantPenalite(),
+        prochain, dernier, input.year() == null ? existing.year() : input.year())).avecTitulaires(personnes);
+    tracerChangement(actor, motoId, "PROPRIETAIRE", existing.proprietaireId(), nextProprietaireId, motif);
+    tracerChangement(actor, motoId, "CONDUCTEUR", existing.conducteurId(), nextConducteurId, motif);
+    auditTrail.record(actor, "Mise à jour moto", "Motos", "Moto " + fiche.matricule() + " mise à jour");
+    return MotoVues.moto(fiche, Instant.now());
   }
 
   /**
@@ -281,10 +262,10 @@ public class MotoService {
    */
   @Transactional
   public Retrait delete(Actor actor, String motoId) {
-    Map<String, Object> moto = motos.verrouiller(motoId);
-    if (moto == null || SUPPRIMEE.equals(moto.get("statut"))) throw AppException.notFound("Moto introuvable.");
+    MotoFiche moto = motos.verrouiller(motoId);
+    if (moto == null || SUPPRIMEE.equals(moto.statut())) throw AppException.notFound("Moto introuvable.");
     long nombrePaiements = motos.compterPaiementsDeLaMoto(motoId);
-    String matricule = Db.str(moto, "matricule");
+    String matricule = moto.matricule();
     if (nombrePaiements > 0) {
       motos.retirer(motoId);
       auditTrail.record(actor, "Retrait moto", "Motos", "Moto " + matricule + " retirée (" + nombrePaiements + " paiement(s) conservé(s))");

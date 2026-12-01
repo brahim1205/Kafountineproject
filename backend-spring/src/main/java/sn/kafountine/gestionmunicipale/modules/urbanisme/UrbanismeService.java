@@ -1,7 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.urbanisme;
 
 import java.time.Year;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
@@ -24,9 +23,6 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 /** Règles métier des dossiers d'urbanisme ; SQL dans {@link UrbanismeRepository}. */
 @Service
 public class UrbanismeService {
-  private static final List<String> DISPLAY = List.of("contribuableNom", "contribuablePrenom", "contribuableNin", "contribuableTelephone",
-      "contribuableAdresse", "agentNom", "agentPrenom");
-
   /** Type du catalogue : id, nom, tarif, unité. */
   record Type(String id, String nom, double tarif, String unite) {}
 
@@ -76,18 +72,18 @@ public class UrbanismeService {
 
   public UrbanismeVues.Page list(int page, int limit, int year, String statut) {
     List<UrbanismeVues.Dossier> data = new ArrayList<>();
-    for (Map<String, Object> row : dossiers.page(year, statut, limit, (long) (page - 1) * limit)) data.add(UrbanismeVues.dossier(row));
+    for (DossierUrbanisme d : dossiers.page(year, statut, limit, (long) (page - 1) * limit)) data.add(UrbanismeVues.dossier(d));
     return new UrbanismeVues.Page(data, dossiers.compter(year, statut));
   }
 
-  private Map<String, Object> findById(String id) {
+  private DossierUrbanisme findById(String id) {
     return dossiers.parId(id);
   }
 
   public UrbanismeVues.Dossier show(String id) {
-    Map<String, Object> row = findById(id);
-    if (row == null) throw AppException.notFound("Dossier d'urbanisme introuvable.");
-    return UrbanismeVues.dossier(row);
+    DossierUrbanisme dossier = findById(id);
+    if (dossier == null) throw AppException.notFound("Dossier d'urbanisme introuvable.");
+    return UrbanismeVues.dossier(dossier);
   }
 
   private static double montantOfficiel(Type type, Double surface) {
@@ -119,7 +115,7 @@ public class UrbanismeService {
     String contribuableId = input.contribuableId() == null ? "" : input.contribuableId().strip();
     String type = input.type() == null ? "" : input.type().strip();
     if (contribuableId.isEmpty() || type.isEmpty()) throw AppException.validation("Le contribuable et le type de dossier d'urbanisme sont requis.");
-    Map<String, Object> contribuable = contribuables.findById(contribuableId);
+    ContribuableLookup.Resume contribuable = contribuables.findById(contribuableId);
     if (contribuable == null) throw AppException.notFound("Contribuable introuvable.");
     Type urbanismeType = resolveType(type);
     Double surface = input.surface();
@@ -138,22 +134,15 @@ public class UrbanismeService {
       throw AppException.forbidden("Un dossier déposé reste en attente : sa validation revient au régisseur.");
     }
     if (recette(statut)) caisse.assertOuverte(actor.userId(), Instant.now());
-    Map<String, Object> row = dossiers.inserer(Db.uuid(), numero, contribuable.get("id"), actor.userId(), year, new UrbanismeRepository.Dossier(
+    DossierUrbanisme dossier = dossiers.inserer(Db.uuid(), numero, contribuable.id(), actor.userId(), year, new UrbanismeRepository.Dossier(
         urbanismeType.id(), trimmedOrNull(input.description()), surface, trimmedOrNull(input.localisation()), trimmedOrNull(input.nature()), montant,
         statut, input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
-        recette(statut) ? Timestamp.from(Instant.now()) : null, recette(statut) ? actor.userId() : null));
-    row.put("contribuableNom", contribuable.get("nom"));
-    row.put("contribuablePrenom", contribuable.get("prenom"));
-    row.put("contribuableNin", contribuable.get("nin"));
-    row.put("contribuableTelephone", contribuable.get("telephone"));
-    row.put("contribuableAdresse", contribuable.get("adresse"));
-    row.put("agentNom", null);
-    row.put("agentPrenom", null);
-    auditTrail.record(actor, "Création dossier urbanisme", "Urbanisme", "Dossier " + row.get("numero") + " créé (" + urbanismeType.nom() + ")");
-    return UrbanismeVues.dossier(row);
+        recette(statut) ? Instant.now() : null, recette(statut) ? actor.userId() : null)).avec(DossierUrbanisme.Demandeur.de(contribuable), null, null);
+    auditTrail.record(actor, "Création dossier urbanisme", "Urbanisme", "Dossier " + dossier.numero() + " créé (" + urbanismeType.nom() + ")");
+    return UrbanismeVues.dossier(dossier);
   }
 
-  private static Object keepOrClear(boolean provided, String value, Object existing) {
+  private static String keepOrClear(boolean provided, String value, String existing) {
     if (!provided) return existing;
     String trimmed = value == null ? "" : value.strip();
     return trimmed.isEmpty() ? null : trimmed;
@@ -161,82 +150,81 @@ public class UrbanismeService {
 
   @Transactional
   public UrbanismeVues.Dossier update(Actor actor, String id, Input input) {
-    Map<String, Object> existing = findById(id);
+    DossierUrbanisme existing = findById(id);
     if (existing == null) throw AppException.notFound("Dossier d'urbanisme introuvable.");
-    Common.assertRecordYearOpen((int) Db.num(existing, "year"));
-    Object surface = input.surface() != null ? input.surface() : existing.get("surface");
+    Common.assertRecordYearOpen(existing.year() == null ? 0 : existing.year());
+    Double surface = input.surface() != null ? input.surface() : existing.surface();
     if (input.surface() != null && input.surface() < 0) throw AppException.validation("La surface du dossier d'urbanisme est invalide.");
-    Object montant = input.montant() != null ? input.montant() : existing.get("montant");
+    double montant = input.montant() != null ? input.montant() : existing.montant();
     if (input.montant() != null && input.montant() < 0) throw AppException.validation("Le montant du dossier d'urbanisme est invalide.");
-    Object statut = input.statut() != null && !input.statut().isEmpty() ? normalizeStatus(input.statut()) : existing.get("statut");
-    if (!peutTrancher(actor) && !String.valueOf(statut).equals(Db.str(existing, "statut"))) {
+    String statut = input.statut() != null && !input.statut().isEmpty() ? normalizeStatus(input.statut()) : existing.statut();
+    if (!peutTrancher(actor) && !String.valueOf(statut).equals(existing.statut())) {
       throw AppException.forbidden("La validation ou le rejet d'un dossier revient au régisseur.");
     }
-    if (!peutTrancher(actor) && !"EN_ATTENTE".equals(Db.str(existing, "statut"))) {
+    if (!peutTrancher(actor) && !"EN_ATTENTE".equals(existing.statut())) {
       throw AppException.forbidden("Ce dossier a déjà été tranché : seul le régisseur peut le modifier.");
     }
     if (!superAdmin(actor) && (input.montant() != null || input.type() != null || input.surface() != null)) {
       // Hors super administrateur, le montant est recalculé au tarif officiel du type et de la surface.
-      Type typeFinal = resolveType(input.type() != null && !input.type().isEmpty() ? input.type() : Db.str(existing, "type"));
-      montant = montantOfficiel(typeFinal, surface instanceof Number n ? n.doubleValue() : null);
+      Type typeFinal = resolveType(input.type() != null && !input.type().isEmpty() ? input.type() : existing.type());
+      montant = montantOfficiel(typeFinal, surface);
     }
-    boolean etaitRecette = recette(Db.str(existing, "statut"));
-    Object encaisseLe = existing.get("encaisseLe");
-    Object encaissePar = existing.get("encaissePar");
-    if (recette(String.valueOf(statut)) != etaitRecette) {
-      caisse.assertOuverte(etaitRecette ? Db.str(existing, "encaissePar") : actor.userId(), etaitRecette ? Db.date(existing, "encaisseLe") : Instant.now());
-      encaisseLe = etaitRecette ? null : Timestamp.from(Instant.now());
+    boolean etaitRecette = recette(existing.statut());
+    Instant encaisseLe = existing.encaisseLe();
+    String encaissePar = existing.encaissePar();
+    if (recette(statut) != etaitRecette) {
+      caisse.assertOuverte(etaitRecette ? existing.encaissePar() : actor.userId(), etaitRecette ? existing.encaisseLe() : Instant.now());
+      encaisseLe = etaitRecette ? null : Instant.now();
       encaissePar = etaitRecette ? null : actor.userId();
-    } else if (etaitRecette && ((Number) montant).doubleValue() != Db.num(existing, "montant")) {
-      caisse.assertOuverte(Db.str(existing, "encaissePar"), Db.date(existing, "encaisseLe"));
+    } else if (etaitRecette && montant != existing.montant()) {
+      caisse.assertOuverte(existing.encaissePar(), existing.encaisseLe());
     }
-    Map<String, Object> row = dossiers.modifier(id, existing.get("numero"), new UrbanismeRepository.Dossier(
-        input.type() != null && !input.type().isEmpty() ? resolveType(input.type()).id() : existing.get("type"),
-        keepOrClear(input.descriptionProvided(), input.description(), existing.get("description")), surface,
-        keepOrClear(input.localisationProvided(), input.localisation(), existing.get("localisation")),
-        keepOrClear(input.natureProvided(), input.nature(), existing.get("nature")), montant,
-        statut, input.modePaiement(), encaisseLe, encaissePar));
-    for (String key : DISPLAY) row.put(key, existing.get(key));
-    auditTrail.record(actor, "Mise à jour dossier urbanisme", "Urbanisme", "Dossier " + row.get("numero") + " mis à jour (" + row.get("statut") + ")",
-        "REJETE".equals(row.get("statut")) ? "warning" : "success");
-    return UrbanismeVues.dossier(row);
+    DossierUrbanisme dossier = dossiers.modifier(id, existing.numero(), new UrbanismeRepository.Dossier(
+        input.type() != null && !input.type().isEmpty() ? resolveType(input.type()).id() : existing.type(),
+        keepOrClear(input.descriptionProvided(), input.description(), existing.description()), surface,
+        keepOrClear(input.localisationProvided(), input.localisation(), existing.localisation()),
+        keepOrClear(input.natureProvided(), input.nature(), existing.nature()), montant,
+        statut, input.modePaiement(), encaisseLe, encaissePar)).avec(existing.demandeur(), existing.agentNom(), existing.agentPrenom());
+    auditTrail.record(actor, "Mise à jour dossier urbanisme", "Urbanisme", "Dossier " + dossier.numero() + " mis à jour (" + dossier.statut() + ")",
+        "REJETE".equals(dossier.statut()) ? "warning" : "success");
+    return UrbanismeVues.dossier(dossier);
   }
 
   @Transactional
   public void delete(Actor actor, String id) {
-    Map<String, Object> existing = findById(id);
+    DossierUrbanisme existing = findById(id);
     if (existing == null) throw AppException.notFound("Dossier d'urbanisme introuvable.");
-    Common.assertRecordYearOpen((int) Db.num(existing, "year"));
-    if (recette(Db.str(existing, "statut"))) throw AppException.conflict("Ce dossier est validé et compte dans les recettes : rejetez-le au lieu de le supprimer.");
+    Common.assertRecordYearOpen(existing.year() == null ? 0 : existing.year());
+    if (recette(existing.statut())) throw AppException.conflict("Ce dossier est validé et compte dans les recettes : rejetez-le au lieu de le supprimer.");
     dossiers.supprimer(id);
     auditTrail.record(actor, "Suppression dossier urbanisme", "Urbanisme",
-        "Suppression du dossier " + existing.get("numero") + " (" + existing.get("type") + ")", "warning");
+        "Suppression du dossier " + existing.numero() + " (" + existing.type() + ")", "warning");
   }
 
   public UrbanismeVues.Statistiques stats(int year) {
-    List<Map<String, Object>> rows = dossiers.pourStatistiques(year);
-    long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.get("statut"))).count();
-    long valide = rows.stream().filter(r -> "VALIDE".equals(r.get("statut"))).count();
-    long rejete = rows.stream().filter(r -> "REJETE".equals(r.get("statut"))).count();
+    List<UrbanismeRepository.Resume> rows = dossiers.pourStatistiques(year);
+    long enAttente = rows.stream().filter(r -> "EN_ATTENTE".equals(r.statut())).count();
+    long valide = rows.stream().filter(r -> "VALIDE".equals(r.statut())).count();
+    long rejete = rows.stream().filter(r -> "REJETE".equals(r.statut())).count();
     double total = 0;
     double recettes = 0;
     double montantEnAttente = 0;
     // Par type de demande et par mois (dépôts, et recettes des dossiers validés au mois de leur validation).
     Map<String, double[]> parType = new TreeMap<>();
     double[][] parMois = new double[12][3];
-    for (Map<String, Object> row : rows) {
-      double montant = Db.num(row, "montant");
-      String statut = Db.str(row, "statut");
+    for (UrbanismeRepository.Resume row : rows) {
+      double montant = row.montant();
+      String statut = row.statut();
       total += montant;
       if (recette(statut)) recettes += montant;
       if ("EN_ATTENTE".equals(statut)) montantEnAttente += montant;
-      double[] t = parType.computeIfAbsent(String.valueOf(row.get("type")), k -> new double[4]);
+      double[] t = parType.computeIfAbsent(String.valueOf(row.type()), k -> new double[4]);
       t[0]++;
       if ("VALIDE".equals(statut)) { t[1]++; t[3] += montant; }
       if ("REJETE".equals(statut)) t[2]++;
-      Instant depot = Db.date(row, "createdAt");
+      Instant depot = row.createdAt();
       if (depot != null) parMois[depot.atZone(ZoneOffset.UTC).getMonthValue() - 1][0]++;
-      Instant encaisse = Db.date(row, "encaisseLe");
+      Instant encaisse = row.encaisseLe();
       if (recette(statut)) {
         Instant quand = encaisse != null ? encaisse : depot;
         if (quand != null) {

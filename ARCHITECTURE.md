@@ -31,9 +31,10 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 - Le SQL est écrit à la main (Spring JDBC, paramètres nommés), sans JPA : le schéma appartient
   à Prisma (`database/prisma`), qui le crée et le migre. Aucune requête ne se trouve dans un
   contrôleur ni dans un service.
-- Les repositories renvoient des objets typés (`record`) quand le service raisonne sur les
-  données (montant d'un ticket, origine d'une recette), et des lignes `Map` quand elles sont
-  seulement mises en forme pour la réponse.
+- Les repositories renvoient des objets typés (`record`) : une ligne lue en base devient un
+  objet métier dans sa méthode `depuis(row)`, seul endroit où une ligne `Map` est lue. Les `Map`
+  restantes sont voulues : colonnes d'une mise à jour partielle, enveloppe des réponses
+  (`Api`), claims JWT, contenu générique d'une sauvegarde.
 - Les services renvoient des DTO typés : la forme de chaque réponse est écrite dans le code.
   Un champ facultatif porte `@JsonInclude(NON_NULL)`. Les règles de calcul sans dépendance
   (`MotoReglement`) sont isolées pour être testées seules.
@@ -42,6 +43,8 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
   l'ensemble contre une vraie base.
 - Pour une refonte, `scripts/comparer-reponses-api.mjs` compare le JSON de toutes les routes de
   lecture entre deux versions branchées sur la même base : aucune réponse ne doit changer.
+  `scripts/comparer-ecritures-api.mjs` fait de même pour une suite d'écritures (base locale
+  jetable seulement).
 
 ## Développement local
 

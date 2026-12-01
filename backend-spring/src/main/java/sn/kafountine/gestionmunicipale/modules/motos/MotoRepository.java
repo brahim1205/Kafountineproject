@@ -39,6 +39,15 @@ public class MotoRepository {
   public record Paiement(String motoId, String type, double montant, String reference, Instant datePaiement, String mois, String numeroRecu,
       String agent, int year, String agentId, String modePaiement) {}
 
+  /** Échéance d'une moto, pour les statistiques. */
+  public record Echeance(boolean enRetard, Instant prochainPaiement) {}
+
+  /** Paiement encaissé, pour les statistiques. */
+  public record Encaisse(double montant, Instant datePaiement) {}
+
+  /** Cotisation payée, pour revenir à l'échéance précédente en cas d'annulation. */
+  public record Cotisation(String id, Instant datePaiement) {}
+
   private final Db db;
 
   public MotoRepository(Db db) {
@@ -64,13 +73,14 @@ public class MotoRepository {
     return idOu("id", id) != null;
   }
 
-  public Map<String, Object> parId(String id) {
-    return db.one(SELECT_MOTO + " WHERE m.\"id\" = :id LIMIT 1", Db.params("id", id));
+  public MotoFiche parId(String id) {
+    return MotoFiche.depuis(db.one(SELECT_MOTO + " WHERE m.\"id\" = :id LIMIT 1", Db.params("id", id)));
   }
 
   /** Motos visibles de l'année, plus récentes d'abord. */
-  public List<Map<String, Object>> annee(int year) {
-    return db.list(SELECT_MOTO + " WHERE m.\"year\" = :year AND " + VISIBLE + " ORDER BY m.\"createdAt\" DESC", Db.params("year", year));
+  public List<MotoFiche> annee(int year) {
+    return db.list(SELECT_MOTO + " WHERE m.\"year\" = :year AND " + VISIBLE + " ORDER BY m.\"createdAt\" DESC", Db.params("year", year)).stream()
+        .map(MotoFiche::depuis).toList();
   }
 
   /** Filtre de la liste paginée ; `etat` vaut « retard », « ajour » ou rien. */
@@ -87,11 +97,11 @@ public class MotoRepository {
   }
 
   /** Page de motos ; les retards se lisent de l'échéance la plus dépassée à la plus récente. */
-  public List<Map<String, Object>> page(int year, String search, String etat, int limit, long offset) {
+  public List<MotoFiche> page(int year, String search, String etat, int limit, long offset) {
     MapSqlParameterSource params = Db.params("year", year, "limit", limit, "offset", offset);
     String ordre = "retard".equals(etat) ? " ORDER BY m.\"prochainPaiement\" ASC NULLS FIRST, m.\"id\" ASC"
         : " ORDER BY m.\"createdAt\" DESC, m.\"id\" DESC";
-    return db.list(SELECT_MOTO + where(search, etat, params) + ordre + " LIMIT :limit OFFSET :offset", params);
+    return db.list(SELECT_MOTO + where(search, etat, params) + ordre + " LIMIT :limit OFFSET :offset", params).stream().map(MotoFiche::depuis).toList();
   }
 
   public long compter(int year, String search, String etat) {
@@ -107,17 +117,19 @@ public class MotoRepository {
         "dernierPaiement", f.dernierPaiement(), "year", f.year());
   }
 
-  public Map<String, Object> inserer(String id, Fiche f) {
-    return db.one("INSERT INTO \"MotoRegistration\" (\"id\", " + COLONNES + ", \"createdAt\", \"updatedAt\")"
+  /** Fiche insérée, sans les noms des titulaires. */
+  public MotoFiche inserer(String id, Fiche f) {
+    return MotoFiche.depuis(db.one("INSERT INTO \"MotoRegistration\" (\"id\", " + COLONNES + ", \"createdAt\", \"updatedAt\")"
         + " VALUES (:id, :matricule, :marque, :modele, :annee, :couleur, :proprietaireId, :conducteurId, :permis, :statut, :photo, :enRetard,"
-        + " :montantPenalite, :prochainPaiement, :dernierPaiement, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *", ficheParams(id, f));
+        + " :montantPenalite, :prochainPaiement, :dernierPaiement, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *", ficheParams(id, f)));
   }
 
-  public Map<String, Object> modifier(String id, Fiche f) {
-    return db.one("UPDATE \"MotoRegistration\" SET \"matricule\" = :matricule, \"marque\" = :marque, \"modele\" = :modele, \"annee\" = :annee,"
+  /** Fiche modifiée, sans les noms des titulaires. */
+  public MotoFiche modifier(String id, Fiche f) {
+    return MotoFiche.depuis(db.one("UPDATE \"MotoRegistration\" SET \"matricule\" = :matricule, \"marque\" = :marque, \"modele\" = :modele, \"annee\" = :annee,"
         + " \"couleur\" = :couleur, \"proprietaireId\" = :proprietaireId, \"conducteurId\" = :conducteurId, \"permis\" = :permis, \"statut\" = :statut,"
         + " \"photo\" = :photo, \"enRetard\" = :enRetard, \"montantPenalite\" = :montantPenalite, \"prochainPaiement\" = :prochainPaiement,"
-        + " \"dernierPaiement\" = :dernierPaiement, \"year\" = :year, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id RETURNING *", ficheParams(id, f));
+        + " \"dernierPaiement\" = :dernierPaiement, \"year\" = :year, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id RETURNING *", ficheParams(id, f)));
   }
 
   public void tracerChangement(Changement c) {
@@ -128,13 +140,19 @@ public class MotoRepository {
         "nouveauId", c.nouveauId(), "nouveauNom", c.nouveauNom(), "motif", c.motif(), "parId", c.parId(), "parNom", c.parNom()));
   }
 
-  public List<Map<String, Object>> historique(String motoId) {
-    return db.list("SELECT * FROM \"MotoHolderChange\" WHERE \"motoId\" = :id ORDER BY \"createdAt\" DESC", Db.params("id", motoId));
+  /** Changement de titulaire tel qu'il est tracé, du plus récent au plus ancien. */
+  public record ChangementTrace(String id, String role, String ancienNom, String nouveauNom, String motif, String parNom, Instant createdAt) {}
+
+  public List<ChangementTrace> historique(String motoId) {
+    return db.list("SELECT * FROM \"MotoHolderChange\" WHERE \"motoId\" = :id ORDER BY \"createdAt\" DESC", Db.params("id", motoId)).stream()
+        .map(r -> new ChangementTrace(Db.str(r, "id"), Db.str(r, "role"), Db.str(r, "ancienNom"), Db.str(r, "nouveauNom"), Db.str(r, "motif"),
+            Db.str(r, "parNom"), Db.date(r, "createdAt")))
+        .toList();
   }
 
   /** Fiche verrouillée jusqu'à la fin de la transaction (FOR UPDATE), null si elle n'existe pas. */
-  public Map<String, Object> verrouiller(String id) {
-    return db.one("SELECT * FROM \"MotoRegistration\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id));
+  public MotoFiche verrouiller(String id) {
+    return MotoFiche.depuis(db.one("SELECT * FROM \"MotoRegistration\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id)));
   }
 
   /** Après une cotisation : la moto est à jour jusqu'à la prochaine échéance. */
@@ -162,15 +180,17 @@ public class MotoRepository {
   }
 
   /** Retard, statut et échéance des motos visibles de l'année. */
-  public List<Map<String, Object>> fichesPourStatistiques(int year) {
-    return db.list("SELECT \"enRetard\", \"statut\", \"prochainPaiement\" FROM \"MotoRegistration\" m WHERE \"year\" = :year AND " + VISIBLE, Db.params("year", year));
+  public List<Echeance> fichesPourStatistiques(int year) {
+    return db.list("SELECT \"enRetard\", \"statut\", \"prochainPaiement\" FROM \"MotoRegistration\" m WHERE \"year\" = :year AND " + VISIBLE, Db.params("year", year))
+        .stream().map(r -> new Echeance(Boolean.TRUE.equals(r.get("enRetard")), Db.date(r, "prochainPaiement"))).toList();
   }
 
   // --- Paiements ---------------------------------------------------------------------------------
 
   /** Montant et date des paiements encaissés de l'année. */
-  public List<Map<String, Object>> paiementsPayes(int year) {
-    return db.list("SELECT \"montant\", \"datePaiement\" FROM \"MotoPayment\" WHERE \"year\" = :year AND \"statut\" = 'PAYE'", Db.params("year", year));
+  public List<Encaisse> paiementsPayes(int year) {
+    return db.list("SELECT \"montant\", \"datePaiement\" FROM \"MotoPayment\" WHERE \"year\" = :year AND \"statut\" = 'PAYE'", Db.params("year", year))
+        .stream().map(r -> new Encaisse(Db.num(r, "montant"), Db.date(r, "datePaiement"))).toList();
   }
 
   public long compterPaiements(int year) {
@@ -182,7 +202,7 @@ public class MotoRepository {
   }
 
   /** Paiements de l'année avec leur moto et ses titulaires, plus récents d'abord ; tous si limit est null. */
-  public List<Map<String, Object>> paiements(int year, Integer limit, Long offset) {
+  public List<PaiementMoto> paiements(int year, Integer limit, Long offset) {
     return db.list("""
         SELECT mp.*, m."matricule", m."marque", m."modele", m."annee", m."couleur", m."proprietaireId", m."conducteurId", m."permis",
                m."statut" AS "motoStatut", m."photo", m."enRetard", m."montantPenalite", m."prochainPaiement", m."dernierPaiement",
@@ -195,30 +215,31 @@ public class MotoRepository {
         WHERE mp."year" = :year
         ORDER BY COALESCE(mp."datePaiement", mp."createdAt") DESC, mp."id" DESC
         """ + (limit == null ? "" : " LIMIT :limit OFFSET :offset"),
-        limit == null ? Db.params("year", year) : Db.params("year", year, "limit", limit, "offset", offset));
+        limit == null ? Db.params("year", year) : Db.params("year", year, "limit", limit, "offset", offset)).stream().map(PaiementMoto::avecMoto).toList();
   }
 
-  public Map<String, Object> insererPaiement(Paiement p) {
-    return db.one("""
+  /** Paiement inséré, sans sa moto. */
+  public PaiementMoto insererPaiement(Paiement p) {
+    return PaiementMoto.depuis(db.one("""
         INSERT INTO "MotoPayment" ("id", "motoId", "type", "montant", "reference", "statut", "datePaiement", "mois", "numeroRecu", "agent", "year", "agentId", "modePaiement", "createdAt", "updatedAt")
         VALUES (:id, :motoId, :type, :montant, :reference, 'PAYE', :datePaiement, :mois, :numeroRecu, :agent, :year, :agentId, :modePaiement, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *
         """, Db.params("id", Db.uuid(), "motoId", p.motoId(), "type", p.type(), "montant", p.montant(), "reference", p.reference(),
         "datePaiement", p.datePaiement(), "mois", p.mois(), "numeroRecu", p.numeroRecu(), "agent", p.agent(), "year", p.year(),
-        "agentId", p.agentId(), "modePaiement", p.modePaiement()));
+        "agentId", p.agentId(), "modePaiement", p.modePaiement())));
   }
 
   /** Paiement verrouillé jusqu'à la fin de la transaction (FOR UPDATE), null s'il n'existe pas. */
-  public Map<String, Object> verrouillerPaiement(String id) {
-    return db.one("SELECT * FROM \"MotoPayment\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id));
+  public PaiementMoto verrouillerPaiement(String id) {
+    return PaiementMoto.depuis(db.one("SELECT * FROM \"MotoPayment\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id)));
   }
 
   /** Les deux dernières cotisations payées de la moto (id, datePaiement), la plus récente d'abord. */
-  public List<Map<String, Object>> deuxDernieresCotisations(String motoId) {
+  public List<Cotisation> deuxDernieresCotisations(String motoId) {
     return db.list("""
         SELECT "id", "datePaiement" FROM "MotoPayment" WHERE "motoId" = :id AND "type" = 'COTISATION' AND "statut" = 'PAYE'
         ORDER BY COALESCE("datePaiement", "createdAt") DESC, "createdAt" DESC LIMIT 2
-        """, Db.params("id", motoId));
+        """, Db.params("id", motoId)).stream().map(r -> new Cotisation(Db.str(r, "id"), Db.date(r, "datePaiement"))).toList();
   }
 
   public void annulerPaiement(String id) {

@@ -66,12 +66,23 @@ public class BackupStore {
     return "\"" + identifier + "\"";
   }
 
-  public List<Map<String, Object>> list() {
-    return db.list("SELECT \"id\", \"filename\", \"size\", \"restoredAt\", \"createdAt\", \"updatedAt\" FROM \"BackupRecord\" ORDER BY \"createdAt\" DESC");
+  /** Sauvegarde enregistrée ; `snapshot` (le contenu JSON) n'est lu que lorsqu'on en a besoin. */
+  public record Sauvegarde(String id, String filename, Integer size, String snapshot, Instant restoredAt, Instant createdAt, Instant updatedAt) {
+    static Sauvegarde depuis(Map<String, Object> r) {
+      if (r == null) return null;
+      return new Sauvegarde(Db.str(r, "id"), Db.str(r, "filename"), r.get("size") instanceof Number n ? n.intValue() : null, Db.str(r, "snapshot"),
+          Db.date(r, "restoredAt"), Db.date(r, "createdAt"), Db.date(r, "updatedAt"));
+    }
   }
 
-  public Map<String, Object> findByFilename(String filename) {
-    return db.one("SELECT * FROM \"BackupRecord\" WHERE \"filename\" = :filename LIMIT 1", Db.params("filename", filename));
+  /** Sauvegardes, les plus récentes d'abord, sans leur contenu. */
+  public List<Sauvegarde> list() {
+    return db.list("SELECT \"id\", \"filename\", \"size\", \"restoredAt\", \"createdAt\", \"updatedAt\" FROM \"BackupRecord\" ORDER BY \"createdAt\" DESC")
+        .stream().map(Sauvegarde::depuis).toList();
+  }
+
+  public Sauvegarde findByFilename(String filename) {
+    return Sauvegarde.depuis(db.one("SELECT * FROM \"BackupRecord\" WHERE \"filename\" = :filename LIMIT 1", Db.params("filename", filename)));
   }
 
   /** Valeur d'une colonne telle que $queryRawUnsafe la rend puis JSON.stringify l'écrit. */
@@ -103,23 +114,23 @@ public class BackupStore {
     return snapshot;
   }
 
-  public Map<String, Object> create(String filename) {
+  public Sauvegarde create(String filename) {
     String text;
     try {
       text = mapper.writeValueAsString(buildSnapshot());
     } catch (JsonProcessingException e) {
       throw new IllegalStateException(e);
     }
-    return db.one("""
+    return Sauvegarde.depuis(db.one("""
         INSERT INTO "BackupRecord" ("id", "filename", "size", "snapshot", "restoredAt", "createdAt", "updatedAt")
         VALUES (:id, :filename, :size, :snapshot, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *
-        """, Db.params("id", Db.uuid(), "filename", filename, "size", text.getBytes(StandardCharsets.UTF_8).length, "snapshot", text));
+        """, Db.params("id", Db.uuid(), "filename", filename, "size", text.getBytes(StandardCharsets.UTF_8).length, "snapshot", text)));
   }
 
-  public void restore(Map<String, Object> backup) {
-    restoreSnapshot(Db.str(backup, "snapshot"));
+  public void restore(Sauvegarde backup) {
+    restoreSnapshot(backup.snapshot());
     db.update("UPDATE \"BackupRecord\" SET \"restoredAt\" = CURRENT_TIMESTAMP, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id",
-        Db.params("id", backup.get("id")));
+        Db.params("id", backup.id()));
   }
 
   @SuppressWarnings("unchecked")

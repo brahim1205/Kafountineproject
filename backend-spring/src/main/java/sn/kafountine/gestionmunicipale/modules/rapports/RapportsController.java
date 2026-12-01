@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Year;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -22,9 +21,6 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 @RestController
 @RequestMapping("/api/v1/exports")
 public class RapportsController {
-  private static final String[][] OPTIONAL_RECEIPT = {{"agent", "120"}, {"telephone", "20"}, {"nin", "40"}, {"adresse", "255"}, {"reference", "120"},
-      {"categorie", "160"}, {"service", "160"}, {"quantite", "40"}, {"unite", "80"}, {"tarifUnitaire", "80"}, {"modePaiement", "80"}, {"statut", "80"},
-      {"localisation", "255"}, {"nature", "160"}, {"description", "500"}};
   private final RapportService service;
 
   public RapportsController(RapportService service) {
@@ -42,16 +38,17 @@ public class RapportsController {
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "QUAI_PECHE", "REGISSEUR"})
   public ResponseEntity<byte[]> receipt(@Body JsonNode body) {
     Input input = Input.body(body);
-    Map<String, Object> values = new LinkedHashMap<>();
-    values.put("ticketNumber", input.str("ticketNumber").trimmed(1, 120, "Numéro requis").required());
-    values.put("date", input.str("date").trimmed(1, 80, "Date requise").required());
-    values.put("time", input.str("time").trimmed(1, 20, "Heure requise").required());
-    values.put("contributor", input.str("contributor").trimmed(1, 160, "Contribuable requis").required());
-    values.put("type", input.str("type").trimmed(1, 160, "Type requis").required());
-    values.put("amount", input.num("amount").positive("Valeur positive requise").required());
-    for (String[] field : OPTIONAL_RECEIPT) values.put(field[0], input.str(field[0]).max(Integer.parseInt(field[1])).optional());
+    RapportService.Recu recu = new RapportService.Recu(input.str("ticketNumber").trimmed(1, 120, "Numéro requis").required(),
+        input.str("date").trimmed(1, 80, "Date requise").required(), input.str("time").trimmed(1, 20, "Heure requise").required(),
+        input.str("contributor").trimmed(1, 160, "Contribuable requis").required(), input.str("type").trimmed(1, 160, "Type requis").required(),
+        input.num("amount").positive("Valeur positive requise").required(), input.str("agent").max(120).optional(),
+        input.str("telephone").max(20).optional(), input.str("nin").max(40).optional(), input.str("adresse").max(255).optional(),
+        input.str("reference").max(120).optional(), input.str("categorie").max(160).optional(), input.str("service").max(160).optional(),
+        input.str("quantite").max(40).optional(), input.str("unite").max(80).optional(), input.str("tarifUnitaire").max(80).optional(),
+        input.str("modePaiement").max(80).optional(), input.str("statut").max(80).optional(), input.str("localisation").max(255).optional(),
+        input.str("nature").max(160).optional(), input.str("description").max(500).optional());
     input.check();
-    return pdf(service.receipt(RequestContext.actor(), values));
+    return pdf(service.receipt(RequestContext.actor(), recu));
   }
 
   @PostMapping("/report.pdf")
@@ -63,21 +60,18 @@ public class RapportsController {
     Double taux = input.num("tauxRecouvrement").min(0, "Valeur positive ou nulle requise").required();
     Double transactions = input.num("totalTransactions").integer().min(0).required();
     Double contribuables = input.num("totalContribuables").integer().min(0).required();
-    List<Map<String, Object>> modules = input.array("modules", 50, item -> {
-      Map<String, Object> module = new LinkedHashMap<>();
-      module.put("name", item.str("name").trimmed(1, 120, "Module invalide").required());
-      module.put("amount", item.num("amount").min(0, "Valeur positive ou nulle requise").required());
-      module.put("evolution", item.num("evolution").optional());
-      return module;
-    });
-    List<Map<String, Object>> top = input.array("topContribuables", 100, item -> {
-      Map<String, Object> entry = new LinkedHashMap<>();
-      entry.put("name", item.str("name").trimmed(1, 160, "Contribuable invalide").required());
-      entry.put("amount", item.num("amount").min(0, "Valeur positive ou nulle requise").required());
-      return entry;
-    });
+    List<RapportService.Module> modules = input.array("modules", 50, item -> new RapportService.Module(
+        item.str("name").trimmed(1, 120, "Module invalide").required(), montant(item.num("amount").min(0, "Valeur positive ou nulle requise").required()),
+        item.num("evolution").optional()));
+    List<RapportService.Contribuable> top = input.array("topContribuables", 100, item -> new RapportService.Contribuable(
+        item.str("name").trimmed(1, 160, "Contribuable invalide").required(), montant(item.num("amount").min(0, "Valeur positive ou nulle requise").required())));
     input.check();
     return pdf(service.report(RequestContext.actor(), new RapportService.ReportInput(year.intValue(), total, taux, transactions, contribuables, modules, top)));
+  }
+
+  /** Montant validé ; absent (champ en erreur, la requête sera refusée par input.check()) il vaut 0. */
+  private static double montant(Double value) {
+    return value == null ? 0 : value;
   }
 
   /** Sans schéma côté Node : Number(year) || année en cours. */

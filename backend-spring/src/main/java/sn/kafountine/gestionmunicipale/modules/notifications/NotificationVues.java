@@ -1,8 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.notifications;
 
-import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API des notifications et des années : DTO typés. */
 public final class NotificationVues {
@@ -14,9 +12,8 @@ public final class NotificationVues {
   public record Annee(int annee, boolean estActive) {}
 
   /** Notification ; celles adressées à tous portent l'utilisateur « system ». */
-  public static Notification notification(Map<String, Object> row) {
-    return new Notification(row.get("id"), row.get("userId") == null || row.get("userId").toString().isEmpty() ? "system" : row.get("userId"),
-        row.get("type"), row.get("titre"), row.get("message"), row.get("montant") == null ? null : Db.num(row, "montant"), row.get("contribuable"),
-        row.get("agent"), row.get("lu"), JacksonConfig.iso(Db.date(row, "createdAt")));
+  public static Notification notification(NotificationRepository.Notification n) {
+    return new Notification(n.id(), n.userId() == null || n.userId().isEmpty() ? "system" : n.userId(), n.type(), n.titre(), n.message(), n.montant(),
+        n.contribuable(), n.agent(), n.lu(), JacksonConfig.iso(n.createdAt()));
   }
 }

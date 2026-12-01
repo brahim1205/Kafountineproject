@@ -16,7 +16,6 @@ import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.pdf.SimplePdf;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
 /** Reçus et rapport annuel en PDF, journal consolidé (RapportService et PrismaLedgerSource côté Node). */
@@ -26,10 +25,6 @@ public class RapportService {
 
   public record Pdf(String filename, byte[] content) {}
 
-  private static final String[][] RECEIPT_FIELDS = {{"Agent collecteur", "agent"}, {"Telephone", "telephone"}, {"NIN", "nin"}, {"Adresse", "adresse"},
-      {"Reference", "reference"}, {"Categorie", "categorie"}, {"Service", "service"}, {"Quantite", "quantite"}, {"Unite", "unite"},
-      {"Tarif unitaire", "tarifUnitaire"}, {"Mode de paiement", "modePaiement"}, {"Statut", "statut"}, {"Localisation", "localisation"},
-      {"Nature", "nature"}, {"Description", "description"}};
   private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH).withZone(ZoneId.systemDefault());
   private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault());
 
@@ -43,17 +38,17 @@ public class RapportService {
 
   // --- Journal consolidé -------------------------------------------------------------------------
 
-  private static String fullName(Map<String, Object> person) {
+  private static String fullName(RapportRepository.Personne person) {
     if (person == null) return "";
-    return (nz(person.get("prenom")) + " " + nz(person.get("nom"))).strip();
+    return (nz(person.prenom()) + " " + nz(person.nom())).strip();
   }
 
-  private static String nz(Object value) {
-    return value == null ? "" : value.toString();
+  private static String nz(String value) {
+    return value == null ? "" : value;
   }
 
-  private static String orElse(Object value, String fallback) {
-    return value == null || value.toString().isEmpty() ? fallback : value.toString();
+  private static String orElse(String value, String fallback) {
+    return value == null || value.isEmpty() ? fallback : value;
   }
 
   /** -Number(montant) : une dépense nulle reste 0 (JSON.stringify(-0) vaut « 0 »). */
@@ -61,65 +56,58 @@ public class RapportService {
     return value == 0 ? 0 : -value;
   }
 
-  private Map<String, Map<String, Object>> byId(String table, List<Map<String, Object>> rows, String key) {
-    return lignes.parId(table, rows.stream().map(r -> Db.str(r, key)).filter(id -> id != null).distinct().toList());
-  }
-
-  private List<Map<String, Object>> rows(String table, int year) {
-    return lignes.annee(table, year);
+  private static <T> List<String> ids(List<T> items, Function<T, String> id) {
+    return items.stream().map(id).filter(v -> v != null).distinct().toList();
   }
 
   public List<Entry> entriesForYear(int year) {
     List<Entry> entries = new ArrayList<>();
-    List<Map<String, Object>> transactions = rows("Transaction", year);
-    Map<String, Map<String, Object>> contribuables = byId("Contribuable", transactions, "contribuableId");
-    for (Map<String, Object> t : transactions) {
-      entries.add(new Entry(Db.str(t, "id"), Db.date(t, "date") != null ? Db.date(t, "date") : Db.date(t, "createdAt"),
-          orElse(fullName(contribuables.get(Db.str(t, "contribuableId"))), "Inconnu"), "Recette (" + t.get("categorie") + ")", Db.num(t, "montant"),
-          orElse(t.get("service"), "Paiement taxe"), "recettes"));
+    List<RapportRepository.Ticket> transactions = lignes.tickets(year);
+    Map<String, RapportRepository.Personne> contribuables = lignes.contribuables(ids(transactions, RapportRepository.Ticket::contribuableId));
+    for (RapportRepository.Ticket t : transactions) {
+      entries.add(new Entry(t.id(), t.date(), orElse(fullName(contribuables.get(t.contribuableId())), "Inconnu"), "Recette (" + t.categorie() + ")",
+          t.montant(), orElse(t.service(), "Paiement taxe"), "recettes"));
     }
-    List<Map<String, Object>> etatCivil = rows("EtatCivilRequest", year);
-    contribuables = byId("Contribuable", etatCivil, "contribuableId");
-    for (Map<String, Object> e : etatCivil) {
-      entries.add(new Entry(Db.str(e, "id"), Db.date(e, "createdAt"), orElse(fullName(contribuables.get(Db.str(e, "contribuableId"))), "Inconnu"),
-          "Etat Civil", Db.num(e, "montant"), orElse(e.get("typeDocument"), "Document civil"), "etat-civil"));
+    List<RapportRepository.Demande> etatCivil = lignes.demandesEtatCivil(year);
+    contribuables = lignes.contribuables(ids(etatCivil, RapportRepository.Demande::contribuableId));
+    for (RapportRepository.Demande e : etatCivil) {
+      entries.add(new Entry(e.id(), e.date(), orElse(fullName(contribuables.get(e.contribuableId())), "Inconnu"), "Etat Civil", e.montant(),
+          orElse(e.libelle(), "Document civil"), "etat-civil"));
     }
-    List<Map<String, Object>> urbanisme = rows("UrbanismeCase", year);
-    contribuables = byId("Contribuable", urbanisme, "contribuableId");
-    for (Map<String, Object> u : urbanisme) {
-      entries.add(new Entry(Db.str(u, "id"), Db.date(u, "createdAt"), orElse(fullName(contribuables.get(Db.str(u, "contribuableId"))), "Inconnu"),
-          "Urbanisme", Db.num(u, "montant"), orElse(u.get("type"), "Permis"), "urbanisme"));
+    List<RapportRepository.Demande> urbanisme = lignes.dossiersUrbanisme(year);
+    contribuables = lignes.contribuables(ids(urbanisme, RapportRepository.Demande::contribuableId));
+    for (RapportRepository.Demande u : urbanisme) {
+      entries.add(new Entry(u.id(), u.date(), orElse(fullName(contribuables.get(u.contribuableId())), "Inconnu"), "Urbanisme", u.montant(),
+          orElse(u.libelle(), "Permis"), "urbanisme"));
     }
-    List<Map<String, Object>> market = rows("MarketPayment", year);
-    Map<String, Map<String, Object>> places = byId("MarketPlace", market, "placeId");
-    Map<String, Map<String, Object>> occupants = byId("Contribuable", new ArrayList<>(places.values()), "occupantId");
-    for (Map<String, Object> m : market) {
-      Map<String, Object> place = places.get(Db.str(m, "placeId"));
-      Map<String, Object> occupant = place == null ? null : occupants.get(Db.str(place, "occupantId"));
-      entries.add(new Entry(Db.str(m, "id"), Db.date(m, "datePaiement") != null ? Db.date(m, "datePaiement") : Db.date(m, "createdAt"),
-          occupant != null ? fullName(occupant) : "Occupant inconnu", "Marché", Db.num(m, "montant"),
-          "Place " + orElse(place == null ? null : place.get("numeroPlace"), "-"), "marche"));
+    List<RapportRepository.Paiement> market = lignes.paiementsMarche(year);
+    Map<String, RapportRepository.Place> places = lignes.places(ids(market, RapportRepository.Paiement::lien));
+    Map<String, RapportRepository.Personne> occupants = lignes.contribuables(ids(new ArrayList<>(places.values()), RapportRepository.Place::occupantId));
+    for (RapportRepository.Paiement m : market) {
+      RapportRepository.Place place = places.get(m.lien());
+      RapportRepository.Personne occupant = place == null ? null : occupants.get(place.occupantId());
+      entries.add(new Entry(m.id(), m.date(), occupant != null ? fullName(occupant) : "Occupant inconnu", "Marché", m.montant(),
+          "Place " + orElse(place == null ? null : place.numeroPlace(), "-"), "marche"));
     }
-    List<Map<String, Object>> motos = rows("MotoPayment", year);
-    Map<String, Map<String, Object>> registrations = byId("MotoRegistration", motos, "motoId");
-    Map<String, Map<String, Object>> owners = byId("Contribuable", new ArrayList<>(registrations.values()), "proprietaireId");
-    for (Map<String, Object> m : motos) {
-      Map<String, Object> moto = registrations.get(Db.str(m, "motoId"));
-      Map<String, Object> owner = moto == null ? null : owners.get(Db.str(moto, "proprietaireId"));
-      entries.add(new Entry(Db.str(m, "id"), Db.date(m, "datePaiement") != null ? Db.date(m, "datePaiement") : Db.date(m, "createdAt"),
-          owner != null ? fullName(owner) : "Propriétaire inconnu", "Motos", Db.num(m, "montant"),
-          "Imm. " + orElse(moto == null ? null : moto.get("matricule"), "-"), "motos"));
+    List<RapportRepository.Paiement> motos = lignes.paiementsMotos(year);
+    Map<String, RapportRepository.Moto> registrations = lignes.motos(ids(motos, RapportRepository.Paiement::lien));
+    Map<String, RapportRepository.Personne> owners = lignes.contribuables(ids(new ArrayList<>(registrations.values()), RapportRepository.Moto::proprietaireId));
+    for (RapportRepository.Paiement m : motos) {
+      RapportRepository.Moto moto = registrations.get(m.lien());
+      RapportRepository.Personne owner = moto == null ? null : owners.get(moto.proprietaireId());
+      entries.add(new Entry(m.id(), m.date(), owner != null ? fullName(owner) : "Propriétaire inconnu", "Motos", m.montant(),
+          "Imm. " + orElse(moto == null ? null : moto.matricule(), "-"), "motos"));
     }
-    for (Map<String, Object> b : rows("BudgetRequest", year)) {
-      entries.add(new Entry(Db.str(b, "id"), Db.date(b, "createdAt"), orElse(b.get("service"), "Mairie"), "Dépense", negative(Db.num(b, "montant")),
-          orElse(b.get("motif"), orElse(b.get("description"), "Dépense budget")), "budget"));
+    for (RapportRepository.DemandeBudget b : lignes.demandesBudget(year)) {
+      entries.add(new Entry(b.id(), b.date(), orElse(b.service(), "Mairie"), "Dépense", negative(b.montant()),
+          orElse(b.motif(), orElse(b.description(), "Dépense budget")), "budget"));
     }
-    for (Map<String, Object> f : rows("TrainingProgram", year)) {
-      entries.add(new Entry(Db.str(f, "id"), Db.date(f, "createdAt"), orElse(f.get("responsable"), "Mairie"), "Formation", negative(Db.num(f, "budget")),
-          orElse(f.get("domaine"), "Prog. Formation"), "formations"));
+    for (RapportRepository.Formation f : lignes.formations(year)) {
+      entries.add(new Entry(f.id(), f.date(), orElse(f.responsable(), "Mairie"), "Formation", negative(f.budget()),
+          orElse(f.domaine(), "Prog. Formation"), "formations"));
     }
-    for (Map<String, Object> j : rows("YouthProfile", year)) {
-      entries.add(new Entry(Db.str(j, "id"), Db.date(j, "createdAt"), fullName(j), "Activité (Jeunesse)", 0, "Inscription jeune", "jeunesse"));
+    for (RapportRepository.Jeune j : lignes.jeunes(year)) {
+      entries.add(new Entry(j.id(), j.date(), fullName(j.personne()), "Activité (Jeunesse)", 0, "Inscription jeune", "jeunesse"));
     }
     return entries;
   }
@@ -136,8 +124,8 @@ public class RapportService {
 
   // --- PDF ---------------------------------------------------------------------------------------
 
-  private static String display(Object value) {
-    String text = value == null ? "" : value.toString().strip();
+  private static String display(String value) {
+    String text = value == null ? "" : value.strip();
     return text.isEmpty() ? "-" : text;
   }
 
@@ -177,42 +165,52 @@ public class RapportService {
     return sections;
   }
 
-  public Pdf receipt(Actor actor, Map<String, Object> input) {
-    String ticketNumber = nz(input.get("ticketNumber")).strip();
-    String contributor = nz(input.get("contributor")).strip();
-    String type = nz(input.get("type")).strip();
-    double amount = input.get("amount") instanceof Number n ? n.doubleValue() : 0;
+  /** Contenu d'un reçu ; les champs facultatifs absents s'affichent « - ». */
+  public record Recu(String ticketNumber, String date, String time, String contributor, String type, Double amount, String agent, String telephone,
+      String nin, String adresse, String reference, String categorie, String service, String quantite, String unite, String tarifUnitaire,
+      String modePaiement, String statut, String localisation, String nature, String description) {}
+
+  public Pdf receipt(Actor actor, Recu input) {
+    String ticketNumber = nz(input.ticketNumber()).strip();
+    String contributor = nz(input.contributor()).strip();
+    String type = nz(input.type()).strip();
+    double amount = input.amount() == null ? 0 : input.amount();
     if (ticketNumber.isEmpty() || contributor.isEmpty() || type.isEmpty() || !Double.isFinite(amount) || amount <= 0) {
       throw AppException.validation("Les informations du reçu sont incomplètes.");
     }
     List<String> lines = new ArrayList<>(List.of("Commune de Kafountine", "Region de Ziguinchor - Departement de Bignona", "",
-        "Numero de recu: " + ticketNumber, "Date: " + display(input.get("date")), "Heure: " + display(input.get("time")),
+        "Numero de recu: " + ticketNumber, "Date: " + display(input.date()), "Heure: " + display(input.time()),
         "Contribuable: " + contributor, "Type de paiement: " + type, "Montant: " + Js.localeFr(amount) + " FCFA"));
-    for (String[] field : RECEIPT_FIELDS) lines.add(field[0] + ": " + display(input.get(field[1])));
+    String[][] details = {{"Agent collecteur", input.agent()}, {"Telephone", input.telephone()}, {"NIN", input.nin()}, {"Adresse", input.adresse()},
+        {"Reference", input.reference()}, {"Categorie", input.categorie()}, {"Service", input.service()}, {"Quantite", input.quantite()},
+        {"Unite", input.unite()}, {"Tarif unitaire", input.tarifUnitaire()}, {"Mode de paiement", input.modePaiement()}, {"Statut", input.statut()},
+        {"Localisation", input.localisation()}, {"Nature", input.nature()}, {"Description", input.description()}};
+    for (String[] field : details) lines.add(field[0] + ": " + display(field[1]));
     byte[] pdf = SimplePdf.build("Recu " + ticketNumber, List.of(new SimplePdf.Section(null, lines)));
     auditTrail.record(actor, "Export PDF reçu", "recettes", "Export du reçu " + ticketNumber);
     return new Pdf("recu-" + ticketNumber + ".pdf", pdf);
   }
 
-  public record ReportInput(int year, double total, double tauxRecouvrement, double totalTransactions, double totalContribuables,
-      List<Map<String, Object>> modules, List<Map<String, Object>> topContribuables) {}
+  /** Recette d'un module dans la synthèse du rapport ; `evolution` en pourcentage, facultative. */
+  public record Module(String name, double amount, Double evolution) {}
 
-  private static double number(Object value) {
-    return value instanceof Number n ? n.doubleValue() : 0;
-  }
+  public record Contribuable(String name, double amount) {}
+
+  public record ReportInput(int year, double total, double tauxRecouvrement, double totalTransactions, double totalContribuables,
+      List<Module> modules, List<Contribuable> topContribuables) {}
 
   public Pdf report(Actor actor, ReportInput input) {
     int year = input.year();
     if (year < 2000 || year > 2100) throw AppException.validation("Année de rapport invalide.");
     List<Entry> entries = new ArrayList<>(entriesForYear(year));
     entries.sort(Comparator.comparing(Entry::date));
-    Function<Map<String, Object>, String> module = item -> orElse(item.get("name"), "Module") + ": " + Js.localeFr(number(item.get("amount")))
-        + " FCFA | Evolution: " + Js.num(number(item.get("evolution"))) + "%";
+    Function<Module, String> module = item -> orElse(item.name(), "Module") + ": " + Js.localeFr(item.amount())
+        + " FCFA | Evolution: " + Js.num(item.evolution() == null ? 0 : item.evolution()) + "%";
     List<String> modules = input.modules().isEmpty() ? List.of("Aucune donnée module disponible.") : input.modules().stream().map(module).toList();
     List<String> top = new ArrayList<>();
     for (int i = 0; i < input.topContribuables().size(); i++) {
-      Map<String, Object> item = input.topContribuables().get(i);
-      top.add("#" + (i + 1) + " " + orElse(item.get("name"), "-") + ": " + Js.localeFr(number(item.get("amount"))) + " FCFA");
+      Contribuable item = input.topContribuables().get(i);
+      top.add("#" + (i + 1) + " " + orElse(item.name(), "-") + ": " + Js.localeFr(item.amount()) + " FCFA");
     }
     if (top.isEmpty()) top.add("Aucun contribuable à afficher.");
     List<SimplePdf.Section> sections = new ArrayList<>();

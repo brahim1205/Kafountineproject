@@ -1,10 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.parametres;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import java.time.Instant;
-import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API des paramètres : DTO typés et leur construction à partir des lignes du repository. */
 public final class ParametresVues {
@@ -19,23 +16,19 @@ public final class ParametresVues {
   /** Sauvegarde enregistrée : son contenu n'est pas renvoyé dans la liste. */
   public record Sauvegarde(Object filename, Object size, String createdAt, String restoredAt) {}
 
-  private static Object present(Map<String, Object> row, String key) {
-    String value = Db.str(row, key);
-    return value != null && !value.isEmpty() ? row.get(key) : null;
+  private static String present(String value) {
+    return value != null && !value.isEmpty() ? value : null;
   }
 
-  public static Tarif tarif(Map<String, Object> row) {
-    return new Tarif(row.get("id"), row.get("categorie"), row.get("nom"), Db.num(row, "montant"), row.get("unite"), present(row, "description"),
-        row.get("actif"));
+  public static Tarif tarif(ParametresRepository.TarifOfficiel t) {
+    return new Tarif(t.id(), t.categorie(), t.nom(), t.montant(), t.unite(), present(t.description()), t.actif());
   }
 
-  public static Penalite penalite(Map<String, Object> row) {
-    return new Penalite(row.get("id"), row.get("type"), present(row, "description"), Db.num(row, "montant"), row.get("delai"), row.get("actif"));
+  public static Penalite penalite(ParametresRepository.PenaliteBareme p) {
+    return new Penalite(p.id(), p.type(), present(p.description()), p.montant(), p.delai(), p.actif());
   }
 
-  public static Sauvegarde sauvegarde(Map<String, Object> row) {
-    Instant restored = Db.date(row, "restoredAt");
-    return new Sauvegarde(row.get("filename"), row.get("size"), JacksonConfig.iso(Db.date(row, "createdAt")),
-        restored == null ? null : JacksonConfig.iso(restored));
+  public static Sauvegarde sauvegarde(BackupStore.Sauvegarde s) {
+    return new Sauvegarde(s.filename(), s.size(), JacksonConfig.iso(s.createdAt()), s.restoredAt() == null ? null : JacksonConfig.iso(s.restoredAt()));
   }
 }

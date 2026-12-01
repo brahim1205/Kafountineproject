@@ -6,16 +6,16 @@ import java.util.List;
 public final class DashboardVues {
   private DashboardVues() {}
 
-  public record Personne(Object id, Object nom, Object prenom, Object nin, Object telephone) {}
+  public record Personne(String id, String nom, String prenom, String nin, String telephone) {}
 
-  public record Agent(Object nom, Object prenom) {}
+  public record Agent(String nom, String prenom) {}
 
-  public record TicketRecent(Object id, Object numero, double montant, Object categorie, Object service, Object statut, String createdAt,
+  public record TicketRecent(String id, String numero, double montant, String categorie, String service, String statut, String createdAt,
       Personne contribuable, Agent agent) {}
 
   public record Alerte(String message, String type, String timestamp) {}
 
-  public record Source(Object source, double montant, long nombre) {}
+  public record Source(String source, double montant, long nombre) {}
 
   public record Categorie(String categorie, int nombre, double montant) {}
 
@@ -43,5 +43,5 @@ public final class DashboardVues {
       List<Source> recettesParSource, List<Categorie> categories, List<TicketRecent> transactionsRecentes, List<MeilleurAgent> topAgents,
       List<Jour> evolutionSemaine, List<Mois> evolutionMensuelle) {}
 
-  public record MeilleurContribuable(Object id, Object prenom, Object nom, double montantTotal) {}
+  public record MeilleurContribuable(String id, String prenom, String nom, double montantTotal) {}
 }

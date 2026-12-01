@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.verification;
 
+import java.time.Instant;
 import java.util.Map;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
@@ -38,7 +39,11 @@ public class VerificationRepository {
   }
 
   /** Reçu portant ce numéro (sans tenir compte de la casse) : numero, source, objet, montant, d, etat ; null si aucun. */
-  public Map<String, Object> recu(String numero) {
-    return db.one(RECUS, Db.params("numero", numero));
+  public record Recu(String numero, String source, String objet, double montant, Instant date, String etat) {}
+
+  public Recu recu(String numero) {
+    Map<String, Object> r = db.one(RECUS, Db.params("numero", numero));
+    return r == null ? null
+        : new Recu(Db.str(r, "numero"), Db.str(r, "source"), Db.str(r, "objet"), Db.num(r, "montant"), Db.date(r, "d"), Db.str(r, "etat"));
   }
 }

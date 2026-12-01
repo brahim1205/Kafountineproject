@@ -2,8 +2,6 @@ package sn.kafountine.gestionmunicipale.modules.contribuables;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -71,43 +69,46 @@ public class ContribuablesController {
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "ETAT_CIVIL", "REGISSEUR", "QUAI_PECHE"})
   public ResponseEntity<Map<String, Object>> create(@Body JsonNode body) {
     Input input = Input.body(body);
-    Map<String, Object> data = new LinkedHashMap<>();
     // Facultatif : tout le monde n'a pas de CNI (un enfant qui retire un extrait, par exemple).
-    data.put("nin", input.str("nin").max(30).optional());
-    data.put("nom", input.str("nom").trimmed(1, 100, "Nom requis").required());
-    data.put("prenom", input.str("prenom").trimmed(1, 100, "Prénom requis").required());
-    data.put("dateNaiss", input.str("dateNaiss").trimmed(1, 50, "Date de naissance requise").required());
-    data.put("lieuNaiss", input.str("lieuNaiss").trimmed(1, 100, "Lieu de naissance requis").required());
-    data.put("adresse", input.str("adresse").trimmed(1, 255, "Adresse requise").required());
-    data.put("telephone", input.str("telephone").trimmed(1, 20, "Téléphone requis").required());
-    data.put("email", email(input));
-    data.put("profession", input.str("profession").max(100).optional());
-    data.put("typeContribuable", type(input));
-    data.put("zone", input.str("zone").max(100).optional());
+    String nin = input.str("nin").max(30).optional();
+    String nom = input.str("nom").trimmed(1, 100, "Nom requis").required();
+    String prenom = input.str("prenom").trimmed(1, 100, "Prénom requis").required();
+    String dateNaiss = input.str("dateNaiss").trimmed(1, 50, "Date de naissance requise").required();
+    String lieuNaiss = input.str("lieuNaiss").trimmed(1, 100, "Lieu de naissance requis").required();
+    String adresse = input.str("adresse").trimmed(1, 255, "Adresse requise").required();
+    String telephone = input.str("telephone").trimmed(1, 20, "Téléphone requis").required();
+    String email = email(input);
+    String profession = input.str("profession").max(100).optional();
+    String typeContribuable = type(input);
+    String zone = input.str("zone").max(100).optional();
     Double montant = input.num("montantImpot").min(0).optional();
-    // Le contrôleur Node ignore un montant nul (0 → valeur par défaut, soit 0).
-    data.put("montantImpot", montant == null || montant == 0 ? null : montant);
-    data.put("isActive", input.bool("isActive").optional());
+    Boolean isActive = input.bool("isActive").optional();
     input.check();
-    return Api.created(service.create(data));
+    // Le contrôleur Node ignore un montant nul (0 → valeur par défaut, soit 0).
+    return Api.created(service.create(new ContribuableInput(nin, nom, prenom, dateNaiss, lieuNaiss, adresse, telephone, email, profession,
+        typeContribuable, zone, montant == null || montant == 0 ? null : montant, isActive)));
   }
 
   @PutMapping("/{id}")
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "ETAT_CIVIL", "REGISSEUR"})
   public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode body) {
     Input input = Input.body(body);
-    Map<String, Object> data = new LinkedHashMap<>();
-    for (Map.Entry<String, Integer> field : List.of(Map.entry("nin", 30), Map.entry("nom", 100), Map.entry("prenom", 100),
-        Map.entry("dateNaiss", 50), Map.entry("lieuNaiss", 100), Map.entry("adresse", 255), Map.entry("telephone", 20),
-        Map.entry("profession", 100), Map.entry("zone", 100))) {
-      data.put(field.getKey(), input.str(field.getKey()).max(field.getValue()).optional());
-    }
-    data.put("email", email(input));
-    data.put("typeContribuable", type(input));
-    data.put("montantImpot", input.num("montantImpot").min(0).optional());
-    data.put("isActive", input.bool("isActive").optional());
+    String nin = input.str("nin").max(30).optional();
+    String nom = input.str("nom").max(100).optional();
+    String prenom = input.str("prenom").max(100).optional();
+    String dateNaiss = input.str("dateNaiss").max(50).optional();
+    String lieuNaiss = input.str("lieuNaiss").max(100).optional();
+    String adresse = input.str("adresse").max(255).optional();
+    String telephone = input.str("telephone").max(20).optional();
+    String profession = input.str("profession").max(100).optional();
+    String zone = input.str("zone").max(100).optional();
+    String email = email(input);
+    String typeContribuable = type(input);
+    Double montantImpot = input.num("montantImpot").min(0).optional();
+    Boolean isActive = input.bool("isActive").optional();
     input.check();
-    return Api.ok(service.update(id, data));
+    return Api.ok(service.update(id, new ContribuableInput(nin, nom, prenom, dateNaiss, lieuNaiss, adresse, telephone, email, profession,
+        typeContribuable, zone, montantImpot, isActive)));
   }
 
   @DeleteMapping("/{id}")

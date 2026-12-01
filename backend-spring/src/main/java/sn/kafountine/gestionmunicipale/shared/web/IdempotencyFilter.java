@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,7 +13,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingResponseWrapper;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Cookies;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 
 /**
@@ -86,8 +84,8 @@ public class IdempotencyFilter {
       }
 
       private void replay(String key, HttpServletResponse response) throws IOException {
-        Map<String, Object> row = cles.reponse(key);
-        int status = row == null ? 0 : ((Number) row.get("status")).intValue();
+        IdempotencyRepository.Reponse row = cles.reponse(key);
+        int status = row == null ? 0 : row.status();
         response.setCharacterEncoding("UTF-8");
         if (status == 0) {
           response.setStatus(409);
@@ -96,8 +94,8 @@ public class IdempotencyFilter {
           return;
         }
         response.setStatus(status);
-        response.setContentType(Db.str(row, "contentType"));
-        response.getWriter().write(Db.str(row, "body"));
+        response.setContentType(row.contentType());
+        response.getWriter().write(row.body());
       }
     };
     FilterRegistrationBean<OncePerRequestFilter> registration = new FilterRegistrationBean<>(filter);

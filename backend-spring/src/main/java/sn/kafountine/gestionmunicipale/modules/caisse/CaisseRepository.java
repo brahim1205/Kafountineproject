@@ -1,6 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.caisse;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -63,6 +64,15 @@ public class CaisseRepository {
       FROM "CashClosure" c INNER JOIN "User" u ON u."id" = c."agentId"
       """;
 
+  /** Encaissement d'une journée, tous modules confondus. */
+  public record Encaissement(String source, String numero, String libelle, double montant, String mode, Instant date) {}
+
+  /** Total encaissé par un agent dans la journée. */
+  public record TotalAgent(String agentId, String agent, double montant, Integer nombre) {}
+
+  /** Recettes d'un agent pour un module sur une période. */
+  public record RecetteModule(String agentId, String agent, String role, String module, double montant, long nombre) {}
+
   public record NouvelleCloture(String id, LocalDate jour, String agentId, double attendu, double compte, double ecart, Object nombre,
       String observations, String par) {}
 
@@ -83,20 +93,22 @@ public class CaisseRepository {
   }
 
   /** Clôture d'un agent pour un jour, avec le nom de l'agent ; null si la caisse est ouverte. */
-  public Map<String, Object> cloture(String agentId, LocalDate jour) {
-    return db.one(SELECT_CLOTURE + " WHERE c.\"agentId\" = :agentId AND c.\"jour\" = CAST(:jour AS date)",
-        Db.params("agentId", agentId, "jour", jour.toString()));
+  public ClotureCaisse cloture(String agentId, LocalDate jour) {
+    return ClotureCaisse.depuis(db.one(SELECT_CLOTURE + " WHERE c.\"agentId\" = :agentId AND c.\"jour\" = CAST(:jour AS date)",
+        Db.params("agentId", agentId, "jour", jour.toString())));
   }
 
-  public Map<String, Object> clotureParId(String id) {
-    return db.one(SELECT_CLOTURE + " WHERE c.\"id\" = :id", Db.params("id", id));
+  public ClotureCaisse clotureParId(String id) {
+    return ClotureCaisse.depuis(db.one(SELECT_CLOTURE + " WHERE c.\"id\" = :id", Db.params("id", id)));
   }
 
   /** Encaissements d'un agent sur une journée, du plus ancien au plus récent. */
-  public List<Map<String, Object>> encaissements(String agentId, LocalDate jour, boolean sansEtatCivil) {
+  public List<Encaissement> encaissements(String agentId, LocalDate jour, boolean sansEtatCivil) {
     return db.list(ENCAISSEMENTS + " SELECT * FROM encaissements WHERE d >= CAST(:debut AS timestamp) AND d < CAST(:fin AS timestamp)"
         + " AND \"agentId\" = :agentId" + (sansEtatCivil ? " AND source <> 'État civil'" : "") + " ORDER BY d ASC",
-        periode(jour, jour.plusDays(1)).addValue("agentId", agentId));
+        periode(jour, jour.plusDays(1)).addValue("agentId", agentId)).stream()
+        .map(r -> new Encaissement(Db.str(r, "source"), Db.str(r, "numero"), Db.str(r, "libelle"), Db.num(r, "montant"), Db.str(r, "mode"), Db.date(r, "d")))
+        .toList();
   }
 
   /** Prénom et nom de l'agent, absent s'il n'existe pas. */
@@ -107,28 +119,33 @@ public class CaisseRepository {
   }
 
   /** Total et nombre d'encaissements de la journée, par agent, du plus gros total au plus petit. */
-  public List<Map<String, Object>> totauxParAgent(LocalDate jour, boolean sansEtatCivil) {
+  public List<TotalAgent> totauxParAgent(LocalDate jour, boolean sansEtatCivil) {
     return db.list(ENCAISSEMENTS + """
          SELECT e."agentId", TRIM(COALESCE(u."prenom", '') || ' ' || COALESCE(u."nom", '')) AS "agent", SUM(e."montant") AS "montant", COUNT(*)::int AS "nombre"
          FROM encaissements e INNER JOIN "User" u ON u."id" = e."agentId"
          WHERE e.d >= CAST(:debut AS timestamp) AND e.d < CAST(:fin AS timestamp)""" + (sansEtatCivil ? " AND e.source <> 'État civil'" : "") + """
          GROUP BY 1, 2 ORDER BY 3 DESC
-        """, periode(jour, jour.plusDays(1)));
+        """, periode(jour, jour.plusDays(1))).stream()
+        .map(r -> new TotalAgent(Db.str(r, "agentId"), Db.str(r, "agent"), Db.num(r, "montant"), r.get("nombre") instanceof Number n ? n.intValue() : null))
+        .toList();
   }
 
   /** Clôtures d'une journée ; sans celles des agents d'état civil si demandé. */
-  public List<Map<String, Object>> cloturesDuJour(LocalDate jour, boolean sansEtatCivil) {
+  public List<ClotureCaisse> cloturesDuJour(LocalDate jour, boolean sansEtatCivil) {
     return db.list(SELECT_CLOTURE + " WHERE c.\"jour\" = CAST(:jour AS date)" + (sansEtatCivil ? " AND u.\"role\" <> 'ETAT_CIVIL'" : ""),
-        Db.params("jour", jour.toString()));
+        Db.params("jour", jour.toString())).stream().map(ClotureCaisse::depuis).toList();
   }
 
   /** Recettes par agent et par module sur [debut, fin[. */
-  public List<Map<String, Object>> recettesParModule(LocalDate debut, LocalDate fin) {
-    return db.list(RECETTES_PAR_MODULE, periode(debut, fin));
+  public List<RecetteModule> recettesParModule(LocalDate debut, LocalDate fin) {
+    return db.list(RECETTES_PAR_MODULE, periode(debut, fin)).stream()
+        .map(r -> new RecetteModule(Db.str(r, "agentId"), Db.str(r, "agent"), Db.str(r, "role"), Db.str(r, "module"), Db.num(r, "montant"),
+            (long) Db.num(r, "nombre")))
+        .toList();
   }
 
   /** Dernières clôtures, filtrées par agent et statut s'ils sont donnés. */
-  public List<Map<String, Object>> clotures(String agentId, String statut, int limit) {
+  public List<ClotureCaisse> clotures(String agentId, String statut, int limit) {
     StringBuilder where = new StringBuilder(" WHERE 1 = 1");
     MapSqlParameterSource params = Db.params("limit", limit);
     if (agentId != null) {
@@ -139,7 +156,8 @@ public class CaisseRepository {
       where.append(" AND c.\"statut\" = :statut");
       params.addValue("statut", statut);
     }
-    return db.list(SELECT_CLOTURE + where + " ORDER BY c.\"jour\" DESC, c.\"createdAt\" DESC LIMIT :limit", params);
+    return db.list(SELECT_CLOTURE + where + " ORDER BY c.\"jour\" DESC, c.\"createdAt\" DESC LIMIT :limit", params).stream()
+        .map(ClotureCaisse::depuis).toList();
   }
 
   /** Insère la clôture ; lève DuplicateKeyException si la journée est déjà clôturée. */
@@ -152,8 +170,8 @@ public class CaisseRepository {
   }
 
   /** Clôture verrouillée jusqu'à la fin de la transaction (FOR UPDATE). */
-  public Optional<Map<String, Object>> verrouiller(String id) {
-    return Optional.ofNullable(db.one("SELECT * FROM \"CashClosure\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id)));
+  public Optional<ClotureCaisse> verrouiller(String id) {
+    return Optional.ofNullable(ClotureCaisse.depuis(db.one("SELECT * FROM \"CashClosure\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id))));
   }
 
   public void valider(String id, String par) {

@@ -15,6 +15,6 @@ public final class RecouvrementVues {
 
   public record Operation(Object source, Object numero, Object libelle, double montant, String date) {}
 
-  public record Situation(Map<String, Object> contribuable, int year, double totalPaye, double totalDu, Map<String, Double> parSource,
+  public record Situation(RecouvrementRepository.Fiche contribuable, int year, double totalPaye, double totalDu, Map<String, Double> parSource,
       List<Operation> operations, List<Impaye> impayes) {}
 }

@@ -21,16 +21,16 @@ public class ContribuableRepository {
     this.db = db;
   }
 
-  public Map<String, Object> parId(String id) {
-    return db.one("SELECT * FROM \"Contribuable\" WHERE \"id\" = :id", Db.params("id", id));
+  public Contribuable parId(String id) {
+    return Contribuable.depuis(db.one("SELECT * FROM \"Contribuable\" WHERE \"id\" = :id", Db.params("id", id)));
   }
 
-  public Map<String, Object> parNin(String nin) {
-    return db.one("SELECT * FROM \"Contribuable\" WHERE \"nin\" = :nin", Db.params("nin", nin));
+  public Contribuable parNin(String nin) {
+    return Contribuable.depuis(db.one("SELECT * FROM \"Contribuable\" WHERE \"nin\" = :nin", Db.params("nin", nin)));
   }
 
-  public Map<String, Object> parTelephone(String telephone) {
-    return db.one("SELECT * FROM \"Contribuable\" WHERE \"telephone\" = :telephone LIMIT 1", Db.params("telephone", telephone));
+  public Contribuable parTelephone(String telephone) {
+    return Contribuable.depuis(db.one("SELECT * FROM \"Contribuable\" WHERE \"telephone\" = :telephone LIMIT 1", Db.params("telephone", telephone)));
   }
 
   /** Chaque mot saisi doit apparaître dans le NIN, le nom, le prénom ou le téléphone. */
@@ -52,11 +52,11 @@ public class ContribuableRepository {
     return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
   }
 
-  public List<Map<String, Object>> page(String search, Boolean isActive, int limit, long offset) {
+  public List<Contribuable> page(String search, Boolean isActive, int limit, long offset) {
     MapSqlParameterSource params = new MapSqlParameterSource();
     String where = where(search, isActive, params);
     params.addValue("limit", limit).addValue("offset", offset);
-    return db.list("SELECT * FROM \"Contribuable\"" + where + " ORDER BY \"createdAt\" DESC LIMIT :limit OFFSET :offset", params);
+    return db.list("SELECT * FROM \"Contribuable\"" + where + " ORDER BY \"createdAt\" DESC LIMIT :limit OFFSET :offset", params).stream().map(Contribuable::depuis).toList();
   }
 
   public long compter(String search, Boolean isActive) {

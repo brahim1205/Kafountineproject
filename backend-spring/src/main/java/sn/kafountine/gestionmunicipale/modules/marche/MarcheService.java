@@ -25,8 +25,6 @@ import sn.kafountine.gestionmunicipale.shared.text.Js;
 /** Règles métier des places et paiements du marché ; SQL dans {@link MarcheRepository}. */
 @Service
 public class MarcheService {
-  private static final List<String> OCCUPANT = List.of("occupantNom", "occupantPrenom", "occupantNin", "occupantTelephone");
-
   private final MarcheRepository marche;
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
@@ -61,25 +59,15 @@ public class MarcheService {
     return value == null || value.toString().isEmpty() ? null : value.toString();
   }
 
-  /** occupantDisplay : champs du contribuable occupant (null si absent ou vide). */
-  private static void putOccupant(Map<String, Object> row, Map<String, Object> occupant) {
-    row.put("occupantNom", occupant == null ? null : emptyToNull(occupant.get("nom")));
-    row.put("occupantPrenom", occupant == null ? null : emptyToNull(occupant.get("prenom")));
-    row.put("occupantNin", occupant == null ? null : emptyToNull(occupant.get("nin")));
-    row.put("occupantTelephone", occupant == null ? null : emptyToNull(occupant.get("telephone")));
-  }
-
   public record PagePaiements(List<MarcheVues.Paiement> data, Map<String, Object> meta) {}
 
   public List<MarcheVues.Place> listPlaces(int year) {
     List<MarcheVues.Place> result = new ArrayList<>();
-    for (Map<String, Object> row : marche.places(year)) {
-      result.add(MarcheVues.place(row));
-    }
+    for (PlaceMarche place : marche.places(year)) result.add(MarcheVues.place(place));
     return result;
   }
 
-  private Map<String, Object> findPlace(String id) {
+  private PlaceMarche findPlace(String id) {
     return marche.place(id);
   }
 
@@ -87,9 +75,9 @@ public class MarcheService {
     return marche.idPlaceParNumero(numeroPlace, year);
   }
 
-  private Map<String, Object> findOccupant(String occupantId) {
+  private ContribuableLookup.Resume findOccupant(String occupantId) {
     if (occupantId == null || occupantId.isEmpty()) return null;
-    Map<String, Object> occupant = contribuables.findById(occupantId);
+    ContribuableLookup.Resume occupant = contribuables.findById(occupantId);
     if (occupant == null) throw AppException.notFound("Occupant introuvable.");
     return occupant;
   }
@@ -110,70 +98,68 @@ public class MarcheService {
     if (tarif < 0) throw AppException.validation("Le tarif de la place est invalide.");
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
     if (findPlaceIdByNumero(numeroPlace, year) != null) throw AppException.conflict("Une place avec ce numéro existe déjà pour cette année.");
-    Map<String, Object> occupant = findOccupant(occupantId);
-    Map<String, Object> row = marche.insererPlace(Db.uuid(), new MarcheRepository.Place(numeroPlace, type, zone, occupantId,
-        truthy(input.activite()) ? input.activite().strip() : null, occupant == null ? null : emptyToNull(occupant.get("telephone")),
-        occupantId != null ? Timestamp.from(Instant.now()) : null, tarif, periode, statut, year));
-    putOccupant(row, occupant);
-    auditTrail.record(actor, "Création place marché", "Marché", "Place " + row.get("numeroPlace") + " créée (" + row.get("type") + ")");
-    loyers.genererInterne(Db.str(row, "id"));
-    return MarcheVues.place(row);
+    ContribuableLookup.Resume occupant = findOccupant(occupantId);
+    PlaceMarche place = marche.insererPlace(Db.uuid(), new MarcheRepository.Place(numeroPlace, type, zone, occupantId,
+        truthy(input.activite()) ? input.activite().strip() : null, occupant == null ? null : emptyToNull(occupant.telephone()),
+        occupantId != null ? Timestamp.from(Instant.now()) : null, tarif, periode, statut, year)).avecOccupant(PlaceMarche.Occupant.de(occupant));
+    auditTrail.record(actor, "Création place marché", "Marché", "Place " + place.numeroPlace() + " créée (" + place.type() + ")");
+    loyers.genererInterne(place.id());
+    return MarcheVues.place(place);
   }
 
   @Transactional
   public MarcheVues.Place updatePlace(Actor actor, String placeId, PlaceInput input) {
-    Map<String, Object> existing = findPlace(placeId);
+    PlaceMarche existing = findPlace(placeId);
     if (existing == null) throw AppException.notFound("Place de marché introuvable.");
     // Le tarif d'une place fixe ce que l'agent doit encaisser : il ne peut pas le baisser lui-même.
-    if ("AGENT".equalsIgnoreCase(actor.role()) && input.tarif() != null && input.tarif().doubleValue() != Db.num(existing, "tarif")) {
+    if ("AGENT".equalsIgnoreCase(actor.role()) && input.tarif() != null && input.tarif().doubleValue() != existing.tarif()) {
       throw AppException.forbidden("Le tarif d'une place existante se modifie par le régisseur.");
     }
-    String nextNumero = truthy(input.numeroPlace()) ? input.numeroPlace().strip() : Db.str(existing, "numeroPlace");
-    int existingYear = (int) Db.num(existing, "year");
+    String nextNumero = truthy(input.numeroPlace()) ? input.numeroPlace().strip() : existing.numeroPlace();
+    int existingYear = existing.year() == null ? 0 : existing.year();
     int nextYear = input.year() != null && input.year() != 0 ? input.year() : existingYear;
-    if (!nextNumero.equals(Db.str(existing, "numeroPlace")) || nextYear != existingYear) {
+    if (!nextNumero.equals(existing.numeroPlace()) || nextYear != existingYear) {
       String duplicateId = findPlaceIdByNumero(nextNumero, nextYear);
-      if (duplicateId != null && !duplicateId.equals(Db.str(existing, "id"))) throw AppException.conflict("Une place avec ce numéro existe déjà pour cette année.");
+      if (duplicateId != null && !duplicateId.equals(existing.id())) throw AppException.conflict("Une place avec ce numéro existe déjà pour cette année.");
     }
-    String occupantId = !input.occupantProvided() ? Db.str(existing, "occupantId")
+    String occupantId = !input.occupantProvided() ? existing.occupantId()
         : (input.occupantId() == null || input.occupantId().strip().isEmpty() ? null : input.occupantId().strip());
-    Map<String, Object> occupant = findOccupant(occupantId);
-    boolean liberee = existing.get("occupantId") != null && occupantId == null;
-    Object activite = liberee ? null : !input.activiteProvided() ? existing.get("activite")
+    ContribuableLookup.Resume occupant = findOccupant(occupantId);
+    boolean liberee = existing.occupantId() != null && occupantId == null;
+    String activite = liberee ? null : !input.activiteProvided() ? existing.activite()
         : (input.activite() == null || input.activite().strip().isEmpty() ? null : input.activite().strip());
-    Object telephone = liberee ? null : occupant != null && emptyToNull(occupant.get("telephone")) != null ? occupant.get("telephone") : existing.get("telephone");
-    Object dateAttribution = occupantId != null ? (existing.get("dateAttribution") != null ? existing.get("dateAttribution") : Instant.now()) : null;
-    Map<String, Object> row = marche.modifierPlace(placeId, new MarcheRepository.Place(nextNumero,
-        truthy(input.type()) ? input.type().strip() : existing.get("type"), truthy(input.zone()) ? input.zone().strip() : existing.get("zone"),
-        occupantId, activite, telephone, dateAttribution, input.tarif() == null ? existing.get("tarif") : input.tarif(),
-        truthy(input.periode()) ? input.periode().strip() : existing.get("periode"),
-        truthy(input.statut()) ? normalizePlaceStatus(input.statut()) : existing.get("statut"), nextYear));
-    putOccupant(row, occupant);
-    auditTrail.record(actor, "Mise à jour place marché", "Marché", "Place " + row.get("numeroPlace") + " mise à jour");
-    loyers.genererInterne(Db.str(row, "id"));
-    return MarcheVues.place(row);
+    String telephone = liberee ? null : occupant != null && emptyToNull(occupant.telephone()) != null ? occupant.telephone() : existing.telephone();
+    Instant dateAttribution = occupantId != null ? (existing.dateAttribution() != null ? existing.dateAttribution() : Instant.now()) : null;
+    PlaceMarche place = marche.modifierPlace(placeId, new MarcheRepository.Place(nextNumero,
+        truthy(input.type()) ? input.type().strip() : existing.type(), truthy(input.zone()) ? input.zone().strip() : existing.zone(),
+        occupantId, activite, telephone, dateAttribution, input.tarif() == null ? existing.tarif() : input.tarif(),
+        truthy(input.periode()) ? input.periode().strip() : existing.periode(),
+        truthy(input.statut()) ? normalizePlaceStatus(input.statut()) : existing.statut(), nextYear)).avecOccupant(PlaceMarche.Occupant.de(occupant));
+    auditTrail.record(actor, "Mise à jour place marché", "Marché", "Place " + place.numeroPlace() + " mise à jour");
+    loyers.genererInterne(place.id());
+    return MarcheVues.place(place);
   }
 
   public List<MarcheVues.Paiement> listPayments(int year) {
     List<MarcheVues.Paiement> result = new ArrayList<>();
-    for (Map<String, Object> row : marche.paiements(year)) result.add(MarcheVues.paiement(row));
+    for (PaiementMarche p : marche.paiements(year)) result.add(MarcheVues.paiement(p));
     return result;
   }
 
   /** Paiements paginés, avec les compteurs par statut de toute l'année. */
   public PagePaiements pagePayments(int year, String search, String statut, Common.Paging paging) {
     List<MarcheVues.Paiement> data = new ArrayList<>();
-    for (Map<String, Object> row : marche.pagePaiements(year, search, statut, paging.limit(), paging.offset())) data.add(MarcheVues.paiement(row));
+    for (PaiementMarche p : marche.pagePaiements(year, search, statut, paging.limit(), paging.offset())) data.add(MarcheVues.paiement(p));
     long total = marche.compterPaiements(year, search, statut);
     Map<String, Object> counts = new LinkedHashMap<>();
     long paye = 0;
     long attente = 0;
     long retard = 0;
-    for (Map<String, Object> row : marche.compteParStatut(year)) {
-      long n = ((Number) row.get("n")).longValue();
-      if ("PAYE".equals(row.get("statut"))) paye += n;
-      else if ("EN_ATTENTE".equals(row.get("statut"))) attente += n;
-      else if (!"ANNULE".equals(row.get("statut"))) retard += n;
+    for (MarcheRepository.CompteStatut row : marche.compteParStatut(year)) {
+      long n = row.nombre();
+      if ("PAYE".equals(row.statut())) paye += n;
+      else if ("EN_ATTENTE".equals(row.statut())) attente += n;
+      else if (!"ANNULE".equals(row.statut())) retard += n;
     }
     counts.put("PAYE", paye);
     counts.put("EN_ATTENTE", attente);
@@ -186,15 +172,13 @@ public class MarcheService {
   /** Agrégats de la page Statistiques, calculés en base. */
   public MarcheVues.Details statsDetails(int year) {
     List<MarcheVues.Commercant> top = new ArrayList<>();
-    for (Map<String, Object> row : marche.meilleursCommercants(year)) {
-      String nom = (nz(row.get("prenom")) + " " + nz(row.get("nom"))).strip();
-      top.add(new MarcheVues.Commercant(nom.isEmpty() ? "Inconnu" : nom, row.get("activite") == null ? "-" : row.get("activite"), row.get("place"),
-          ((Number) row.get("paiements")).longValue(), Db.num(row, "montant")));
+    for (MarcheRepository.Commercant row : marche.meilleursCommercants(year)) {
+      String nom = (nz(row.prenom()) + " " + nz(row.nom())).strip();
+      top.add(new MarcheVues.Commercant(nom.isEmpty() ? "Inconnu" : nom, row.activite() == null ? "-" : row.activite(), row.place(), row.paiements(),
+          row.montant()));
     }
     List<MarcheVues.Mois> mois = new ArrayList<>();
-    for (Map<String, Object> row : marche.recettesParMois(year)) {
-      mois.add(new MarcheVues.Mois(row.get("mois"), ((Number) row.get("places")).longValue(), Db.num(row, "montant")));
-    }
+    for (MarcheRepository.RecetteMensuelle row : marche.recettesParMois(year)) mois.add(new MarcheVues.Mois(row.mois(), row.places(), row.montant()));
     return new MarcheVues.Details(top, mois);
   }
 
@@ -203,22 +187,6 @@ public class MarcheService {
   }
 
   public record PaymentInput(String placeId, Double montant, String reference, String periode, String statut, String datePaiement, Integer year, String modePaiement) {}
-
-  /** Ligne de paiement complétée par la place (placeParams côté Node). */
-  private static Map<String, Object> withPlace(Map<String, Object> payment, Map<String, Object> place) {
-    payment.put("numeroPlace", place.get("numeroPlace"));
-    payment.put("placeType", place.get("type"));
-    payment.put("placeZone", place.get("zone"));
-    payment.put("occupantId", place.get("occupantId"));
-    payment.put("activite", place.get("activite"));
-    payment.put("tarif", place.get("tarif"));
-    payment.put("placePeriode", place.get("periode"));
-    payment.put("placeStatut", place.get("statut"));
-    payment.put("placeTelephone", place.get("telephone"));
-    payment.put("placeDateAttribution", place.get("dateAttribution"));
-    for (String key : OCCUPANT) payment.put(key, place.get(key));
-    return payment;
-  }
 
   @Transactional
   public MarcheVues.Paiement createPayment(Actor actor, PaymentInput input) {
@@ -230,10 +198,10 @@ public class MarcheService {
     if (montant <= 0) throw AppException.validation("Le montant du paiement marché est invalide.");
     // Une même période ne peut pas être encaissée deux fois, même à la même seconde.
     marche.verrouillerPlace(placeId);
-    Map<String, Object> place = findPlace(placeId);
+    PlaceMarche place = findPlace(placeId);
     if (place == null) throw AppException.notFound("Place de marché introuvable.");
     // Seul un responsable peut encaisser un montant différent du tarif de la place.
-    if ("AGENT".equalsIgnoreCase(actor.role()) && Db.num(place, "tarif") > 0 && montant != Db.num(place, "tarif")) {
+    if ("AGENT".equalsIgnoreCase(actor.role()) && place.tarif() > 0 && montant != place.tarif()) {
       throw AppException.validation("Le montant doit correspondre au tarif de la place.");
     }
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
@@ -246,55 +214,54 @@ public class MarcheService {
     String numeroRecu = encaisse ? numeros.next(NumeroSequence.Series.RECU_MARCHE, year) : null;
     String modePaiement = input.modePaiement() == null ? "ESPECE" : input.modePaiement();
     String agentId = encaisse ? actor.userId() : null;
-    List<Map<String, Object>> existing = marche.paiementsDeLaPeriode(placeId, periode, year).stream()
-        .filter(item -> !"ANNULE".equals(item.get("statut"))).toList();
-    if (statut.equals("PAYE") && existing.stream().anyMatch(item -> "PAYE".equals(item.get("statut")))) {
-      throw AppException.conflict("La période " + periode + " de la place " + place.get("numeroPlace") + " est déjà payée.");
+    List<MarcheRepository.PaiementPeriode> existing = marche.paiementsDeLaPeriode(placeId, periode, year).stream()
+        .filter(item -> !"ANNULE".equals(item.statut())).toList();
+    if (statut.equals("PAYE") && existing.stream().anyMatch(item -> "PAYE".equals(item.statut()))) {
+      throw AppException.conflict("La période " + periode + " de la place " + place.numeroPlace() + " est déjà payée.");
     }
     // Un paiement en attente ou en retard pour la même période est encaissé, pas dupliqué.
-    Map<String, Object> due = statut.equals("PAYE") ? existing.stream().filter(item -> !"PAYE".equals(item.get("statut"))).findFirst().orElse(null) : null;
+    MarcheRepository.PaiementPeriode due = statut.equals("PAYE") ? existing.stream().filter(item -> !"PAYE".equals(item.statut())).findFirst().orElse(null) : null;
     MarcheRepository.Encaissement encaissement = new MarcheRepository.Encaissement(montant, reference, datePaiement, numeroRecu, modePaiement, agentId);
-    Map<String, Object> created = due != null ? marche.encaisserDu(due.get("id"), encaissement)
+    PaiementMarche created = due != null ? marche.encaisserDu(due.id(), encaissement)
         : marche.insererPaiement(Db.uuid(), placeId, periode, statut, year, encaissement);
-    withPlace(created, place);
-    auditTrail.record(actor, "Paiement marché", "Marché", "Paiement enregistré pour la place " + place.get("numeroPlace") + " (" + Js.num(montant) + " FCFA)");
-    return MarcheVues.paiement(created);
+    auditTrail.record(actor, "Paiement marché", "Marché", "Paiement enregistré pour la place " + place.numeroPlace() + " (" + Js.num(montant) + " FCFA)");
+    return MarcheVues.paiement(PaiementMarche.depuisLigne(created, place));
   }
 
   @Transactional
   public void cancelPayment(Actor actor, String id, String motif) {
-    Map<String, Object> payment = marche.verrouillerPaiement(id);
+    PaiementMarche payment = marche.verrouillerPaiement(id);
     if (payment == null) throw AppException.notFound("Paiement introuvable.");
-    if ("ANNULE".equals(payment.get("statut"))) throw AppException.conflict("Ce paiement est déjà annulé.");
-    Common.assertRecordYearOpen((int) Db.num(payment, "year"));
-    caisse.assertOuverte(Db.str(payment, "agentId"), Db.date(payment, "datePaiement"));
+    if ("ANNULE".equals(payment.statut())) throw AppException.conflict("Ce paiement est déjà annulé.");
+    Common.assertRecordYearOpen(payment.year() == null ? 0 : payment.year());
+    caisse.assertOuverte(payment.agentId(), payment.datePaiement());
     marche.annulerPaiement(id);
-    auditTrail.record(actor, "Annulation paiement marché", "Marché", "Paiement " + payment.get("periode") + " annulé (" + Js.num(Db.num(payment, "montant")) + " FCFA) : " + motif, "warning");
+    auditTrail.record(actor, "Annulation paiement marché", "Marché", "Paiement " + payment.periode() + " annulé (" + Js.num(payment.montant()) + " FCFA) : " + motif, "warning");
   }
 
   public MarcheVues.Statistiques stats(int year) {
-    List<Map<String, Object>> places = marche.placesPourStatistiques(year);
-    List<Map<String, Object>> paiements = marche.paiementsPourStatistiques(year);
+    List<MarcheRepository.OccupationPlace> places = marche.placesPourStatistiques(year);
+    List<MarcheRepository.PaiementResume> paiements = marche.paiementsPourStatistiques(year);
     long totales = places.size();
-    long occupees = places.stream().filter(p -> "OCCUPEE".equals(p.get("statut"))).count();
+    long occupees = places.stream().filter(p -> "OCCUPEE".equals(p.statut())).count();
     double payes = 0;
     double retard = 0;
     long enAttente = 0;
     double payesMois = 0;
     YearMonth courant = YearMonth.now(ZoneOffset.UTC);
-    for (Map<String, Object> p : paiements) {
-      if ("PAYE".equals(p.get("statut"))) {
-        payes += Db.num(p, "montant");
-        Instant date = Db.date(p, "datePaiement");
-        if (date != null && YearMonth.from(date.atZone(ZoneOffset.UTC)).equals(courant)) payesMois += Db.num(p, "montant");
+    for (MarcheRepository.PaiementResume p : paiements) {
+      if ("PAYE".equals(p.statut())) {
+        payes += p.montant();
+        Instant date = p.datePaiement();
+        if (date != null && YearMonth.from(date.atZone(ZoneOffset.UTC)).equals(courant)) payesMois += p.montant();
       }
-      else if (!"ANNULE".equals(p.get("statut"))) {
-        retard += Db.num(p, "montant");
+      else if (!"ANNULE".equals(p.statut())) {
+        retard += p.montant();
         enAttente++;
       }
     }
     return new MarcheVues.Statistiques(totales, occupees, Math.max(totales - occupees, 0), payesMois, payes,
         totales > 0 ? Math.round((double) occupees / totales * 100) : 0,
-        places.stream().filter(p -> p.get("occupantId") != null && !p.get("occupantId").toString().isEmpty()).count(), retard, enAttente);
+        places.stream().filter(p -> p.occupantId() != null && !p.occupantId().isEmpty()).count(), retard, enAttente);
   }
 }

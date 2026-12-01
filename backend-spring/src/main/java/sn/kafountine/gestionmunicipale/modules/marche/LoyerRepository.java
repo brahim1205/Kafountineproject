@@ -1,7 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.marche;
 
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
@@ -19,8 +18,11 @@ public class LoyerRepository {
     db.one("SELECT pg_advisory_xact_lock(:verrou)::text AS ok", Db.params("verrou", verrou));
   }
 
-  /** Places occupées à tarif positif de l'année (une seule si placeId est donné) : id, periode, tarif. */
-  public List<Map<String, Object>> placesALouer(int year, String placeId) {
+  /** Place occupée à louer : son tarif par période (mois, trimestre…). */
+  public record PlaceALouer(String id, String periode, double tarif) {}
+
+  /** Places occupées à tarif positif de l'année (une seule si placeId est donné). */
+  public List<PlaceALouer> placesALouer(int year, String placeId) {
     StringBuilder sql = new StringBuilder("""
         SELECT "id", "periode", "tarif" FROM "MarketPlace"
         WHERE "year" = :year AND "statut" = 'OCCUPEE' AND "occupantId" IS NOT NULL AND "tarif" > 0
@@ -30,14 +32,15 @@ public class LoyerRepository {
       sql.append(" AND \"id\" = :id");
       params.addValue("id", placeId);
     }
-    return db.list(sql.toString(), params);
+    return db.list(sql.toString(), params).stream()
+        .map(r -> new PlaceALouer(Db.str(r, "id"), Db.str(r, "periode"), Db.num(r, "tarif"))).toList();
   }
 
   /**
    * Crée le loyer en attente de la période, sauf s'il existe déjà un paiement non annulé portant ce
    * libellé ou le mois seul. Renvoie 1 si un loyer a été créé, 0 sinon.
    */
-  public int creerLoyerSiAbsent(Object placeId, Object montant, String libelle, String moisSeul, int year) {
+  public int creerLoyerSiAbsent(String placeId, double montant, String libelle, String moisSeul, int year) {
     return db.update("""
         INSERT INTO "MarketPayment" ("id", "placeId", "montant", "periode", "statut", "year", "createdAt", "updatedAt")
         SELECT :id, :placeId, :montant, :libelle, 'EN_ATTENTE', :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP

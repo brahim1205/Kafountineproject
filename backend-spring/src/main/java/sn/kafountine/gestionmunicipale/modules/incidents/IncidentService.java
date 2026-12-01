@@ -6,7 +6,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,25 +75,24 @@ public class IncidentService {
 
   public IncidentVues.Liste list(int page, int limit, String statut, String source, String search) {
     List<IncidentVues.Incident> liste = new ArrayList<>();
-    for (Map<String, Object> row : incidents.page(statut, source, search, limit, (long) (page - 1) * limit)) liste.add(IncidentVues.incident(row));
+    for (IncidentRepository.Incident row : incidents.page(statut, source, search, limit, (long) (page - 1) * limit)) liste.add(IncidentVues.incident(row));
     long total = incidents.compter(statut, source, search);
     return new IncidentVues.Liste(liste, stats(),
         new IncidentVues.Pagination(page, limit, total, Math.max(1, (long) Math.ceil((double) total / limit))));
   }
 
   public IncidentVues.Statistiques stats() {
-    Map<String, Object> counts = incidents.compteurs();
-    return new IncidentVues.Statistiques((long) Db.num(counts, "nouveau"), (long) Db.num(counts, "enCours"), (long) Db.num(counts, "traite"),
-        (long) Db.num(counts, "occurrences24h"));
+    IncidentRepository.Compteurs c = incidents.compteurs();
+    return new IncidentVues.Statistiques(c.nouveau(), c.enCours(), c.traite(), c.occurrences24h());
   }
 
   public IncidentVues.Incident mettreAJour(String id, String statut, String note, Actor actor) {
-    Map<String, Object> row = incidents.parId(id);
+    IncidentRepository.Incident row = incidents.parId(id);
     if (row == null) throw AppException.notFound("Incident introuvable");
     String nom = auditTrail.displayName(actor.userId());
     incidents.changerStatut(id, statut, note, nom);
     auditTrail.record(actor, "Incident mis à jour", "Incidents",
-        "Incident « " + borne(Db.str(row, "message"), 120) + " » : " + Db.str(row, "statut") + " → " + statut);
+        "Incident « " + borne(row.message(), 120) + " » : " + row.statut() + " → " + statut);
     return IncidentVues.incident(incidents.parId(id));
   }
 

@@ -2,9 +2,7 @@ package sn.kafountine.gestionmunicipale.modules.urbanisme;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
-import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API de l'urbanisme : DTO typés et leur construction à partir des lignes du repository. */
 public final class UrbanismeVues {
@@ -32,20 +30,17 @@ public final class UrbanismeVues {
   public record Statistiques(int total, long enAttente, long valide, long rejete, double montantTotal, int totalDossiers, long dossiersEnAttente,
       long dossiersValides, long dossiersRejetes, double recettes, double montantEnAttente, List<ParType> parType, List<ParMois> parMois) {}
 
-  private static Object present(Object value) {
-    return value != null && !value.toString().isEmpty() ? value : null;
+  private static String present(String value) {
+    return value != null && !value.isEmpty() ? value : null;
   }
 
-  public static Dossier dossier(Map<String, Object> row) {
-    String agentPrenom = Db.str(row, "agentPrenom");
-    String agentNom = Db.str(row, "agentNom");
-    String created = JacksonConfig.iso(Db.date(row, "createdAt"));
-    return new Dossier(row.get("id"), row.get("numero"), row.get("contribuableId"), row.get("type"), present(row.get("description")),
-        row.get("surface") == null ? null : Db.num(row, "surface"), present(row.get("localisation")), present(row.get("nature")),
-        Db.num(row, "montant"),
-        agentPrenom != null && !agentPrenom.isEmpty() && agentNom != null && !agentNom.isEmpty() ? (agentPrenom + " " + agentNom).strip() : "Agent Urbanisme",
-        row.get("statut"), created, created, JacksonConfig.iso(Db.date(row, "updatedAt")),
-        new Demandeur(row.get("contribuableId"), row.get("contribuableNom"), row.get("contribuablePrenom"), row.get("contribuableNin"),
-            row.get("contribuableTelephone"), row.get("contribuableAdresse")));
+  public static Dossier dossier(DossierUrbanisme d) {
+    String created = JacksonConfig.iso(d.createdAt());
+    DossierUrbanisme.Demandeur c = d.demandeur();
+    return new Dossier(d.id(), d.numero(), d.contribuableId(), d.type(), present(d.description()), d.surface(), present(d.localisation()),
+        present(d.nature()), d.montant(),
+        present(d.agentPrenom()) != null && present(d.agentNom()) != null ? (d.agentPrenom() + " " + d.agentNom()).strip() : "Agent Urbanisme",
+        d.statut(), created, created, JacksonConfig.iso(d.updatedAt()),
+        new Demandeur(d.contribuableId(), c.nom(), c.prenom(), c.nin(), c.telephone(), c.adresse()));
   }
 }

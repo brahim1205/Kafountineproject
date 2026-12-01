@@ -1,11 +1,8 @@
 package sn.kafountine.gestionmunicipale.modules.marche;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API du marché : DTO typés et leur construction à partir des lignes du repository. */
 public final class MarcheVues {
@@ -30,35 +27,17 @@ public final class MarcheVues {
     return value != null && !value.isEmpty();
   }
 
-  public static Place place(Map<String, Object> row) {
-    String prenom = Db.str(row, "occupantPrenom");
-    String nom = Db.str(row, "occupantNom");
-    Instant attribution = Db.date(row, "dateAttribution");
-    return new Place(row.get("id"), row.get("numeroPlace"), row.get("numeroPlace"), row.get("type"), row.get("zone"), row.get("occupantId"),
-        truthy(prenom) && truthy(nom) ? (prenom + " " + nom).strip() : null,
-        truthy(Db.str(row, "telephone")) ? row.get("telephone") : row.get("occupantTelephone"),
-        attribution == null ? null : JacksonConfig.iso(attribution), truthy(Db.str(row, "activite")) ? row.get("activite") : null,
-        Db.num(row, "tarif"), row.get("periode"), row.get("statut"));
+  public static Place place(PlaceMarche p) {
+    PlaceMarche.Occupant o = p.occupant();
+    return new Place(p.id(), p.numeroPlace(), p.numeroPlace(), p.type(), p.zone(), p.occupantId(),
+        truthy(o.prenom()) && truthy(o.nom()) ? (o.prenom() + " " + o.nom()).strip() : null, truthy(p.telephone()) ? p.telephone() : o.telephone(),
+        p.dateAttribution() == null ? null : JacksonConfig.iso(p.dateAttribution()), truthy(p.activite()) ? p.activite() : null, p.tarif(),
+        p.periode(), p.statut());
   }
 
-  /** Paiement avec sa place (colonnes de la place préfixées dans la ligne : placeType, placeZone…). */
-  public static Paiement paiement(Map<String, Object> row) {
-    Map<String, Object> place = new java.util.LinkedHashMap<>();
-    place.put("id", row.get("placeId"));
-    place.put("numeroPlace", row.get("numeroPlace"));
-    place.put("type", row.get("placeType"));
-    place.put("zone", row.get("placeZone"));
-    place.put("occupantId", row.get("occupantId"));
-    place.put("activite", row.get("activite"));
-    place.put("telephone", row.get("placeTelephone"));
-    place.put("dateAttribution", row.get("placeDateAttribution"));
-    place.put("tarif", row.get("tarif"));
-    place.put("periode", row.get("placePeriode"));
-    place.put("statut", row.get("placeStatut"));
-    for (String key : List.of("occupantNom", "occupantPrenom", "occupantNin", "occupantTelephone")) place.put(key, row.get(key));
-    Instant date = Db.date(row, "datePaiement");
-    return new Paiement(row.get("id"), row.get("placeId"), Db.num(row, "montant"), truthy(Db.str(row, "reference")) ? row.get("reference") : null,
-        row.get("periode"), row.get("statut"), truthy(Db.str(row, "numeroRecu")) ? row.get("numeroRecu") : null,
-        row.get("modePaiement") == null ? "ESPECE" : row.get("modePaiement"), date == null ? null : JacksonConfig.iso(date), place(place));
+  public static Paiement paiement(PaiementMarche p) {
+    return new Paiement(p.id(), p.placeId(), p.montant(), truthy(p.reference()) ? p.reference() : null, p.periode(), p.statut(),
+        truthy(p.numeroRecu()) ? p.numeroRecu() : null, p.modePaiement() == null ? "ESPECE" : p.modePaiement(),
+        p.datePaiement() == null ? null : JacksonConfig.iso(p.datePaiement()), place(p.place()));
   }
 }

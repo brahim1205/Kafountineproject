@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -32,7 +31,7 @@ public class NotificationService {
     // Paramètres non validés côté Node : une valeur non numérique échoue en base.
     ensureSeedLoose(year);
     List<NotificationVues.Notification> result = new ArrayList<>();
-    for (Map<String, Object> row : notifications.visibles(year, limit, userId)) {
+    for (NotificationRepository.Notification row : notifications.visibles(year, limit, userId)) {
       result.add(NotificationVues.notification(row));
     }
     return result;

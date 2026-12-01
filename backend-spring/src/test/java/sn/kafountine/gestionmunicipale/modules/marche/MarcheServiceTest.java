@@ -12,9 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Year;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
@@ -38,11 +36,14 @@ class MarcheServiceTest {
     marche = mock(MarcheRepository.class);
     service = new MarcheService(marche, mock(ContribuableLookup.class), mock(AuditTrail.class), mock(CaisseService.class), mock(NumeroSequence.class),
         mock(LoyerService.class));
-    Map<String, Object> place = new HashMap<>(Map.of("id", "p1", "numeroPlace", "A-12", "tarif", 5000.0, "year", ANNEE, "statut", "OCCUPEE"));
-    when(marche.place("p1")).thenReturn(place);
+    when(marche.place("p1")).thenReturn(new PlaceMarche("p1", "A-12", "Étal", "Zone A", null, null, null, null, 5000, "mensuel", "OCCUPEE", ANNEE,
+        PlaceMarche.Occupant.AUCUN));
     when(marche.paiementsDeLaPeriode(anyString(), anyString(), anyInt())).thenReturn(List.of());
-    when(marche.insererPaiement(anyString(), anyString(), anyString(), anyString(), anyInt(), any())).thenAnswer(appel -> new HashMap<>(Map.of(
-        "id", "pay-1", "placeId", "p1", "montant", 5000.0, "statut", "PAYE", "periode", "Janvier " + ANNEE)));
+    when(marche.insererPaiement(anyString(), anyString(), anyString(), anyString(), anyInt(), any())).thenAnswer(appel -> paiement("pay-1", "PAYE"));
+  }
+
+  private static PaiementMarche paiement(String id, String statut) {
+    return new PaiementMarche(id, "p1", 5000, null, "Janvier " + ANNEE, statut, null, null, "ESPECE", null, ANNEE, null);
   }
 
   private static MarcheService.PaymentInput paiement(double montant) {
@@ -63,14 +64,14 @@ class MarcheServiceTest {
 
   @Test
   void unePeriodeDejaPayeeNeSePaiePasDeuxFois() {
-    when(marche.paiementsDeLaPeriode("p1", "Janvier " + ANNEE, ANNEE)).thenReturn(List.of(Map.of("id", "ancien", "statut", "PAYE")));
+    when(marche.paiementsDeLaPeriode("p1", "Janvier " + ANNEE, ANNEE)).thenReturn(List.of(new MarcheRepository.PaiementPeriode("ancien", "PAYE")));
     assertEquals(409, assertThrows(AppException.class, () -> service.createPayment(REGISSEUR, paiement(5000))).status());
   }
 
   @Test
   void unLoyerDuEstEncaissePasDuplique() {
-    when(marche.paiementsDeLaPeriode("p1", "Janvier " + ANNEE, ANNEE)).thenReturn(List.of(Map.of("id", "du-1", "statut", "EN_ATTENTE")));
-    when(marche.encaisserDu(eq("du-1"), any())).thenReturn(new HashMap<>(Map.of("id", "du-1", "placeId", "p1", "montant", 5000.0, "statut", "PAYE")));
+    when(marche.paiementsDeLaPeriode("p1", "Janvier " + ANNEE, ANNEE)).thenReturn(List.of(new MarcheRepository.PaiementPeriode("du-1", "EN_ATTENTE")));
+    when(marche.encaisserDu(eq("du-1"), any())).thenReturn(paiement("du-1", "PAYE"));
     service.createPayment(REGISSEUR, paiement(5000));
     verify(marche).encaisserDu(eq("du-1"), any());
     verify(marche, never()).insererPaiement(anyString(), anyString(), anyString(), anyString(), anyInt(), any());
@@ -83,7 +84,7 @@ class MarcheServiceTest {
 
   @Test
   void unPaiementAnnuleNeSAnnulePasDeuxFois() {
-    when(marche.verrouillerPaiement("pay-1")).thenReturn(Map.of("id", "pay-1", "statut", "ANNULE"));
+    when(marche.verrouillerPaiement("pay-1")).thenReturn(paiement("pay-1", "ANNULE"));
     assertEquals(409, assertThrows(AppException.class, () -> service.cancelPayment(REGISSEUR, "pay-1", "Erreur")).status());
     verify(marche, never()).annulerPaiement(anyString());
   }

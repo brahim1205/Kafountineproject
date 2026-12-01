@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
+import sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
@@ -22,6 +23,19 @@ public class TransactionRepository {
   private static final long DAY_MS = 24L * 60 * 60 * 1000;
 
   public record Totaux(double montant, long nombre) {}
+
+  public record CompteCategorie(String categorie, long nombre) {}
+
+  public record RecetteCategorie(String categorie, double montant, long nombre) {}
+
+  /** Compte d'un agent tel qu'il accompagne ses tickets : jamais le mot de passe. */
+  public record Agent(String id, String email, String nom, String prenom, String role, String telephone, boolean isActive, Instant lastLogin,
+      Instant createdAt, Instant updatedAt) {}
+
+  /** Ligne de l'export CSV : le ticket, son contribuable et son agent. */
+  public record LigneExport(String id, String numero, Instant date, String categorie, String service, double montant, String statut,
+      String modePaiement, Instant createdAt, String contribuableNom, String contribuablePrenom, String contribuableNin, String agentNom,
+      String agentPrenom) {}
 
   /** Numéro, montant et service d'un ticket, pour le journal d'audit. */
   public record Resume(String numero, double montant, String service) {}
@@ -96,19 +110,19 @@ public class TransactionRepository {
   // --- Lecture -----------------------------------------------------------------------------------
 
   /** Nombre de tickets par catégorie stockée (toutes années si year est null ou 0). */
-  public List<Map<String, Object>> compteParCategorie(Integer year) {
-    if (year != null && year != 0) {
-      return db.list("SELECT \"categorie\", COUNT(*) AS nombre FROM \"Transaction\" WHERE \"year\" = :year GROUP BY \"categorie\"", Db.params("year", year));
-    }
-    return db.list("SELECT \"categorie\", COUNT(*) AS nombre FROM \"Transaction\" GROUP BY \"categorie\"");
+  public List<CompteCategorie> compteParCategorie(Integer year) {
+    List<Map<String, Object>> rows = year != null && year != 0
+        ? db.list("SELECT \"categorie\", COUNT(*) AS nombre FROM \"Transaction\" WHERE \"year\" = :year GROUP BY \"categorie\"", Db.params("year", year))
+        : db.list("SELECT \"categorie\", COUNT(*) AS nombre FROM \"Transaction\" GROUP BY \"categorie\"");
+    return rows.stream().map(r -> new CompteCategorie(Db.str(r, "categorie"), (long) Db.num(r, "nombre"))).toList();
   }
 
   /** Une page de tickets, du plus récent au plus ancien. */
-  public List<Map<String, Object>> page(TransactionCriteria criteria, int limit, long offset) {
+  public List<Ticket> page(TransactionCriteria criteria, int limit, long offset) {
     MapSqlParameterSource params = new MapSqlParameterSource();
     String where = where(criteria, params);
     params.addValue("limit", limit).addValue("offset", offset);
-    return db.list("SELECT t.*" + FROM + where + " ORDER BY t.\"createdAt\" DESC LIMIT :limit OFFSET :offset", params);
+    return db.list("SELECT t.*" + FROM + where + " ORDER BY t.\"createdAt\" DESC LIMIT :limit OFFSET :offset", params).stream().map(Ticket::depuis).toList();
   }
 
   public long compter(TransactionCriteria criteria) {
@@ -125,27 +139,34 @@ public class TransactionRepository {
     return new Totaux(Db.num(row, "montant"), (long) Db.num(row, "nombre"));
   }
 
-  public Map<String, Map<String, Object>> contribuablesParId(Collection<String> ids) {
-    return parId("SELECT * FROM \"Contribuable\" WHERE \"id\" IN (:ids)", ids);
-  }
-
-  public Map<String, Map<String, Object>> agentsParId(Collection<String> ids) {
-    return parId("SELECT " + AGENT_PUBLIC + " FROM \"User\" WHERE \"id\" IN (:ids)", ids);
-  }
-
-  private Map<String, Map<String, Object>> parId(String sql, Collection<String> ids) {
-    Map<String, Map<String, Object>> result = new LinkedHashMap<>();
-    if (ids.isEmpty()) return result;
-    for (Map<String, Object> row : db.list(sql, Db.params("ids", new ArrayList<>(ids)))) result.put(Db.str(row, "id"), row);
+  public Map<String, Contribuable> contribuablesParId(Collection<String> ids) {
+    Map<String, Contribuable> result = new LinkedHashMap<>();
+    for (Map<String, Object> row : parId("SELECT * FROM \"Contribuable\" WHERE \"id\" IN (:ids)", ids)) {
+      result.put(Db.str(row, "id"), Contribuable.depuis(row));
+    }
     return result;
   }
 
+  public Map<String, Agent> agentsParId(Collection<String> ids) {
+    Map<String, Agent> result = new LinkedHashMap<>();
+    for (Map<String, Object> r : parId("SELECT " + AGENT_PUBLIC + " FROM \"User\" WHERE \"id\" IN (:ids)", ids)) {
+      result.put(Db.str(r, "id"), new Agent(Db.str(r, "id"), Db.str(r, "email"), Db.str(r, "nom"), Db.str(r, "prenom"), Db.str(r, "role"),
+          Db.str(r, "telephone"), Boolean.TRUE.equals(r.get("isActive")), Db.date(r, "lastLogin"), Db.date(r, "createdAt"), Db.date(r, "updatedAt")));
+    }
+    return result;
+  }
+
+  private List<Map<String, Object>> parId(String sql, Collection<String> ids) {
+    return ids.isEmpty() ? List.of() : db.list(sql, Db.params("ids", new ArrayList<>(ids)));
+  }
+
   /** Recettes payées d'une année par catégorie, éventuellement limitées à [from, to). */
-  public List<Map<String, Object>> payesParCategorie(int year, Instant from, Instant to) {
+  public List<RecetteCategorie> payesParCategorie(int year, Instant from, Instant to) {
     String range = from != null ? " AND \"date\" >= :from AND \"date\" < :to" : "";
     return db.list("SELECT \"categorie\", COALESCE(SUM(\"montant\"), 0) AS montant, COUNT(*) AS nombre FROM \"Transaction\""
         + " WHERE \"year\" = :year AND \"statut\" = 'PAYE'" + range + " GROUP BY \"categorie\"",
-        Db.params("year", year, "from", from, "to", to));
+        Db.params("year", year, "from", from, "to", to)).stream()
+        .map(r -> new RecetteCategorie(Db.str(r, "categorie"), Db.num(r, "montant"), (long) Db.num(r, "nombre"))).toList();
   }
 
   /** Tous les tickets d'une année, quel que soit leur statut. */
@@ -156,7 +177,7 @@ public class TransactionRepository {
   }
 
   /** Lot d'export trié (createdAt, id) décroissant, après le curseur s'il est donné. */
-  public List<Map<String, Object>> lotExport(TransactionCriteria criteria, Instant cursorCreatedAt, String cursorId, int taille) {
+  public List<LigneExport> lotExport(TransactionCriteria criteria, Instant cursorCreatedAt, String cursorId, int taille) {
     MapSqlParameterSource params = new MapSqlParameterSource();
     String where = where(criteria, params);
     if (cursorId != null) {
@@ -167,12 +188,16 @@ public class TransactionRepository {
     return db.list("SELECT t.\"id\", t.\"numero\", t.\"date\", t.\"categorie\", t.\"service\", t.\"montant\", t.\"statut\","
         + " t.\"modePaiement\", t.\"createdAt\", c.\"nom\" AS \"cNom\", c.\"prenom\" AS \"cPrenom\", c.\"nin\" AS \"cNin\","
         + " a.\"nom\" AS \"aNom\", a.\"prenom\" AS \"aPrenom\"" + FROM + " LEFT JOIN \"Contribuable\" c ON c.\"id\" = t.\"contribuableId\" LEFT JOIN \"User\" a ON a.\"id\" = t.\"agentId\""
-        + where + " ORDER BY t.\"createdAt\" DESC, t.\"id\" DESC LIMIT :limit", params);
+        + where + " ORDER BY t.\"createdAt\" DESC, t.\"id\" DESC LIMIT :limit", params).stream()
+        .map(r -> new LigneExport(Db.str(r, "id"), Db.str(r, "numero"), Db.date(r, "date"), Db.str(r, "categorie"), Db.str(r, "service"),
+            Db.num(r, "montant"), Db.str(r, "statut"), Db.str(r, "modePaiement"), Db.date(r, "createdAt"), Db.str(r, "cNom"), Db.str(r, "cPrenom"),
+            Db.str(r, "cNin"), Db.str(r, "aNom"), Db.str(r, "aPrenom")))
+        .toList();
   }
 
   /** Ligne complète d'un ticket, telle que stockée. */
-  public Map<String, Object> ligne(String id) {
-    return db.one("SELECT * FROM \"Transaction\" WHERE \"id\" = :id", Db.params("id", id));
+  public Ticket ligne(String id) {
+    return Ticket.depuis(db.one("SELECT * FROM \"Transaction\" WHERE \"id\" = :id", Db.params("id", id)));
   }
 
   public Optional<Resume> resume(String id) {

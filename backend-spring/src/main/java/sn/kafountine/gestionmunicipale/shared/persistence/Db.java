@@ -87,6 +87,16 @@ public class Db {
     return value == null ? 0 : value.doubleValue();
   }
 
+  /** Vrai si la base répond (sonde /ready), comme {@link Kv#ping()} pour Redis. */
+  public boolean ping() {
+    try {
+      jdbc.getJdbcTemplate().queryForObject("SELECT 1", Integer.class);
+      return true;
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
   public NamedParameterJdbcTemplate jdbc() {
     return jdbc;
   }

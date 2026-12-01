@@ -1,0 +1,57 @@
+backend-spring/
+├── Dockerfile.prod                 Image de production
+├── pom.xml                         Dépendances Maven
+├── smoke-test.sh                   Test rapide après démarrage
+├── README.md
+└── src/
+    ├── main/
+    │   ├── java/sn/kafountine/gestionmunicipale/
+    │   │   ├── KafountineSpringApplication.java   Point d'entrée
+    │   │   │
+    │   │   ├── modules/                           Fonctionnalités métier
+    │   │   │   ├── audit/          AuditController, AuditService
+    │   │   │   ├── auth/           AuthController, AuthService, SessionStore, UserAccounts
+    │   │   │   ├── budget/         BudgetController, BudgetService
+    │   │   │   ├── caisse/         CaisseController, CaisseService
+    │   │   │   ├── contribuables/  ContribuablesController, ContribuableService
+    │   │   │   ├── dashboard/      DashboardController, DashboardService
+    │   │   │   ├── etatcivil/      EtatCivilController, EtatCivilService, DocumentLabels
+    │   │   │   ├── formations/     FormationsController, FormationService
+    │   │   │   ├── marche/         MarcheController, MarcheService, LoyerService
+    │   │   │   ├── medias/         MediasController
+    │   │   │   ├── motos/          MotosController, MotoService
+    │   │   │   ├── notifications/  NotificationsController, NotificationService
+    │   │   │   ├── parametres/     ParametresController, ParametresService, BackupStore
+    │   │   │   ├── quaipeche/      QuaiPecheController, QuaiPecheService
+    │   │   │   ├── rapports/       RapportsController, RapportService
+    │   │   │   ├── recouvrement/   RecouvrementController, RecouvrementService
+    │   │   │   ├── transactions/   TransactionsController, TransactionService,
+    │   │   │   │                   TaxCatalog, CategoryLabels
+    │   │   │   ├── urbanisme/      UrbanismeController, UrbanismeService
+    │   │   │   └── utilisateurs/   UtilisateursController, UtilisateurService
+    │   │   │
+    │   │   └── shared/                            Code commun à tous les modules
+    │   │       ├── audit/          Actor, AuditTrail
+    │   │       ├── config/         DataConfig, Env, JacksonConfig, SchedulingConfig
+    │   │       ├── domain/         ContribuableLookup
+    │   │       ├── errors/         AppException, ErrorHandling
+    │   │       ├── http/           Api, Cookies
+    │   │       ├── numbering/      NumeroSequence
+    │   │       ├── pdf/            SimplePdf
+    │   │       ├── persistence/    Db, Kv, Sql
+    │   │       ├── security/       AuthUser, Authenticated, JwtTokenService,
+    │   │       │                   PasswordPolicy, RateLimit, Roles
+    │   │       ├── text/           Js
+    │   │       ├── validation/     Common, Input
+    │   │       └── web/            AccessInterceptor, Body, BodyParsing, IdempotencyFilter,
+    │   │                           RateLimiter, RequestContext, SystemController, WebFilters
+    │   │
+    │   └── resources/
+    │       ├── application.yml                    Configuration
+    │       ├── catalog/municipal-tariffs.json     Catalogue des tarifs
+    │       └── openapi/openapi.json               Documentation de l'API
+    │
+    └── test/java/.../
+        ├── modules/marche/LoyerLibelleTest.java
+        ├── modules/motos/MotoDetteTest.java
+        └── shared/validation/AnneesClosesTest.java

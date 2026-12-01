@@ -38,13 +38,7 @@ public class SystemController {
 
   @GetMapping("/ready")
   public ResponseEntity<Map<String, Object>> ready() {
-    boolean database;
-    try {
-      db.list("SELECT 1");
-      database = true;
-    } catch (RuntimeException e) {
-      database = false;
-    }
+    boolean database = db.ping();
     boolean redis = kv.ping();
     Map<String, Object> checks = new LinkedHashMap<>();
     checks.put("database", database);

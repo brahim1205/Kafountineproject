@@ -2,7 +2,6 @@ package sn.kafountine.gestionmunicipale.modules.caisse;
 
 import java.util.List;
 import java.util.Map;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Réponses de l'API de la caisse : DTO typés et leur construction à partir des lignes du repository. */
 public final class CaisseVues {
@@ -34,9 +33,9 @@ public final class CaisseVues {
   public record Activite(String periode, String debut, String fin, List<String> modules, double total, long nombre,
       Map<String, Double> parModule, List<AgentActivite> agents) {}
 
-  public static Cloture cloture(Map<String, Object> row) {
-    if (row == null) return null;
-    return new Cloture(row.get("id"), String.valueOf(row.get("jour")), row.get("agentId"), row.get("agent"), Db.num(row, "montantAttendu"),
-        Db.num(row, "montantCompte"), Db.num(row, "ecart"), row.get("nombre"), row.get("observations"), row.get("statut"));
+  public static Cloture cloture(ClotureCaisse c) {
+    if (c == null) return null;
+    return new Cloture(c.id(), String.valueOf(c.jour()), c.agentId(), c.agent(), c.montantAttendu(), c.montantCompte(), c.ecart(), c.nombre(),
+        c.observations(), c.statut());
   }
 }

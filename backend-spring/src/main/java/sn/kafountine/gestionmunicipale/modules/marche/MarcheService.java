@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
@@ -22,21 +21,15 @@ import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
-/** Places et paiements du marché (MarcheService et PrismaMarcheRepository côté Node). */
+/** Règles métier des places et paiements du marché ; SQL dans {@link MarcheRepository}. */
 @Service
 public class MarcheService {
-  private static final String SELECT_PLACE = """
-      SELECT p.*, c."nom" AS "occupantNom", c."prenom" AS "occupantPrenom", c."nin" AS "occupantNin", c."telephone" AS "occupantTelephone"
-      FROM "MarketPlace" p
-      LEFT JOIN "Contribuable" c ON c."id" = p."occupantId"
-      """;
   private static final List<String> OCCUPANT = List.of("occupantNom", "occupantPrenom", "occupantNin", "occupantTelephone");
 
-  private final Db db;
+  private final MarcheRepository marche;
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
 
@@ -44,11 +37,12 @@ public class MarcheService {
   private final LoyerService loyers;
   private final NumeroSequence numeros;
 
-  public MarcheService(Db db, ContribuableLookup contribuables, AuditTrail auditTrail, CaisseService caisse, NumeroSequence numeros, LoyerService loyers) {
+  public MarcheService(MarcheRepository marche, ContribuableLookup contribuables, AuditTrail auditTrail, CaisseService caisse, NumeroSequence numeros,
+      LoyerService loyers) {
     this.loyers = loyers;
     this.numeros = numeros;
     this.caisse = caisse;
-    this.db = db;
+    this.marche = marche;
     this.contribuables = contribuables;
     this.auditTrail = auditTrail;
   }
@@ -79,20 +73,18 @@ public class MarcheService {
 
   public List<Map<String, Object>> listPlaces(int year) {
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_PLACE + " WHERE p.\"year\" = :year ORDER BY p.\"numeroPlace\" ASC", Db.params("year", year))) {
+    for (Map<String, Object> row : marche.places(year)) {
       result.add(placeView(row));
     }
     return result;
   }
 
   private Map<String, Object> findPlace(String id) {
-    return db.one(SELECT_PLACE + " WHERE p.\"id\" = :id LIMIT 1", Db.params("id", id));
+    return marche.place(id);
   }
 
   private String findPlaceIdByNumero(String numeroPlace, int year) {
-    Map<String, Object> row = db.one("SELECT \"id\" FROM \"MarketPlace\" WHERE \"numeroPlace\" = :numero AND \"year\" = :year LIMIT 1",
-        Db.params("numero", numeroPlace, "year", year));
-    return row == null ? null : Db.str(row, "id");
+    return marche.idPlaceParNumero(numeroPlace, year);
   }
 
   private Map<String, Object> findOccupant(String occupantId) {
@@ -119,14 +111,9 @@ public class MarcheService {
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
     if (findPlaceIdByNumero(numeroPlace, year) != null) throw AppException.conflict("Une place avec ce numéro existe déjà pour cette année.");
     Map<String, Object> occupant = findOccupant(occupantId);
-    Map<String, Object> row = db.one("""
-        INSERT INTO "MarketPlace" ("id", "numeroPlace", "type", "zone", "occupantId", "activite", "telephone", "dateAttribution", "tarif", "periode", "statut", "year", "createdAt", "updatedAt")
-        VALUES (:id, :numeroPlace, :type, :zone, :occupantId, :activite, :telephone, :dateAttribution, :tarif, :periode, :statut, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        RETURNING *
-        """, Db.params("id", Db.uuid(), "numeroPlace", numeroPlace, "type", type, "zone", zone, "occupantId", occupantId,
-        "activite", truthy(input.activite()) ? input.activite().strip() : null,
-        "telephone", occupant == null ? null : emptyToNull(occupant.get("telephone")),
-        "dateAttribution", occupantId != null ? Timestamp.from(Instant.now()) : null, "tarif", tarif, "periode", periode, "statut", statut, "year", year));
+    Map<String, Object> row = marche.insererPlace(Db.uuid(), new MarcheRepository.Place(numeroPlace, type, zone, occupantId,
+        truthy(input.activite()) ? input.activite().strip() : null, occupant == null ? null : emptyToNull(occupant.get("telephone")),
+        occupantId != null ? Timestamp.from(Instant.now()) : null, tarif, periode, statut, year));
     putOccupant(row, occupant);
     auditTrail.record(actor, "Création place marché", "Marché", "Place " + row.get("numeroPlace") + " créée (" + row.get("type") + ")");
     loyers.genererInterne(Db.str(row, "id"));
@@ -156,61 +143,33 @@ public class MarcheService {
         : (input.activite() == null || input.activite().strip().isEmpty() ? null : input.activite().strip());
     Object telephone = liberee ? null : occupant != null && emptyToNull(occupant.get("telephone")) != null ? occupant.get("telephone") : existing.get("telephone");
     Object dateAttribution = occupantId != null ? (existing.get("dateAttribution") != null ? existing.get("dateAttribution") : Instant.now()) : null;
-    Map<String, Object> row = db.one("""
-        UPDATE "MarketPlace" SET "numeroPlace" = :numeroPlace, "type" = :type, "zone" = :zone, "occupantId" = :occupantId, "activite" = :activite,
-          "telephone" = :telephone, "dateAttribution" = :dateAttribution, "tarif" = :tarif, "periode" = :periode, "statut" = :statut, "year" = :year,
-          "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = :id RETURNING *
-        """, Db.params("id", placeId, "numeroPlace", nextNumero, "type", truthy(input.type()) ? input.type().strip() : existing.get("type"),
-        "zone", truthy(input.zone()) ? input.zone().strip() : existing.get("zone"), "occupantId", occupantId, "activite", activite, "telephone", telephone,
-        "dateAttribution", dateAttribution, "tarif", input.tarif() == null ? existing.get("tarif") : input.tarif(),
-        "periode", truthy(input.periode()) ? input.periode().strip() : existing.get("periode"),
-        "statut", truthy(input.statut()) ? normalizePlaceStatus(input.statut()) : existing.get("statut"), "year", nextYear));
+    Map<String, Object> row = marche.modifierPlace(placeId, new MarcheRepository.Place(nextNumero,
+        truthy(input.type()) ? input.type().strip() : existing.get("type"), truthy(input.zone()) ? input.zone().strip() : existing.get("zone"),
+        occupantId, activite, telephone, dateAttribution, input.tarif() == null ? existing.get("tarif") : input.tarif(),
+        truthy(input.periode()) ? input.periode().strip() : existing.get("periode"),
+        truthy(input.statut()) ? normalizePlaceStatus(input.statut()) : existing.get("statut"), nextYear));
     putOccupant(row, occupant);
     auditTrail.record(actor, "Mise à jour place marché", "Marché", "Place " + row.get("numeroPlace") + " mise à jour");
     loyers.genererInterne(Db.str(row, "id"));
     return placeView(row);
   }
 
-  private static final String SELECT_PAYMENT = """
-      SELECT mp.*, p."numeroPlace", p."type" AS "placeType", p."zone" AS "placeZone", p."occupantId", p."activite", p."tarif",
-             p."periode" AS "placePeriode", p."statut" AS "placeStatut", p."telephone" AS "placeTelephone", p."dateAttribution" AS "placeDateAttribution",
-             c."nom" AS "occupantNom", c."prenom" AS "occupantPrenom", c."nin" AS "occupantNin", c."telephone" AS "occupantTelephone"
-      """;
-  private static final String FROM_PAYMENT = """
-      FROM "MarketPayment" mp
-      INNER JOIN "MarketPlace" p ON p."id" = mp."placeId"
-      LEFT JOIN "Contribuable" c ON c."id" = p."occupantId"
-      """;
-  private static final String ORDER_PAYMENT = " ORDER BY COALESCE(mp.\"datePaiement\", mp.\"createdAt\") DESC, mp.\"id\" DESC";
-
   public List<Map<String, Object>> listPayments(int year) {
     List<Map<String, Object>> result = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_PAYMENT + FROM_PAYMENT + " WHERE mp.\"year\" = :year" + ORDER_PAYMENT, Db.params("year", year))) result.add(paymentView(row));
+    for (Map<String, Object> row : marche.paiements(year)) result.add(paymentView(row));
     return result;
   }
 
   /** Paiements paginés, avec les compteurs par statut de toute l'année. */
   public Map<String, Object> pagePayments(int year, String search, String statut, Common.Paging paging) {
-    MapSqlParameterSource params = Db.params("year", year, "limit", paging.limit(), "offset", paging.offset());
-    StringBuilder where = new StringBuilder(" WHERE mp.\"year\" = :year");
-    if (!search.isEmpty()) {
-      where.append(" AND (p.\"numeroPlace\" ILIKE :like OR c.\"nom\" ILIKE :like OR c.\"prenom\" ILIKE :like)");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
-    }
-    if ("RETARD".equals(statut)) where.append(" AND mp.\"statut\" NOT IN ('PAYE', 'EN_ATTENTE', 'ANNULE')");
-    else if (statut != null) {
-      where.append(" AND mp.\"statut\" = :statut");
-      params.addValue("statut", statut);
-    }
     List<Map<String, Object>> data = new ArrayList<>();
-    for (Map<String, Object> row : db.list(SELECT_PAYMENT + FROM_PAYMENT + where + ORDER_PAYMENT + " LIMIT :limit OFFSET :offset", params)) data.add(paymentView(row));
-    long total = db.count("SELECT COUNT(*) " + FROM_PAYMENT + where, params);
+    for (Map<String, Object> row : marche.pagePaiements(year, search, statut, paging.limit(), paging.offset())) data.add(paymentView(row));
+    long total = marche.compterPaiements(year, search, statut);
     Map<String, Object> counts = new LinkedHashMap<>();
     long paye = 0;
     long attente = 0;
     long retard = 0;
-    for (Map<String, Object> row : db.list("SELECT \"statut\", COUNT(*)::bigint AS \"n\" FROM \"MarketPayment\" WHERE \"year\" = :year GROUP BY \"statut\"", Db.params("year", year))) {
+    for (Map<String, Object> row : marche.compteParStatut(year)) {
       long n = ((Number) row.get("n")).longValue();
       if ("PAYE".equals(row.get("statut"))) paye += n;
       else if ("EN_ATTENTE".equals(row.get("statut"))) attente += n;
@@ -226,28 +185,14 @@ public class MarcheService {
 
   /** Agrégats de la page Statistiques, calculés en base. */
   public Map<String, Object> statsDetails(int year) {
-    MapSqlParameterSource params = Db.params("year", year);
     List<Map<String, Object>> top = new ArrayList<>();
-    for (Map<String, Object> row : db.list("""
-        SELECT MAX(c."prenom") AS "prenom", MAX(c."nom") AS "nom", MIN(p."activite") AS "activite", MIN(p."numeroPlace") AS "place",
-               COUNT(*)::bigint AS "paiements", SUM(mp."montant") AS "montant"
-        FROM "MarketPayment" mp
-        INNER JOIN "MarketPlace" p ON p."id" = mp."placeId"
-        LEFT JOIN "Contribuable" c ON c."id" = p."occupantId"
-        WHERE mp."year" = :year AND mp."statut" = 'PAYE' AND p."occupantId" IS NOT NULL
-        GROUP BY p."occupantId" ORDER BY "montant" DESC LIMIT 5
-        """, params)) {
+    for (Map<String, Object> row : marche.meilleursCommercants(year)) {
       String nom = (nz(row.get("prenom")) + " " + nz(row.get("nom"))).strip();
       top.add(Api.map("nom", nom.isEmpty() ? "Inconnu" : nom, "activite", row.get("activite") == null ? "-" : row.get("activite"),
           "place", row.get("place"), "paiements", ((Number) row.get("paiements")).longValue(), "montant", Db.num(row, "montant")));
     }
     List<Map<String, Object>> mois = new ArrayList<>();
-    for (Map<String, Object> row : db.list("""
-        SELECT to_char(date_trunc('month', "datePaiement"), 'YYYY-MM') AS "mois", COUNT(DISTINCT "placeId")::bigint AS "places", SUM("montant") AS "montant"
-        FROM "MarketPayment"
-        WHERE "year" = :year AND "statut" = 'PAYE' AND "datePaiement" IS NOT NULL
-        GROUP BY 1
-        """, params)) {
+    for (Map<String, Object> row : marche.recettesParMois(year)) {
       mois.add(Api.map("mois", row.get("mois"), "places", ((Number) row.get("places")).longValue(), "montant", Db.num(row, "montant")));
     }
     return Api.map("topCommercants", top, "evolutionMensuelle", mois);
@@ -284,7 +229,7 @@ public class MarcheService {
     if (placeId.isEmpty() || periode.isEmpty()) throw AppException.validation("La place et la période de paiement sont requises.");
     if (montant <= 0) throw AppException.validation("Le montant du paiement marché est invalide.");
     // Une même période ne peut pas être encaissée deux fois, même à la même seconde.
-    db.one("SELECT \"id\" FROM \"MarketPlace\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", placeId));
+    marche.verrouillerPlace(placeId);
     Map<String, Object> place = findPlace(placeId);
     if (place == null) throw AppException.notFound("Place de marché introuvable.");
     // Seul un responsable peut encaisser un montant différent du tarif de la place.
@@ -301,28 +246,16 @@ public class MarcheService {
     String numeroRecu = encaisse ? numeros.next(NumeroSequence.Series.RECU_MARCHE, year) : null;
     String modePaiement = input.modePaiement() == null ? "ESPECE" : input.modePaiement();
     String agentId = encaisse ? actor.userId() : null;
-    List<Map<String, Object>> existing = db.list("""
-        SELECT "id", "statut" FROM "MarketPayment" WHERE "placeId" = :placeId AND "periode" = :periode AND "year" = :year ORDER BY "createdAt" ASC
-        """, Db.params("placeId", placeId, "periode", periode, "year", year)).stream().filter(item -> !"ANNULE".equals(item.get("statut"))).toList();
+    List<Map<String, Object>> existing = marche.paiementsDeLaPeriode(placeId, periode, year).stream()
+        .filter(item -> !"ANNULE".equals(item.get("statut"))).toList();
     if (statut.equals("PAYE") && existing.stream().anyMatch(item -> "PAYE".equals(item.get("statut")))) {
       throw AppException.conflict("La période " + periode + " de la place " + place.get("numeroPlace") + " est déjà payée.");
     }
     // Un paiement en attente ou en retard pour la même période est encaissé, pas dupliqué.
     Map<String, Object> due = statut.equals("PAYE") ? existing.stream().filter(item -> !"PAYE".equals(item.get("statut"))).findFirst().orElse(null) : null;
-    Map<String, Object> created;
-    if (due != null) {
-      created = db.one("""
-          UPDATE "MarketPayment" SET "montant" = :montant, "reference" = :reference, "statut" = 'PAYE', "datePaiement" = :datePaiement, "numeroRecu" = :numeroRecu, "modePaiement" = :modePaiement, "agentId" = :agentId, "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "id" = :id RETURNING *
-          """, Db.params("id", due.get("id"), "montant", montant, "reference", reference, "datePaiement", datePaiement, "numeroRecu", numeroRecu, "modePaiement", modePaiement, "agentId", agentId));
-    } else {
-      created = db.one("""
-          INSERT INTO "MarketPayment" ("id", "placeId", "montant", "reference", "periode", "statut", "datePaiement", "year", "numeroRecu", "modePaiement", "agentId", "createdAt", "updatedAt")
-          VALUES (:id, :placeId, :montant, :reference, :periode, :statut, :datePaiement, :year, :numeroRecu, :modePaiement, :agentId, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-          RETURNING *
-          """, Db.params("id", Db.uuid(), "placeId", placeId, "montant", montant, "reference", reference, "periode", periode, "statut", statut,
-          "datePaiement", datePaiement, "year", year, "numeroRecu", numeroRecu, "modePaiement", modePaiement, "agentId", agentId));
-    }
+    MarcheRepository.Encaissement encaissement = new MarcheRepository.Encaissement(montant, reference, datePaiement, numeroRecu, modePaiement, agentId);
+    Map<String, Object> created = due != null ? marche.encaisserDu(due.get("id"), encaissement)
+        : marche.insererPaiement(Db.uuid(), placeId, periode, statut, year, encaissement);
     withPlace(created, place);
     auditTrail.record(actor, "Paiement marché", "Marché", "Paiement enregistré pour la place " + place.get("numeroPlace") + " (" + Js.num(montant) + " FCFA)");
     return paymentView(created);
@@ -330,18 +263,18 @@ public class MarcheService {
 
   @Transactional
   public void cancelPayment(Actor actor, String id, String motif) {
-    Map<String, Object> payment = db.one("SELECT * FROM \"MarketPayment\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id));
+    Map<String, Object> payment = marche.verrouillerPaiement(id);
     if (payment == null) throw AppException.notFound("Paiement introuvable.");
     if ("ANNULE".equals(payment.get("statut"))) throw AppException.conflict("Ce paiement est déjà annulé.");
     Common.assertRecordYearOpen((int) Db.num(payment, "year"));
     caisse.assertOuverte(Db.str(payment, "agentId"), Db.date(payment, "datePaiement"));
-    db.update("UPDATE \"MarketPayment\" SET \"statut\" = 'ANNULE', \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id", Db.params("id", id));
+    marche.annulerPaiement(id);
     auditTrail.record(actor, "Annulation paiement marché", "Marché", "Paiement " + payment.get("periode") + " annulé (" + Js.num(Db.num(payment, "montant")) + " FCFA) : " + motif, "warning");
   }
 
   public Map<String, Object> stats(int year) {
-    List<Map<String, Object>> places = db.list("SELECT \"statut\", \"occupantId\" FROM \"MarketPlace\" WHERE \"year\" = :year", Db.params("year", year));
-    List<Map<String, Object>> paiements = db.list("SELECT \"montant\", \"statut\", \"datePaiement\" FROM \"MarketPayment\" WHERE \"year\" = :year", Db.params("year", year));
+    List<Map<String, Object>> places = marche.placesPourStatistiques(year);
+    List<Map<String, Object>> paiements = marche.paiementsPourStatistiques(year);
     long totales = places.size();
     long occupees = places.stream().filter(p -> "OCCUPEE".equals(p.get("statut"))).count();
     double payes = 0;

@@ -35,6 +35,18 @@ public class MarcheRepository {
   /** Encaissement d'une période : montant, référence, date, reçu, mode et agent. */
   public record Encaissement(double montant, String reference, Instant datePaiement, String numeroRecu, String modePaiement, String agentId) {}
 
+  public record CompteStatut(String statut, long nombre) {}
+
+  public record Commercant(String prenom, String nom, String activite, String place, long paiements, double montant) {}
+
+  public record RecetteMensuelle(String mois, long places, double montant) {}
+
+  public record PaiementPeriode(String id, String statut) {}
+
+  public record OccupationPlace(String statut, String occupantId) {}
+
+  public record PaiementResume(double montant, String statut, Instant datePaiement) {}
+
   private final Db db;
 
   public MarcheRepository(Db db) {
@@ -43,12 +55,13 @@ public class MarcheRepository {
 
   // --- Places ------------------------------------------------------------------------------------
 
-  public List<Map<String, Object>> places(int year) {
-    return db.list(SELECT_PLACE + " WHERE p.\"year\" = :year ORDER BY p.\"numeroPlace\" ASC", Db.params("year", year));
+  public List<PlaceMarche> places(int year) {
+    return db.list(SELECT_PLACE + " WHERE p.\"year\" = :year ORDER BY p.\"numeroPlace\" ASC", Db.params("year", year)).stream()
+        .map(PlaceMarche::depuis).toList();
   }
 
-  public Map<String, Object> place(String id) {
-    return db.one(SELECT_PLACE + " WHERE p.\"id\" = :id LIMIT 1", Db.params("id", id));
+  public PlaceMarche place(String id) {
+    return PlaceMarche.depuis(db.one(SELECT_PLACE + " WHERE p.\"id\" = :id LIMIT 1", Db.params("id", id)));
   }
 
   public String idPlaceParNumero(String numeroPlace, int year) {
@@ -57,21 +70,23 @@ public class MarcheRepository {
     return row == null ? null : Db.str(row, "id");
   }
 
-  public Map<String, Object> insererPlace(String id, Place p) {
-    return db.one("""
+  /** Place insérée, sans son occupant. */
+  public PlaceMarche insererPlace(String id, Place p) {
+    return PlaceMarche.depuis(db.one("""
         INSERT INTO "MarketPlace" ("id", "numeroPlace", "type", "zone", "occupantId", "activite", "telephone", "dateAttribution", "tarif", "periode", "statut", "year", "createdAt", "updatedAt")
         VALUES (:id, :numeroPlace, :type, :zone, :occupantId, :activite, :telephone, :dateAttribution, :tarif, :periode, :statut, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *
-        """, placeParams(id, p));
+        """, placeParams(id, p)));
   }
 
-  public Map<String, Object> modifierPlace(String id, Place p) {
-    return db.one("""
+  /** Place modifiée, sans son occupant. */
+  public PlaceMarche modifierPlace(String id, Place p) {
+    return PlaceMarche.depuis(db.one("""
         UPDATE "MarketPlace" SET "numeroPlace" = :numeroPlace, "type" = :type, "zone" = :zone, "occupantId" = :occupantId, "activite" = :activite,
           "telephone" = :telephone, "dateAttribution" = :dateAttribution, "tarif" = :tarif, "periode" = :periode, "statut" = :statut, "year" = :year,
           "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = :id RETURNING *
-        """, placeParams(id, p));
+        """, placeParams(id, p)));
   }
 
   private static MapSqlParameterSource placeParams(String id, Place p) {
@@ -87,8 +102,9 @@ public class MarcheRepository {
 
   // --- Paiements ---------------------------------------------------------------------------------
 
-  public List<Map<String, Object>> paiements(int year) {
-    return db.list(SELECT_PAYMENT + FROM_PAYMENT + " WHERE mp.\"year\" = :year" + ORDER_PAYMENT, Db.params("year", year));
+  public List<PaiementMarche> paiements(int year) {
+    return db.list(SELECT_PAYMENT + FROM_PAYMENT + " WHERE mp.\"year\" = :year" + ORDER_PAYMENT, Db.params("year", year)).stream()
+        .map(PaiementMarche::avecPlace).toList();
   }
 
   /** Filtre des paiements ; « RETARD » regroupe tout ce qui n'est ni payé, ni en attente, ni annulé. */
@@ -106,9 +122,10 @@ public class MarcheRepository {
     return where.toString();
   }
 
-  public List<Map<String, Object>> pagePaiements(int year, String search, String statut, int limit, long offset) {
+  public List<PaiementMarche> pagePaiements(int year, String search, String statut, int limit, long offset) {
     MapSqlParameterSource params = Db.params("year", year, "limit", limit, "offset", offset);
-    return db.list(SELECT_PAYMENT + FROM_PAYMENT + where(search, statut, params) + ORDER_PAYMENT + " LIMIT :limit OFFSET :offset", params);
+    return db.list(SELECT_PAYMENT + FROM_PAYMENT + where(search, statut, params) + ORDER_PAYMENT + " LIMIT :limit OFFSET :offset", params).stream()
+        .map(PaiementMarche::avecPlace).toList();
   }
 
   public long compterPaiements(int year, String search, String statut) {
@@ -117,12 +134,13 @@ public class MarcheRepository {
   }
 
   /** Nombre de paiements de l'année par statut (colonnes statut, n). */
-  public List<Map<String, Object>> compteParStatut(int year) {
-    return db.list("SELECT \"statut\", COUNT(*)::bigint AS \"n\" FROM \"MarketPayment\" WHERE \"year\" = :year GROUP BY \"statut\"", Db.params("year", year));
+  public List<CompteStatut> compteParStatut(int year) {
+    return db.list("SELECT \"statut\", COUNT(*)::bigint AS \"n\" FROM \"MarketPayment\" WHERE \"year\" = :year GROUP BY \"statut\"", Db.params("year", year))
+        .stream().map(r -> new CompteStatut(Db.str(r, "statut"), (long) Db.num(r, "n"))).toList();
   }
 
   /** Les cinq occupants qui ont le plus payé dans l'année. */
-  public List<Map<String, Object>> meilleursCommercants(int year) {
+  public List<Commercant> meilleursCommercants(int year) {
     return db.list("""
         SELECT MAX(c."prenom") AS "prenom", MAX(c."nom") AS "nom", MIN(p."activite") AS "activite", MIN(p."numeroPlace") AS "place",
                COUNT(*)::bigint AS "paiements", SUM(mp."montant") AS "montant"
@@ -131,47 +149,51 @@ public class MarcheRepository {
         LEFT JOIN "Contribuable" c ON c."id" = p."occupantId"
         WHERE mp."year" = :year AND mp."statut" = 'PAYE' AND p."occupantId" IS NOT NULL
         GROUP BY p."occupantId" ORDER BY "montant" DESC LIMIT 5
-        """, Db.params("year", year));
+        """, Db.params("year", year)).stream().map(r -> new Commercant(Db.str(r, "prenom"), Db.str(r, "nom"), Db.str(r, "activite"),
+        Db.str(r, "place"), (long) Db.num(r, "paiements"), Db.num(r, "montant"))).toList();
   }
 
   /** Recettes payées et places distinctes, par mois de paiement (colonnes mois, places, montant). */
-  public List<Map<String, Object>> recettesParMois(int year) {
+  public List<RecetteMensuelle> recettesParMois(int year) {
     return db.list("""
         SELECT to_char(date_trunc('month', "datePaiement"), 'YYYY-MM') AS "mois", COUNT(DISTINCT "placeId")::bigint AS "places", SUM("montant") AS "montant"
         FROM "MarketPayment"
         WHERE "year" = :year AND "statut" = 'PAYE' AND "datePaiement" IS NOT NULL
         GROUP BY 1
-        """, Db.params("year", year));
+        """, Db.params("year", year)).stream().map(r -> new RecetteMensuelle(Db.str(r, "mois"), (long) Db.num(r, "places"), Db.num(r, "montant"))).toList();
   }
 
   /** Paiements d'une place pour une période et une année, du plus ancien au plus récent (colonnes id, statut). */
-  public List<Map<String, Object>> paiementsDeLaPeriode(String placeId, String periode, int year) {
+  public List<PaiementPeriode> paiementsDeLaPeriode(String placeId, String periode, int year) {
     return db.list("""
         SELECT "id", "statut" FROM "MarketPayment" WHERE "placeId" = :placeId AND "periode" = :periode AND "year" = :year ORDER BY "createdAt" ASC
-        """, Db.params("placeId", placeId, "periode", periode, "year", year));
+        """, Db.params("placeId", placeId, "periode", periode, "year", year)).stream()
+        .map(r -> new PaiementPeriode(Db.str(r, "id"), Db.str(r, "statut"))).toList();
   }
 
   /** Passe un paiement dû en payé et renvoie la ligne. */
-  public Map<String, Object> encaisserDu(Object id, Encaissement e) {
-    return db.one("""
+  /** Paiement dû passé en payé, sans sa place. */
+  public PaiementMarche encaisserDu(String id, Encaissement e) {
+    return PaiementMarche.depuis(db.one("""
         UPDATE "MarketPayment" SET "montant" = :montant, "reference" = :reference, "statut" = 'PAYE', "datePaiement" = :datePaiement, "numeroRecu" = :numeroRecu, "modePaiement" = :modePaiement, "agentId" = :agentId, "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = :id RETURNING *
         """, Db.params("id", id, "montant", e.montant(), "reference", e.reference(), "datePaiement", e.datePaiement(), "numeroRecu", e.numeroRecu(),
-        "modePaiement", e.modePaiement(), "agentId", e.agentId()));
+        "modePaiement", e.modePaiement(), "agentId", e.agentId())), null);
   }
 
-  public Map<String, Object> insererPaiement(String id, String placeId, String periode, String statut, int year, Encaissement e) {
-    return db.one("""
+  /** Paiement inséré, sans sa place. */
+  public PaiementMarche insererPaiement(String id, String placeId, String periode, String statut, int year, Encaissement e) {
+    return PaiementMarche.depuis(db.one("""
         INSERT INTO "MarketPayment" ("id", "placeId", "montant", "reference", "periode", "statut", "datePaiement", "year", "numeroRecu", "modePaiement", "agentId", "createdAt", "updatedAt")
         VALUES (:id, :placeId, :montant, :reference, :periode, :statut, :datePaiement, :year, :numeroRecu, :modePaiement, :agentId, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *
         """, Db.params("id", id, "placeId", placeId, "montant", e.montant(), "reference", e.reference(), "periode", periode, "statut", statut,
-        "datePaiement", e.datePaiement(), "year", year, "numeroRecu", e.numeroRecu(), "modePaiement", e.modePaiement(), "agentId", e.agentId()));
+        "datePaiement", e.datePaiement(), "year", year, "numeroRecu", e.numeroRecu(), "modePaiement", e.modePaiement(), "agentId", e.agentId())), null);
   }
 
   /** Paiement verrouillé jusqu'à la fin de la transaction (FOR UPDATE), null s'il n'existe pas. */
-  public Map<String, Object> verrouillerPaiement(String id) {
-    return db.one("SELECT * FROM \"MarketPayment\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id));
+  public PaiementMarche verrouillerPaiement(String id) {
+    return PaiementMarche.depuis(db.one("SELECT * FROM \"MarketPayment\" WHERE \"id\" = :id FOR UPDATE", Db.params("id", id)), null);
   }
 
   public void annulerPaiement(String id) {
@@ -179,12 +201,14 @@ public class MarcheRepository {
   }
 
   /** Statut et occupant de chaque place de l'année. */
-  public List<Map<String, Object>> placesPourStatistiques(int year) {
-    return db.list("SELECT \"statut\", \"occupantId\" FROM \"MarketPlace\" WHERE \"year\" = :year", Db.params("year", year));
+  public List<OccupationPlace> placesPourStatistiques(int year) {
+    return db.list("SELECT \"statut\", \"occupantId\" FROM \"MarketPlace\" WHERE \"year\" = :year", Db.params("year", year)).stream()
+        .map(r -> new OccupationPlace(Db.str(r, "statut"), Db.str(r, "occupantId"))).toList();
   }
 
   /** Montant, statut et date de chaque paiement de l'année. */
-  public List<Map<String, Object>> paiementsPourStatistiques(int year) {
-    return db.list("SELECT \"montant\", \"statut\", \"datePaiement\" FROM \"MarketPayment\" WHERE \"year\" = :year", Db.params("year", year));
+  public List<PaiementResume> paiementsPourStatistiques(int year) {
+    return db.list("SELECT \"montant\", \"statut\", \"datePaiement\" FROM \"MarketPayment\" WHERE \"year\" = :year", Db.params("year", year)).stream()
+        .map(r -> new PaiementResume(Db.num(r, "montant"), Db.str(r, "statut"), Db.date(r, "datePaiement"))).toList();
   }
 }

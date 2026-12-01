@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
@@ -71,8 +72,8 @@ public class TransactionService {
     String target = label.apply(criteria.categorie());
     Set<String> categories = new LinkedHashSet<>();
     categories.add(criteria.categorie());
-    for (Map<String, Object> row : tickets.compteParCategorie(criteria.year())) {
-      String value = Db.str(row, "categorie");
+    for (TransactionRepository.CompteCategorie row : tickets.compteParCategorie(criteria.year())) {
+      String value = row.categorie();
       if (label.apply(value).equals(target)) categories.add(value);
     }
     return criteria.withCategories(new ArrayList<>(categories));
@@ -80,23 +81,23 @@ public class TransactionService {
 
   // --- Lecture -----------------------------------------------------------------------------------
 
-  private static Set<String> ids(List<Map<String, Object>> rows, String key) {
+  private static Set<String> ids(List<Ticket> rows, java.util.function.Function<Ticket, String> cle) {
     Set<String> ids = new LinkedHashSet<>();
-    for (Map<String, Object> row : rows) ids.add(Db.str(row, key));
+    for (Ticket row : rows) ids.add(cle.apply(row));
     return ids;
   }
 
   public TransactionVues.PageTickets list(TransactionCriteria input, int page, int limit) {
     TransactionCriteria criteria = withCategoryVariants(input);
-    List<Map<String, Object>> rows = tickets.page(criteria, limit, (long) (page - 1) * limit);
+    List<Ticket> rows = tickets.page(criteria, limit, (long) (page - 1) * limit);
     long total = tickets.compter(criteria);
     TransactionRepository.Totaux paid = tickets.totauxPayes(criteria);
 
-    Map<String, Map<String, Object>> contribuables = tickets.contribuablesParId(ids(rows, "contribuableId"));
-    Map<String, Map<String, Object>> agents = tickets.agentsParId(ids(rows, "agentId"));
+    Map<String, Contribuable> contribuables = tickets.contribuablesParId(ids(rows, Ticket::contribuableId));
+    Map<String, TransactionRepository.Agent> agents = tickets.agentsParId(ids(rows, Ticket::agentId));
     List<TransactionVues.TicketDetaille> data = new ArrayList<>();
-    for (Map<String, Object> row : rows) {
-      data.add(TransactionVues.ticket(row, contribuables.get(Db.str(row, "contribuableId")), agents.get(Db.str(row, "agentId"))));
+    for (Ticket row : rows) {
+      data.add(TransactionVues.ticket(row, contribuables.get(row.contribuableId()), agents.get(row.agentId())));
     }
     Map<String, Object> meta = Api.map("page", page, "limit", limit, "total", total,
         "totalPages", Math.max(1, (long) Math.ceil((double) total / limit)),
@@ -107,11 +108,11 @@ public class TransactionService {
   public List<TransactionVues.CategorieUtilisee> usedCategories(int year) {
     UnaryOperator<String> label = labels.labeler();
     Map<String, TransactionVues.CategorieUtilisee> byLabel = new LinkedHashMap<>();
-    for (Map<String, Object> row : tickets.compteParCategorie(year)) {
-      String libelle = label.apply(Db.str(row, "categorie"));
+    for (TransactionRepository.CompteCategorie row : tickets.compteParCategorie(year)) {
+      String libelle = label.apply(row.categorie());
       TransactionVues.CategorieUtilisee current = byLabel.get(libelle);
-      byLabel.put(libelle, new TransactionVues.CategorieUtilisee(current != null ? current.valeur() : row.get("categorie"), libelle,
-          (current != null ? current.nombre() : 0L) + (long) Db.num(row, "nombre")));
+      byLabel.put(libelle, new TransactionVues.CategorieUtilisee(current != null ? current.valeur() : row.categorie(), libelle,
+          (current != null ? current.nombre() : 0L) + row.nombre()));
     }
     Collator collator = Collator.getInstance(Locale.FRENCH);
     List<TransactionVues.CategorieUtilisee> result = new ArrayList<>(byLabel.values());
@@ -120,16 +121,16 @@ public class TransactionService {
   }
 
   /** Recettes encaissées (PAYE) d'une période, réparties par catégorie (periodStats). */
-  private TransactionVues.Periode periodStats(List<Map<String, Object>> rows, UnaryOperator<String> label) {
+  private TransactionVues.Periode periodStats(List<TransactionRepository.RecetteCategorie> rows, UnaryOperator<String> label) {
     Map<String, Double> byCategory = new LinkedHashMap<>();
     double total = 0;
     long transactions = 0;
-    for (Map<String, Object> row : rows) {
-      String nom = label.apply(Db.str(row, "categorie"));
-      double montant = Db.num(row, "montant");
+    for (TransactionRepository.RecetteCategorie row : rows) {
+      String nom = label.apply(row.categorie());
+      double montant = row.montant();
       byCategory.merge(nom, montant, Double::sum);
       total += montant;
-      transactions += (long) Db.num(row, "nombre");
+      transactions += row.nombre();
     }
     final double sum = total;
     List<Map.Entry<String, Double>> entries = new ArrayList<>(byCategory.entrySet());
@@ -183,21 +184,21 @@ public class TransactionService {
     Instant cursorCreatedAt = null;
     String cursorId = null;
     for (;;) {
-      List<Map<String, Object>> batch = tickets.lotExport(criteria, cursorCreatedAt, cursorId, TAILLE_LOT_EXPORT);
+      List<TransactionRepository.LigneExport> batch = tickets.lotExport(criteria, cursorCreatedAt, cursorId, TAILLE_LOT_EXPORT);
       if (batch.isEmpty()) return;
       StringBuilder chunk = new StringBuilder();
-      for (Map<String, Object> row : batch) {
-        String iso = JacksonConfig.iso(Db.date(row, "date"));
-        chunk.append(line(List.of(Db.str(row, "numero"), iso.substring(0, 10), iso.substring(11, 16), label.apply(Db.str(row, "categorie")),
-            Db.str(row, "service"), person(row.get("cPrenom"), row.get("cNom")), row.get("cNin") == null ? "" : row.get("cNin"),
-            person(row.get("aPrenom"), row.get("aNom")), Db.num(row, "montant"), Db.str(row, "statut"), Db.str(row, "modePaiement"))));
+      for (TransactionRepository.LigneExport row : batch) {
+        String iso = JacksonConfig.iso(row.date());
+        chunk.append(line(List.of(row.numero(), iso.substring(0, 10), iso.substring(11, 16), label.apply(row.categorie()), row.service(),
+            person(row.contribuablePrenom(), row.contribuableNom()), row.contribuableNin() == null ? "" : row.contribuableNin(),
+            person(row.agentPrenom(), row.agentNom()), row.montant(), row.statut(), row.modePaiement())));
       }
       out.write(chunk.toString());
       out.flush();
       if (batch.size() < TAILLE_LOT_EXPORT) return;
-      Map<String, Object> last = batch.get(batch.size() - 1);
-      cursorCreatedAt = Db.date(last, "createdAt");
-      cursorId = Db.str(last, "id");
+      TransactionRepository.LigneExport last = batch.get(batch.size() - 1);
+      cursorCreatedAt = last.createdAt();
+      cursorId = last.id();
     }
   }
 

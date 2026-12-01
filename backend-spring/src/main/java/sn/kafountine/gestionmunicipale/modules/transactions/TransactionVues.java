@@ -39,29 +39,26 @@ public final class TransactionVues {
 
   public record Statistiques(Periode aujourdhui, Periode mois, Periode annee, long totalTransactions, double recettesPayees, double recettesTotal) {}
 
-  /** Ligne d'un ticket après écriture : montants en Decimal (chaîne), comme Prisma les rend. */
-  public static Ticket ticketEcrit(Map<String, Object> r) {
-    return new Ticket(r.get("id"), r.get("numero"), r.get("contribuableId"), r.get("agentId"), r.get("categorie"), r.get("service"), r.get("quantite"),
-        Js.decimal(r.get("tarifUnitaire")), Js.decimal(r.get("montant")), r.get("modePaiement"), r.get("statut"), r.get("date"), r.get("year"),
-        r.get("createdAt"), r.get("updatedAt"));
+  /** Ticket qui vient d'être écrit : montants en Decimal (chaîne), comme Prisma les rend. */
+  public static Ticket ticketEcrit(sn.kafountine.gestionmunicipale.modules.transactions.Ticket t) {
+    return new Ticket(t.id(), t.numero(), t.contribuableId(), t.agentId(), t.categorie(), t.service(), t.quantite(), Js.decimal(t.tarifUnitaire()),
+        Js.decimal(t.montant()), t.modePaiement(), t.statut(), t.date(), t.year(), t.createdAt(), t.updatedAt());
   }
 
-  public static TicketDetaille ticket(Map<String, Object> r, Map<String, Object> contribuable, Map<String, Object> agent) {
-    return new TicketDetaille(r.get("id"), r.get("numero"), r.get("contribuableId"), r.get("agentId"), r.get("categorie"), r.get("service"),
-        r.get("quantite"), r.get("tarifUnitaire"), r.get("montant"), r.get("modePaiement"), r.get("statut"), r.get("date"), r.get("year"),
-        r.get("createdAt"), r.get("updatedAt"), contribuable(contribuable), agent(agent));
+  public static TicketDetaille ticket(sn.kafountine.gestionmunicipale.modules.transactions.Ticket t,
+      sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable contribuable, TransactionRepository.Agent agent) {
+    return new TicketDetaille(t.id(), t.numero(), t.contribuableId(), t.agentId(), t.categorie(), t.service(), t.quantite(), t.tarifUnitaire(),
+        t.montant(), t.modePaiement(), t.statut(), t.date(), t.year(), t.createdAt(), t.updatedAt(), contribuable(contribuable), agent(agent));
   }
 
-  private static Contribuable contribuable(Map<String, Object> c) {
+  private static Contribuable contribuable(sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable c) {
     if (c == null) return null;
-    return new Contribuable(c.get("id"), c.get("nin"), c.get("nom"), c.get("prenom"), c.get("dateNaiss"), c.get("lieuNaiss"), c.get("adresse"),
-        c.get("telephone"), c.get("email"), c.get("profession"), c.get("typeContribuable"), c.get("zone"), Js.decimal(c.get("montantImpot")),
-        c.get("isActive"), c.get("createdAt"), c.get("updatedAt"));
+    return new Contribuable(c.id(), c.nin(), c.nom(), c.prenom(), c.dateNaiss(), c.lieuNaiss(), c.adresse(), c.telephone(), c.email(), c.profession(),
+        c.typeContribuable(), c.zone(), Js.decimal(c.montantImpot()), c.isActive(), c.createdAt(), c.updatedAt());
   }
 
-  private static Agent agent(Map<String, Object> a) {
+  private static Agent agent(TransactionRepository.Agent a) {
     if (a == null) return null;
-    return new Agent(a.get("id"), a.get("email"), a.get("nom"), a.get("prenom"), a.get("role"), a.get("telephone"), a.get("isActive"),
-        a.get("lastLogin"), a.get("createdAt"), a.get("updatedAt"));
+    return new Agent(a.id(), a.email(), a.nom(), a.prenom(), a.role(), a.telephone(), a.isActive(), a.lastLogin(), a.createdAt(), a.updatedAt());
   }
 }

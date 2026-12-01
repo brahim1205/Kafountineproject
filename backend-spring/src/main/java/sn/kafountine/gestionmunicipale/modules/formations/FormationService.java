@@ -14,7 +14,6 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
@@ -44,13 +43,13 @@ public class FormationService {
 
   public List<FormationVues.Formation> listFormations(int year) {
     List<FormationVues.Formation> result = new ArrayList<>();
-    for (Map<String, Object> row : formations.formations(year)) {
-      result.add(FormationVues.formation(row));
+    for (FormationRepository.Formation f : formations.formations(year)) {
+      result.add(FormationVues.formation(f));
     }
     return result;
   }
 
-  private Map<String, Object> findProgram(String id) {
+  private FormationRepository.Formation findProgram(String id) {
     return formations.formation(id);
   }
 
@@ -70,9 +69,9 @@ public class FormationService {
       throw AppException.validation("Les informations de formation sont incomplètes.");
     }
     int year = input.year() != null && input.year() != 0 ? input.year() : dateDebut.atZone(ZoneId.systemDefault()).getYear();
-    Map<String, Object> created = formations.insererFormation(Api.map("id", Db.uuid(), "nom", nom, "domaine", domaine, "duree", duree, "responsable", responsable, "budget", budget,
-        "dateDebut", dateDebut, "dateFin", dateFin, "statut", statut, "year", year));
-    auditTrail.record(actor, "Création formation", "Formations", "Formation " + created.get("nom") + " créée");
+    FormationRepository.Formation created = formations.insererFormation(Db.uuid(),
+        new FormationRepository.Programme(nom, domaine, duree, responsable, budget, dateDebut, dateFin, statut, year));
+    auditTrail.record(actor, "Création formation", "Formations", "Formation " + created.nom() + " créée");
     return FormationVues.formation(created);
   }
 
@@ -84,33 +83,34 @@ public class FormationService {
 
   @Transactional
   public FormationVues.Formation updateFormation(Actor actor, String id, FormationInput input) {
-    Map<String, Object> existing = findProgram(id);
+    FormationRepository.Formation existing = findProgram(id);
     if (existing == null) throw AppException.notFound("Formation introuvable.");
-    Map<String, Object> updated = formations.modifierFormation(Api.map("id", id, "nom", truthy(input.nom()) ? input.nom().strip() : existing.get("nom"),
-        "domaine", truthy(input.domaine()) ? input.domaine().strip() : existing.get("domaine"),
-        "duree", truthy(input.duree()) ? input.duree().strip() : existing.get("duree"),
-        "responsable", truthy(input.responsable()) ? input.responsable().strip() : existing.get("responsable"),
-        "budget", input.budget() == null ? existing.get("budget") : input.budget(),
-        "dateDebut", truthy(input.dateDebut()) ? date(input.dateDebut()) : existing.get("dateDebut"),
-        "dateFin", truthy(input.dateFin()) ? date(input.dateFin()) : existing.get("dateFin"),
-        "statut", truthy(input.statut()) ? normalizeStatus(input.statut()) : existing.get("statut"),
-        "year", input.year() != null && input.year() != 0 ? input.year() : existing.get("year")));
-    auditTrail.record(actor, "Mise à jour formation", "Formations", "Formation " + updated.get("nom") + " mise à jour");
+    FormationRepository.Formation updated = formations.modifierFormation(id, new FormationRepository.Programme(
+        truthy(input.nom()) ? input.nom().strip() : existing.nom(),
+        truthy(input.domaine()) ? input.domaine().strip() : existing.domaine(),
+        truthy(input.duree()) ? input.duree().strip() : existing.duree(),
+        truthy(input.responsable()) ? input.responsable().strip() : existing.responsable(),
+        input.budget() == null ? existing.budget() : input.budget(),
+        truthy(input.dateDebut()) ? date(input.dateDebut()) : existing.dateDebut(),
+        truthy(input.dateFin()) ? date(input.dateFin()) : existing.dateFin(),
+        truthy(input.statut()) ? normalizeStatus(input.statut()) : existing.statut(),
+        input.year() != null && input.year() != 0 ? input.year() : existing.year()));
+    auditTrail.record(actor, "Mise à jour formation", "Formations", "Formation " + updated.nom() + " mise à jour");
     return FormationVues.formation(updated);
   }
 
   @Transactional
   public void deleteFormation(Actor actor, String id) {
-    Map<String, Object> existing = findProgram(id);
+    FormationRepository.Formation existing = findProgram(id);
     if (existing == null) throw AppException.notFound("Formation introuvable.");
     formations.supprimerFormation(id);
-    auditTrail.record(actor, "Suppression formation", "Formations", "Formation " + existing.get("nom") + " supprimée", "warning");
+    auditTrail.record(actor, "Suppression formation", "Formations", "Formation " + existing.nom() + " supprimée", "warning");
   }
 
   /** Nombre d'éléments par valeur de `key`, dans l'ordre d'apparition, avec leur part en pourcentage. */
-  private static Map<String, Long> repartition(List<Map<String, Object>> items, String key) {
+  private static Map<String, Long> repartition(List<String> valeurs) {
     Map<String, Long> counts = new LinkedHashMap<>();
-    for (Map<String, Object> item : items) counts.merge(Db.str(item, key), 1L, Long::sum);
+    for (String valeur : valeurs) counts.merge(valeur, 1L, Long::sum);
     return counts;
   }
 
@@ -119,31 +119,31 @@ public class FormationService {
   }
 
   public FormationVues.Statistiques stats(int year) {
-    List<Map<String, Object>> programmes = formations.formationsPourStatistiques(year);
-    List<Map<String, Object>> jeunes = formations.sexeDesJeunes(year);
-    List<Map<String, Object>> enrollments = formations.statutsFinaux(year);
-    long certifies = enrollments.stream().filter(e -> "Certifié".equals(e.get("statutFinal"))).count();
+    List<FormationRepository.ProgrammeResume> programmes = formations.formationsPourStatistiques(year);
+    List<String> jeunes = formations.sexeDesJeunes(year);
+    List<String> enrollments = formations.statutsFinaux(year);
+    long certifies = enrollments.stream().filter("Certifié"::equals).count();
     double budget = 0;
-    for (Map<String, Object> f : programmes) budget += Db.num(f, "budget");
+    for (FormationRepository.ProgrammeResume f : programmes) budget += f.budget();
     List<FormationVues.ParDomaine> domaines = new ArrayList<>();
-    repartition(programmes, "domaine").forEach((domaine, n) -> domaines.add(new FormationVues.ParDomaine(domaine, n, part(n, programmes.size()))));
+    repartition(programmes.stream().map(FormationRepository.ProgrammeResume::domaine).toList()).forEach((domaine, n) -> domaines.add(new FormationVues.ParDomaine(domaine, n, part(n, programmes.size()))));
     List<FormationVues.ParSexe> sexes = new ArrayList<>();
-    repartition(jeunes, "sexe").forEach((sexe, n) -> sexes.add(new FormationVues.ParSexe(sexe, n, part(n, jeunes.size()))));
+    repartition(jeunes).forEach((sexe, n) -> sexes.add(new FormationVues.ParSexe(sexe, n, part(n, jeunes.size()))));
     return new FormationVues.Statistiques(programmes.size(),
-        programmes.stream().filter(f -> "EN_COURS".equals(f.get("statut"))).count(),
-        programmes.stream().filter(f -> "TERMINEE".equals(f.get("statut"))).count(),
+        programmes.stream().filter(f -> "EN_COURS".equals(f.statut())).count(),
+        programmes.stream().filter(f -> "TERMINEE".equals(f.statut())).count(),
         jeunes.size(), jeunes.size(), certifies, certifies, part(certifies, enrollments.size()), budget, domaines, sexes,
         List.of(new FormationVues.Annee(year, programmes.size())));
   }
 
   public List<FormationVues.Jeune> listJeunes(int year, String search, Integer limit) {
     Map<String, FormationVues.Jeune> grouped = new LinkedHashMap<>();
-    for (Map<String, Object> row : formations.jeunesEtInscriptions(year)) {
-      FormationVues.Jeune vue = FormationVues.jeune(row);
-      String id = Db.str(row, "id");
+    for (FormationRepository.Jeune jeune : formations.jeunesEtInscriptions(year)) {
+      FormationVues.Jeune vue = FormationVues.jeune(jeune);
+      String id = jeune.id();
       if (!grouped.containsKey(id)) {
         grouped.put(id, vue);
-      } else if (truthy(Db.str(row, "formationId"))) {
+      } else if (jeune.inscription() != null) {
         grouped.get(id).formations().addAll(vue.formations());
       }
     }
@@ -164,19 +164,19 @@ public class FormationService {
     if (formations.jeuneExiste(cni, telephone)) {
       throw AppException.conflict("Un jeune avec ce CNI ou ce téléphone existe déjà.");
     }
-    Map<String, Object> created = formations.insererJeune(Api.map("id", Db.uuid(), "nom", input.nom().strip(), "prenom", input.prenom().strip(), "cni", cni, "telephone", telephone,
-        "adresse", nz(input.adresse()), "niveauEtude", nz(input.niveauEtude()), "sexe", nz(input.sexe()), "dateNaiss", date(input.dateNaiss()),
-        "photo", truthy(input.photo()) ? input.photo() : null, "year", input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue()));
-    auditTrail.record(actor, "Création profil jeune", "Formations", "Jeune " + created.get("prenom") + " " + created.get("nom") + " créé");
+    FormationRepository.Jeune created = formations.insererJeune(Db.uuid(), new FormationRepository.Profil(input.nom().strip(), input.prenom().strip(),
+        cni, telephone, nz(input.adresse()), nz(input.niveauEtude()), nz(input.sexe()), date(input.dateNaiss()), truthy(input.photo()) ? input.photo() : null,
+        input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue()));
+    auditTrail.record(actor, "Création profil jeune", "Formations", "Jeune " + created.prenom() + " " + created.nom() + " créé");
     return FormationVues.jeune(created);
   }
 
   @Transactional
   public void deleteJeune(Actor actor, String id) {
-    Map<String, Object> existing = formations.jeune(id);
+    FormationRepository.Jeune existing = formations.jeune(id);
     if (existing == null) throw AppException.notFound("Jeune introuvable.");
     formations.supprimerJeune(id);
-    auditTrail.record(actor, "Suppression profil jeune", "Formations", "Jeune " + existing.get("prenom") + " " + existing.get("nom") + " supprimé", "warning");
+    auditTrail.record(actor, "Suppression profil jeune", "Formations", "Jeune " + existing.prenom() + " " + existing.nom() + " supprimé", "warning");
   }
 
   @Transactional
@@ -202,8 +202,8 @@ public class FormationService {
     return presences + absences > 0 && tauxAssiduite(presences, absences) >= SEUIL_CERTIFICATION ? "Certifié" : "Non certifié";
   }
 
-  private Map<String, Object> inscription(String jeuneId, String formationId) {
-    Map<String, Object> row = formations.verrouillerInscription(jeuneId, formationId);
+  private FormationRepository.Inscription inscription(String jeuneId, String formationId) {
+    FormationRepository.Inscription row = formations.verrouillerInscription(jeuneId, formationId);
     if (row == null) throw AppException.notFound("Ce jeune n'est pas inscrit à cette formation.");
     return row;
   }
@@ -211,21 +211,21 @@ public class FormationService {
   /** Retire un jeune d'une formation (sa fiche est conservée) ; impossible une fois la session clôturée. */
   @Transactional
   public void desinscrire(Actor actor, String jeuneId, String formationId) {
-    Map<String, Object> row = inscription(jeuneId, formationId);
-    if ("TERMINEE".equals(row.get("formationStatut"))) throw AppException.conflict("La session est clôturée : son résultat est conservé.");
-    formations.supprimerInscription(row.get("id"));
+    FormationRepository.Inscription row = inscription(jeuneId, formationId);
+    if ("TERMINEE".equals(row.formationStatut())) throw AppException.conflict("La session est clôturée : son résultat est conservé.");
+    formations.supprimerInscription(row.id());
     auditTrail.record(actor, "Désinscription jeune", "Formations", "Jeune " + jeuneId + " retiré de la formation " + formationId);
   }
 
   /** Pointe une séance : présent ou absent ; l'assiduité est recalculée. Seulement pendant la session. */
   @Transactional
   public FormationVues.Assiduite pointer(Actor actor, String jeuneId, String formationId, boolean present) {
-    Map<String, Object> row = inscription(jeuneId, formationId);
-    if (!"EN_COURS".equals(row.get("formationStatut"))) throw AppException.conflict("Les présences se pointent pendant la session (formation « en cours »).");
-    long presences = (long) Db.num(row, "presences") + (present ? 1 : 0);
-    long absences = (long) Db.num(row, "absences") + (present ? 0 : 1);
+    FormationRepository.Inscription row = inscription(jeuneId, formationId);
+    if (!"EN_COURS".equals(row.formationStatut())) throw AppException.conflict("Les présences se pointent pendant la session (formation « en cours »).");
+    long presences = row.presences() + (present ? 1 : 0);
+    long absences = row.absences() + (present ? 0 : 1);
     long taux = tauxAssiduite(presences, absences);
-    formations.enregistrerAssiduite(row.get("id"), presences, absences, taux);
+    formations.enregistrerAssiduite(row.id(), presences, absences, taux);
     auditTrail.record(actor, "Présence formation", "Formations", "Jeune " + jeuneId + (present ? " présent" : " absent") + " (formation " + formationId + ")");
     return new FormationVues.Assiduite(presences, absences, taux);
   }
@@ -233,29 +233,28 @@ public class FormationService {
   /** Clôture la session : formation terminée et statut final de chaque inscrit selon son assiduité. */
   @Transactional
   public FormationVues.Cloture cloturer(Actor actor, String formationId) {
-    Map<String, Object> formation = formations.verrouillerFormation(formationId);
+    FormationRepository.Formation formation = formations.verrouillerFormation(formationId);
     if (formation == null) throw AppException.notFound("Formation introuvable.");
-    if ("TERMINEE".equals(formation.get("statut"))) throw AppException.conflict("Cette session est déjà clôturée.");
+    if ("TERMINEE".equals(formation.statut())) throw AppException.conflict("Cette session est déjà clôturée.");
     long certifies = 0;
-    List<Map<String, Object>> inscrits = formations.inscriptionsDeLaFormation(formationId);
-    for (Map<String, Object> e : inscrits) {
-      String statut = statutFinal((long) Db.num(e, "presences"), (long) Db.num(e, "absences"));
+    List<FormationRepository.Inscription> inscrits = formations.inscriptionsDeLaFormation(formationId);
+    for (FormationRepository.Inscription e : inscrits) {
+      String statut = statutFinal(e.presences(), e.absences());
       if ("Certifié".equals(statut)) certifies++;
-      formations.enregistrerStatutFinal(e.get("id"), statut);
+      formations.enregistrerStatutFinal(e.id(), statut);
     }
     formations.terminerFormation(formationId);
-    auditTrail.record(actor, "Clôture formation", "Formations", "Formation " + formation.get("nom") + " clôturée : " + certifies + " certifié(s) sur " + inscrits.size());
+    auditTrail.record(actor, "Clôture formation", "Formations", "Formation " + formation.nom() + " clôturée : " + certifies + " certifié(s) sur " + inscrits.size());
     return new FormationVues.Cloture(inscrits.size(), certifies, SEUIL_CERTIFICATION);
   }
 
   /** Données de l'attestation d'un jeune certifié (numéro stable dérivé de son inscription). */
   public FormationVues.Attestation attestation(String jeuneId, String formationId) {
-    Map<String, Object> row = formations.attestation(jeuneId, formationId);
-    if (row == null) throw AppException.notFound("Ce jeune n'est pas inscrit à cette formation.");
-    if (!"Certifié".equals(row.get("statutFinal"))) throw AppException.conflict("L'attestation est délivrée aux jeunes certifiés, après la clôture de la session.");
-    String numero = "ATT-" + row.get("year") + "-" + Db.str(row, "inscriptionId").replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
-    return new FormationVues.Attestation(numero, row.get("nom"), row.get("prenom"), row.get("cni"), row.get("sexe"),
-        JacksonConfig.iso(Db.date(row, "dateNaiss")), row.get("formation"), row.get("domaine"), row.get("duree"), row.get("responsable"),
-        JacksonConfig.iso(Db.date(row, "dateDebut")), JacksonConfig.iso(Db.date(row, "dateFin")), Db.num(row, "tauxAssiduite"));
+    FormationRepository.Attestation a = formations.attestation(jeuneId, formationId);
+    if (a == null) throw AppException.notFound("Ce jeune n'est pas inscrit à cette formation.");
+    if (!"Certifié".equals(a.statutFinal())) throw AppException.conflict("L'attestation est délivrée aux jeunes certifiés, après la clôture de la session.");
+    String numero = "ATT-" + a.year() + "-" + a.inscriptionId().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+    return new FormationVues.Attestation(numero, a.nom(), a.prenom(), a.cni(), a.sexe(), JacksonConfig.iso(a.dateNaiss()), a.formation(), a.domaine(),
+        a.duree(), a.responsable(), JacksonConfig.iso(a.dateDebut()), JacksonConfig.iso(a.dateFin()), a.tauxAssiduite());
   }
 }

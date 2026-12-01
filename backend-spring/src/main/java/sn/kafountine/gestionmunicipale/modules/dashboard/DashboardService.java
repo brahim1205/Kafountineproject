@@ -14,7 +14,6 @@ import sn.kafountine.gestionmunicipale.modules.motos.MotoReglement;
 import sn.kafountine.gestionmunicipale.modules.recouvrement.RecouvrementService;
 import sn.kafountine.gestionmunicipale.modules.transactions.CategoryLabels;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Indicateurs du tableau de bord ; SQL dans {@link DashboardRepository}. */
 @Service
@@ -45,65 +44,60 @@ public class DashboardService {
 
   /** Même forme de requête que Prisma (liste puis relations), pour le même ordre entre tickets de même date. */
   private List<DashboardVues.TicketRecent> recentTransactions(int year) {
-    List<Map<String, Object>> rows = tableau.derniersTickets(year);
-    Map<String, Map<String, Object>> contribuables = tableau.contribuablesParId(ids(rows, "contribuableId"));
-    Map<String, Map<String, Object>> agents = tableau.utilisateursParId(ids(rows, "agentId"));
+    List<DashboardRepository.Ticket> rows = tableau.derniersTickets(year);
+    Map<String, DashboardRepository.Identite> contribuables = tableau.contribuablesParId(
+        rows.stream().map(DashboardRepository.Ticket::contribuableId).distinct().toList());
+    Map<String, DashboardRepository.Identite> agents = tableau.utilisateursParId(rows.stream().map(DashboardRepository.Ticket::agentId).distinct().toList());
     List<DashboardVues.TicketRecent> items = new ArrayList<>();
-    for (Map<String, Object> row : rows) {
-      Map<String, Object> c = contribuables.get(Db.str(row, "contribuableId"));
-      Map<String, Object> a = agents.get(Db.str(row, "agentId"));
-      items.add(new DashboardVues.TicketRecent(row.get("id"), row.get("numero"), Db.num(row, "montant"), row.get("categorie"), row.get("service"),
-          row.get("statut"), JacksonConfig.iso(Db.date(row, "createdAt")),
-          c == null ? null : new DashboardVues.Personne(c.get("id"), c.get("nom"), c.get("prenom"), c.get("nin"), c.get("telephone")),
-          a == null ? null : new DashboardVues.Agent(a.get("nom"), a.get("prenom"))));
+    for (DashboardRepository.Ticket t : rows) {
+      DashboardRepository.Identite c = contribuables.get(t.contribuableId());
+      DashboardRepository.Identite a = agents.get(t.agentId());
+      items.add(new DashboardVues.TicketRecent(t.id(), t.numero(), t.montant(), t.categorie(), t.service(), t.statut(), JacksonConfig.iso(t.createdAt()),
+          c == null ? null : new DashboardVues.Personne(c.id(), c.nom(), c.prenom(), c.nin(), c.telephone()),
+          a == null ? null : new DashboardVues.Agent(a.nom(), a.prenom())));
     }
     return items;
   }
 
-  private static List<String> ids(List<Map<String, Object>> rows, String key) {
-    return rows.stream().map(row -> Db.str(row, key)).distinct().toList();
-  }
-
-  private static long countWhere(List<Map<String, Object>> rows, String key, String... values) {
-    return rows.stream().filter(row -> List.of(values).contains(Db.str(row, key))).count();
+  private static long countWhere(List<String> statuts, String statut) {
+    return statuts.stream().filter(statut::equals).count();
   }
 
   private DashboardVues.Motos motos(int year) {
     // Même règle que la page des motos : échéance dépassée ou retard signalé.
-    List<Map<String, Object>> motos = tableau.motos(year);
+    List<DashboardRepository.EcheanceMoto> motos = tableau.motos(year);
     Instant now = Instant.now();
-    long enRetard = motos.stream()
-        .filter(row -> MotoReglement.estEnRetard(Boolean.TRUE.equals(row.get("enRetard")), Db.date(row, "prochainPaiement"), now)).count();
+    long enRetard = motos.stream().filter(m -> MotoReglement.estEnRetard(m.enRetard(), m.prochainPaiement(), now)).count();
     return new DashboardVues.Motos(motos.size(), enRetard);
   }
 
   private DashboardVues.Marche marche(int year) {
-    List<Map<String, Object>> places = tableau.places(year);
-    return new DashboardVues.Marche(places.size(), countWhere(places, "statut", "OCCUPEE"));
+    List<String> places = tableau.statutsPlaces(year);
+    return new DashboardVues.Marche(places.size(), countWhere(places, "OCCUPEE"));
   }
 
   /** Initiales affichées pour un agent : prénom et nom, sinon le nom seul, « A » s'il est inconnu. */
-  static String initiale(Map<String, Object> user) {
+  static String initiale(DashboardRepository.Identite user) {
     if (user == null) return "A";
-    String nom = Db.str(user, "nom");
-    String prenom = Db.str(user, "prenom");
+    String nom = user.nom();
+    String prenom = user.prenom();
     String initials = ((prenom == null || prenom.isEmpty() ? "" : prenom.substring(0, 1)) + (nom == null || nom.isEmpty() ? "" : nom.substring(0, 1))).strip();
     return initials.isEmpty() ? (nom == null || nom.isEmpty() ? null : nom.substring(0, 1)) : initials;
   }
 
   private List<DashboardVues.MeilleurAgent> meilleursAgents(int year) {
-    List<Map<String, Object>> classement = orElse(() -> tableau.meilleursAgents(year), List.of());
+    List<DashboardRepository.AgentClasse> classement = orElse(() -> tableau.meilleursAgents(year), List.of());
     List<DashboardVues.MeilleurAgent> result = new ArrayList<>();
     if (classement.isEmpty()) return result;
-    List<Object> ids = new ArrayList<>();
-    for (Map<String, Object> row : classement) ids.add(row.get("agentId"));
-    Map<String, Map<String, Object>> users = tableau.utilisateursParId(ids);
-    for (Map<String, Object> item : classement) {
-      Map<String, Object> user = users.get(Db.str(item, "agentId"));
-      String nom = user == null ? null : Db.str(user, "nom");
-      String prenom = user == null ? null : Db.str(user, "prenom");
+    List<String> ids = new ArrayList<>();
+    for (DashboardRepository.AgentClasse item : classement) ids.add(item.agentId());
+    Map<String, DashboardRepository.Identite> users = tableau.utilisateursParId(ids);
+    for (DashboardRepository.AgentClasse item : classement) {
+      DashboardRepository.Identite user = users.get(item.agentId());
+      String nom = user == null ? null : user.nom();
+      String prenom = user == null ? null : user.prenom();
       result.add(new DashboardVues.MeilleurAgent(nom == null || nom.isEmpty() ? "Agent" : nom, prenom == null ? "" : prenom, initiale(user),
-          Db.num(item, "montant"), (long) Db.num(item, "nombre")));
+          item.montant(), item.nombre()));
     }
     return result;
   }
@@ -125,34 +119,34 @@ public class DashboardService {
       DashboardRepository.Totaux jour = tableau.recettesEntre(year, from, day.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant());
       evolutionSemaine.add(new DashboardVues.Jour(JacksonConfig.iso(from).substring(0, 10), jour.montant(), jour.nombre()));
     }
-    Map<Integer, Map<String, Object>> byMonth = new LinkedHashMap<>();
-    for (Map<String, Object> row : tableau.recettesParMois(year)) byMonth.put((int) Db.num(row, "mois"), row);
+    Map<Integer, DashboardRepository.RecetteMois> byMonth = new LinkedHashMap<>();
+    for (DashboardRepository.RecetteMois row : tableau.recettesParMois(year)) byMonth.put(row.mois(), row);
     List<DashboardVues.Mois> evolutionMensuelle = new ArrayList<>();
     for (int m = 0; m < 12; m++) {
-      Map<String, Object> row = byMonth.get(m + 1);
-      evolutionMensuelle.add(new DashboardVues.Mois(MONTHS[m], Db.num(row, "montant"), (long) Db.num(row, "nombre")));
+      DashboardRepository.RecetteMois row = byMonth.get(m + 1);
+      evolutionMensuelle.add(row == null ? new DashboardVues.Mois(MONTHS[m], 0, 0) : new DashboardVues.Mois(MONTHS[m], row.montant(), row.nombre()));
     }
 
     // Les indicateurs des autres modules ne doivent jamais empêcher l'affichage du tableau de bord.
     long totalUsers = orElse(() -> tableau.nombreUtilisateurs(null), 0L);
     long totalAdmins = orElse(() -> tableau.nombreUtilisateurs("ADMIN"), 0L);
     long totalAgents = orElse(() -> tableau.nombreUtilisateurs("AGENT"), 0L);
-    long totalFormations = orElse(() -> (long) tableau.formations(year).size(), 0L);
+    long totalFormations = orElse(() -> tableau.nombreFormations(year), 0L);
     DashboardVues.Motos motos = orElse(() -> motos(year), new DashboardVues.Motos(0, 0));
     DashboardVues.Marche marche = orElse(() -> marche(year), new DashboardVues.Marche(0, 0));
-    long etatCivil = orElse(() -> countWhere(tableau.demandesEtatCivil(year), "statut", "EN_ATTENTE"), 0L);
-    List<Map<String, Object>> dossiers = orElse(() -> tableau.dossiersUrbanisme(year), List.of());
-    long quaiPeche = orElse(() -> countWhere(tableau.commissions(year), "statut", "ENREGISTREE"), 0L);
-    long budget = orElse(() -> countWhere(tableau.demandesBudget(year), "statut", "EN_ATTENTE"), 0L);
+    long etatCivil = orElse(() -> countWhere(tableau.statutsEtatCivil(year), "EN_ATTENTE"), 0L);
+    List<String> dossiers = orElse(() -> tableau.statutsUrbanisme(year), List.of());
+    long quaiPeche = orElse(() -> countWhere(tableau.statutsCommissions(year), "ENREGISTREE"), 0L);
+    long budget = orElse(() -> countWhere(tableau.statutsBudget(year), "EN_ATTENTE"), 0L);
 
     List<DashboardVues.Source> recettesParSource = new ArrayList<>();
-    for (Map<String, Object> row : tableau.recettesParSource(year)) {
-      recettesParSource.add(new DashboardVues.Source(row.get("source"), Db.num(row, "montant"), (long) Db.num(row, "nombre")));
+    for (DashboardRepository.RecetteSource row : tableau.recettesParSource(year)) {
+      recettesParSource.add(new DashboardVues.Source(row.source(), row.montant(), row.nombre()));
     }
     UnaryOperator<String> label = labels.labeler();
     Map<String, Double> byCategory = new LinkedHashMap<>();
-    for (Map<String, Object> item : tableau.recettesParCategorie(year)) {
-      byCategory.merge(label.apply(Db.str(item, "categorie")), Db.num(item, "montant"), Double::sum);
+    for (DashboardRepository.RecetteCategorie item : tableau.recettesParCategorie(year)) {
+      byCategory.merge(label.apply(item.categorie()), item.montant(), Double::sum);
     }
     List<Map.Entry<String, Double>> sorted = new ArrayList<>(byCategory.entrySet());
     sorted.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
@@ -171,7 +165,7 @@ public class DashboardService {
     if (quaiPeche > 0) alertes.add(new DashboardVues.Alerte(quaiPeche + " commissions frigorifiques en attente", "info", nowIso));
 
     DashboardVues.Indicateurs stats = new DashboardVues.Indicateurs(motos, marche, new DashboardVues.EnAttente(etatCivil),
-        new DashboardVues.EnAttente(countWhere(dossiers, "statut", "EN_ATTENTE")), new DashboardVues.EnAttente(budget),
+        new DashboardVues.EnAttente(countWhere(dossiers, "EN_ATTENTE")), new DashboardVues.EnAttente(budget),
         new DashboardVues.EnAttente(quaiPeche), new DashboardVues.Total(dossiers.size()));
     long impayes = (long) orElse(() -> recouvrement.impayes(100_000).total(), 0d).doubleValue();
 
@@ -189,13 +183,13 @@ public class DashboardService {
 
   public List<DashboardVues.MeilleurContribuable> topContribuables(int year, int limit) {
     List<DashboardVues.MeilleurContribuable> results = new ArrayList<>();
-    for (Map<String, Object> tx : tableau.meilleursContribuables(year, limit + 5)) {
-      String id = Db.str(tx, "contribuableId");
+    for (DashboardRepository.ContribuableClasse tx : tableau.meilleursContribuables(year, limit + 5)) {
+      String id = tx.contribuableId();
       if (id == null || id.isEmpty()) continue;
-      Map<String, Object> contribuable = tableau.contribuable(id);
+      DashboardRepository.Identite contribuable = tableau.contribuable(id);
       if (contribuable != null) {
-        results.add(new DashboardVues.MeilleurContribuable(contribuable.get("id"), contribuable.get("prenom") == null ? "" : contribuable.get("prenom"),
-            contribuable.get("nom") == null ? "" : contribuable.get("nom"), Db.num(tx, "montant")));
+        results.add(new DashboardVues.MeilleurContribuable(contribuable.id(), contribuable.prenom() == null ? "" : contribuable.prenom(),
+            contribuable.nom() == null ? "" : contribuable.nom(), tx.montant()));
         if (results.size() >= limit) break;
       }
     }

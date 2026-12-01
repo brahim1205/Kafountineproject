@@ -1,16 +1,13 @@
 package sn.kafountine.gestionmunicipale.modules.quaipeche;
 
-import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import sn.kafountine.gestionmunicipale.modules.quaipeche.QuaiPecheService.Collection;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
 import sn.kafountine.gestionmunicipale.modules.transactions.TransactionService;
 import sn.kafountine.gestionmunicipale.modules.transactions.TransactionVues;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
 /** Taxe de passage des camions frigorifiques (arrêté du 8 mai 2024, section VI), payée par ticket. */
@@ -47,8 +44,8 @@ public class TaxePassageService {
     return "Camions frigorifiques " + (charge ? "charge" : "vide") + " - " + tranche;
   }
 
-  private Map<String, Object> expedition(String id) {
-    Map<String, Object> row = quai.parId(Collection.expeditions, id);
+  private QuaiPecheRepository.Expedition expedition(String id) {
+    QuaiPecheRepository.Expedition row = quai.expedition(id);
     if (row == null) throw AppException.notFound("Expédition introuvable.");
     return row;
   }
@@ -61,18 +58,18 @@ public class TaxePassageService {
   @Transactional
   public QuaiPecheVues.Expedition enregistrer(Actor actor, String expeditionId, String contribuableId, String modePaiement) {
     quai.verrouillerExpedition(expeditionId);
-    Map<String, Object> expedition = expedition(expeditionId);
-    if ("PAYE".equals(expedition.get("ticketStatut"))) {
-      throw AppException.conflict("La taxe de passage de cette expédition est déjà enregistrée (ticket " + expedition.get("ticketNumero") + ").");
+    QuaiPecheRepository.Expedition expedition = expedition(expeditionId);
+    QuaiPecheRepository.TicketTaxe dejaPaye = expedition.ticket();
+    if (dejaPaye != null && "PAYE".equals(dejaPaye.statut())) {
+      throw AppException.conflict("La taxe de passage de cette expédition est déjà enregistrée (ticket " + dejaPaye.numero() + ").");
     }
-    if ("ANNULEE".equals(expedition.get("statut"))) {
+    if ("ANNULEE".equals(expedition.statut())) {
       throw AppException.validation("Une expédition annulée ne donne pas lieu à une taxe de passage.");
     }
     if (!quai.contribuableExiste(contribuableId)) {
       throw AppException.notFound("Contribuable introuvable.");
     }
-    Object capacite = expedition.get("camionCapacite");
-    String service = tarifPassage(capacite == null ? null : Db.num(expedition, "camionCapacite"), Db.num(expedition, "poids"));
+    String service = tarifPassage(expedition.camion().capacite(), expedition.poids());
     double tarif = catalog.listServices(CATEGORIE_CAMIONS).stream()
         .filter(item -> service.equals(item.nom()))
         .mapToDouble(TaxCatalog.Service::tarif)
@@ -81,7 +78,7 @@ public class TaxePassageService {
     TransactionVues.Ticket ticket = transactions.create(actor, new TransactionService.CreateInput(contribuableId, actor.userId(), CATEGORIE_CAMIONS,
         CATEGORIE_CAMIONS, service, 1, tarif, modePaiement, "PAYE", null));
     quai.lierTicket(expeditionId, ticket.id());
-    auditTrail.record(actor, "Taxe de passage camion", "Quai de pêche", "Expédition " + expedition.get("numero") + " : ticket " + ticket.numero()
+    auditTrail.record(actor, "Taxe de passage camion", "Quai de pêche", "Expédition " + expedition.numero() + " : ticket " + ticket.numero()
         + " (" + service + ", " + Js.num(tarif) + " FCFA)", "success");
     return QuaiPecheVues.expedition(expedition(expeditionId));
   }

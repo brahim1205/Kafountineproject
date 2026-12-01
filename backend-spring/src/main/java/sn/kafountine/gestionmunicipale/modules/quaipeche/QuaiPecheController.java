@@ -15,6 +15,7 @@ import sn.kafountine.gestionmunicipale.shared.web.Body;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.modules.quaipeche.QuaiPecheService.Collection;
+import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
@@ -90,7 +91,16 @@ public class QuaiPecheController {
   @Roles({"ADMIN", "SUPER_ADMIN", "QUAI_PECHE", "REGISSEUR"})
   public ResponseEntity<Map<String, Object>> create(@PathVariable String collection, @Body JsonNode body) {
     Collection c = collection(collection);
-    return Api.created(service.create(RequestContext.actor(), c, fields(c, Input.body(body), true)));
+    Map<String, Object> v = fields(c, Input.body(body), true);
+    Actor actor = RequestContext.actor();
+    QuaiPecheVues.Vue vue = switch (c) {
+      case pecheurs -> service.creerPecheur(actor, QuaiPecheEntrees.pecheur(v));
+      case embarcations -> service.creerEmbarcation(actor, QuaiPecheEntrees.embarcation(v));
+      case commissions -> service.creerCommission(actor, QuaiPecheEntrees.commission(v));
+      case camions -> service.creerCamion(actor, QuaiPecheEntrees.camion(v));
+      case expeditions -> service.creerExpedition(actor, QuaiPecheEntrees.expedition(v));
+    };
+    return Api.created(vue);
   }
 
   @PutMapping("/" + COLLECTIONS + "/{id}")
@@ -98,7 +108,16 @@ public class QuaiPecheController {
   public ResponseEntity<Map<String, Object>> update(@PathVariable String collection, @PathVariable String id, @Body JsonNode body) {
     Collection c = collection(collection);
     String resourceId = Common.id(id);
-    return Api.ok(service.update(RequestContext.actor(), c, resourceId, fields(c, Input.body(body), false)));
+    Map<String, Object> v = fields(c, Input.body(body), false);
+    Actor actor = RequestContext.actor();
+    QuaiPecheVues.Vue vue = switch (c) {
+      case pecheurs -> service.modifierPecheur(actor, resourceId, QuaiPecheEntrees.pecheur(v));
+      case embarcations -> service.modifierEmbarcation(actor, resourceId, QuaiPecheEntrees.embarcation(v));
+      case commissions -> service.modifierCommission(actor, resourceId, QuaiPecheEntrees.commission(v));
+      case camions -> service.modifierCamion(actor, resourceId, QuaiPecheEntrees.camion(v));
+      case expeditions -> service.modifierExpedition(actor, resourceId, QuaiPecheEntrees.expedition(v));
+    };
+    return Api.ok(vue);
   }
 
   @DeleteMapping("/" + COLLECTIONS + "/{id}")
@@ -108,7 +127,7 @@ public class QuaiPecheController {
     return Api.message("Suppression effectuée");
   }
 
-  /** Champs reçus (seules les clés présentes figurent dans le résultat, comme req.body validé). */
+  /** Champs validés : seules les clés reçues avec une valeur figurent dans le résultat, puis {@link QuaiPecheEntrees} les type. */
   private static final class Fields {
     final Input input;
     final boolean create;

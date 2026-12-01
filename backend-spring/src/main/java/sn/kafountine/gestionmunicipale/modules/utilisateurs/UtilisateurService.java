@@ -13,7 +13,6 @@ import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
 
 /** Gestion des comptes agents (UtilisateurService + PrismaUtilisateurRepository côté Node). */
@@ -24,13 +23,13 @@ public class UtilisateurService {
 
   private static final Set<String> ASSIGNABLE_ROLES = Set.of("ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "QUAI_PECHE", "ETAT_CIVIL", "REGISSEUR");
 
-  private final Db db;
+  private final UtilisateurRepository comptes;
   private final AuditTrail auditTrail;
   private final SessionStore sessions;
 
-  public UtilisateurService(Db db, AuditTrail auditTrail, SessionStore sessions) {
+  public UtilisateurService(UtilisateurRepository comptes, AuditTrail auditTrail, SessionStore sessions) {
     this.sessions = sessions;
-    this.db = db;
+    this.comptes = comptes;
     this.auditTrail = auditTrail;
   }
 
@@ -68,20 +67,16 @@ public class UtilisateurService {
   }
 
   private Map<String, Object> findById(String id) {
-    return db.one("SELECT * FROM \"User\" WHERE \"id\" = :id", Db.params("id", id));
+    return comptes.parId(id);
   }
 
   private Map<String, Object> findByEmail(String email) {
-    return db.one("SELECT * FROM \"User\" WHERE \"email\" = :email", Db.params("email", email));
+    return comptes.parEmail(email);
   }
 
   public List<Map<String, Object>> list(String search, String actorRole) {
     String term = search == null ? "" : search.trim();
-    String where = term.isEmpty() ? "" : """
-        WHERE "email" ILIKE :like OR "nom" ILIKE :like OR "prenom" ILIKE :like OR "telephone" ILIKE :like
-        """;
-    return db.list("SELECT * FROM \"User\" " + where + " ORDER BY \"role\" ASC, \"nom\" ASC, \"prenom\" ASC",
-        Db.params("like", "%" + Sql.escapeLike(term) + "%")).stream()
+    return comptes.rechercher(term).stream()
         .filter(user -> !"REGISSEUR".equals(actorRole) || ROLES_GERES_PAR_REGISSEUR.contains(Db.str(user, "role")))
         .map(UtilisateurService::view).toList();
   }
@@ -99,12 +94,7 @@ public class UtilisateurService {
     PasswordPolicy.validateStrong(password);
     if (findByEmail(email) != null) throw AppException.conflict("Un utilisateur avec cet email existe déjà.");
     String id = Db.uuid();
-    Instant now = Instant.now();
-    db.update("""
-        INSERT INTO "User" ("id", "email", "password", "nom", "prenom", "role", "telephone", "isActive", "createdAt", "updatedAt")
-        VALUES (:id, :email, :password, :nom, :prenom, :role, :telephone, true, :now, :now)
-        """, Db.params("id", id, "email", email, "password", PasswordPolicy.hash(password), "nom", nom, "prenom", prenom,
-        "role", role, "telephone", telephone, "now", now));
+    comptes.inserer(id, new UtilisateurRepository.Compte(email, nom, prenom, role, telephone, true), PasswordPolicy.hash(password), Instant.now());
     Map<String, Object> user = findById(id);
     auditTrail.record(actor, "Création utilisateur", "Utilisateurs", "Création du compte " + email + " (" + role + ")");
     return view(user);
@@ -135,12 +125,7 @@ public class UtilisateurService {
       PasswordPolicy.validateStrong(password);
       passwordHash = PasswordPolicy.hash(password);
     }
-    db.update("""
-        UPDATE "User" SET "email" = :email, "nom" = :nom, "prenom" = :prenom, "role" = :role, "telephone" = :telephone,
-          "isActive" = :isActive, "password" = COALESCE(:password, "password"), "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = :id
-        """, Db.params("id", userId, "email", nextEmail, "nom", nom, "prenom", prenom, "role", role, "telephone", telephone,
-        "isActive", isActive, "password", passwordHash));
+    comptes.modifier(userId, new UtilisateurRepository.Compte(nextEmail, nom, prenom, role, telephone, isActive), passwordHash);
     if (passwordHash != null || !isActive || !role.equals(Db.str(existing, "role"))) sessions.revokeAll(userId);
     auditTrail.record(actor, "Mise à jour utilisateur", "Utilisateurs", "Mise à jour du compte " + nextEmail);
     return view(findById(userId));
@@ -152,14 +137,14 @@ public class UtilisateurService {
     Map<String, Object> existing = findById(userId);
     if (existing == null) throw AppException.notFound("Utilisateur introuvable.");
     assertPeutGerer(actor, existing);
-    long transactions = db.count("SELECT COUNT(*) FROM \"Transaction\" WHERE \"agentId\" = :id", Db.params("id", userId));
+    long transactions = comptes.nombreDeTickets(userId);
     if (transactions > 0) {
-      db.update("UPDATE \"User\" SET \"isActive\" = false, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id", Db.params("id", userId));
+      comptes.desactiver(userId);
       sessions.revokeAll(userId);
       auditTrail.record(actor, "Désactivation utilisateur", "Utilisateurs", "Compte " + Db.str(existing, "email") + " désactivé car lié à des transactions");
       return "Utilisateur désactivé car il possède déjà des transactions.";
     }
-    db.update("DELETE FROM \"User\" WHERE \"id\" = :id", Db.params("id", userId));
+    comptes.supprimer(userId);
     sessions.revokeAll(userId);
     auditTrail.record(actor, "Suppression utilisateur", "Utilisateurs", "Suppression du compte " + Db.str(existing, "email"));
     return "Suppression effectuée";

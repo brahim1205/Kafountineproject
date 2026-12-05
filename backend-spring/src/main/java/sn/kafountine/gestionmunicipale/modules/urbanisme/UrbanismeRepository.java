@@ -20,8 +20,8 @@ public class UrbanismeRepository {
       + " AND (CAST(:type AS text) IS NULL OR u.\"type\" = :type)";
 
   /** Valeurs d'un dossier à insérer ou à mettre à jour (encaisseLe : Timestamp ou null). */
-  public record Dossier(Object type, Object description, Object surface, Object localisation, Object nature, Object montant, Object statut,
-      String modePaiement, Object encaisseLe, Object encaissePar) {}
+  public record Dossier(String type, String description, Double surface, String localisation, String nature, double montant, String statut,
+      String modePaiement, Instant encaisseLe, String encaissePar) {}
 
   /** Type, montant, statut et dates d'un dossier, pour les statistiques. */
   public record Resume(String type, double montant, String statut, Instant createdAt, Instant encaisseLe) {}

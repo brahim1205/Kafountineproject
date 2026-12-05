@@ -14,8 +14,8 @@ public final class AuditVues {
 
   private AuditVues() {}
 
-  public record Entree(Object id, String date, String time, String timestamp, Object user, Object role, Object action, Object module, Object details,
-      Object ipAddress, Object status) {}
+  public record Entree(String id, String date, String time, String timestamp, String user, String role, String action, String module, String details,
+      String ipAddress, String status) {}
 
   public record Statistiques(long total, long success, long warning, long error) {}
 

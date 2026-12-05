@@ -9,11 +9,11 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 public final class UrbanismeVues {
   private UrbanismeVues() {}
 
-  public record Demandeur(Object id, Object nom, Object prenom, Object nin, Object telephone, Object adresse) {}
+  public record Demandeur(String id, String nom, String prenom, String nin, String telephone, String adresse) {}
 
-  public record Dossier(Object id, Object numero, Object contribuableId, Object type, @JsonInclude(JsonInclude.Include.NON_NULL) Object description,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Double surface, @JsonInclude(JsonInclude.Include.NON_NULL) Object localisation,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Object nature, double montant, String agent, Object statut, String date, String createdAt,
+  public record Dossier(String id, String numero, String contribuableId, String type, @JsonInclude(JsonInclude.Include.NON_NULL) String description,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Double surface, @JsonInclude(JsonInclude.Include.NON_NULL) String localisation,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String nature, double montant, String agent, String statut, String date, String createdAt,
       String updatedAt, Demandeur contribuable) {
     /** Le même dossier, attribué à l'agent qui vient de le déposer. */
     public Dossier avecAgent(String nom) {

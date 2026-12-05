@@ -28,8 +28,8 @@ public class MotoRepository {
       + " \"photo\", \"enRetard\", \"montantPenalite\", \"prochainPaiement\", \"dernierPaiement\", \"year\"";
 
   /** Valeurs d'une fiche moto à insérer ou à mettre à jour. */
-  public record Fiche(Object matricule, Object marque, Object modele, Object annee, Object couleur, Object proprietaireId, Object conducteurId,
-      Object permis, Object statut, Object photo, Object enRetard, Object montantPenalite, Object prochainPaiement, Object dernierPaiement, Object year) {}
+  public record Fiche(String matricule, String marque, String modele, Integer annee, String couleur, String proprietaireId, String conducteurId,
+      String permis, String statut, String photo, boolean enRetard, Double montantPenalite, Instant prochainPaiement, Instant dernierPaiement, Integer year) {}
 
   /** Changement de propriétaire ou de conducteur, gardé dans l'historique. */
   public record Changement(String motoId, String role, String ancienId, String ancienNom, String nouveauId, String nouveauNom, String motif,

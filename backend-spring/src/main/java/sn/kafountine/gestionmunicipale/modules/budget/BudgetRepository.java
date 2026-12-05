@@ -10,9 +10,9 @@ public class BudgetRepository {
   private static final String LINE_COLUMNS = "\"id\", \"code\", \"libelle\", \"description\", \"prevu\"::float8 AS \"prevu\", \"depense\"::float8 AS \"depense\", \"year\", \"createdAt\", \"updatedAt\"";
   private static final String REQUEST_COLUMNS = "\"id\", \"service\", \"description\", \"montant\"::float8 AS \"montant\", \"statut\", \"motif\", \"year\", \"requestedById\", \"approvedById\", \"createdAt\", \"updatedAt\"";
 
-  public record Ligne(String code, Object libelle, Object description, double prevu, double depense, int year) {}
+  public record Ligne(String code, String libelle, String description, double prevu, double depense, int year) {}
 
-  public record Demande(Object service, Object description, double montant, String statut, Object motif, Object approvedById) {}
+  public record Demande(String service, String description, double montant, String statut, String motif, String approvedById) {}
 
   private final Db db;
 

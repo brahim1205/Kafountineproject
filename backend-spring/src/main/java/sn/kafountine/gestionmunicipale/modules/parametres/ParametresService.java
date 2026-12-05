@@ -88,7 +88,7 @@ public class ParametresService {
     double montant = input.montant() == null ? existing.montant() : input.montant();
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
     String categoryId = findOrCreateCategory(rempli(input.categorie()) ? input.categorie().strip() : existing.categorie());
-    Object description;
+    String description;
     if (!input.descriptionProvided()) {
       description = existing.description();
     } else {
@@ -144,7 +144,7 @@ public class ParametresService {
     if (existing == null) throw AppException.notFound("Pénalité introuvable.");
     double montant = input.montant() == null ? existing.montant() : input.montant();
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
-    Object description;
+    String description;
     if (!input.descriptionProvided()) {
       description = existing.description();
     } else {

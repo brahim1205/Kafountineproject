@@ -29,8 +29,8 @@ public class MarcheRepository {
   private static final String ORDER_PAYMENT = " ORDER BY COALESCE(mp.\"datePaiement\", mp.\"createdAt\") DESC, mp.\"id\" DESC";
 
   /** Valeurs d'une place à insérer ou à mettre à jour. */
-  public record Place(String numeroPlace, Object type, Object zone, String occupantId, Object activite, Object telephone, Object dateAttribution,
-      Object tarif, Object periode, Object statut, int year) {}
+  public record Place(String numeroPlace, String type, String zone, String occupantId, String activite, String telephone, Instant dateAttribution,
+      double tarif, String periode, String statut, int year) {}
 
   /** Encaissement d'une période : montant, référence, date, reçu, mode et agent. */
   public record Encaissement(double montant, String reference, Instant datePaiement, String numeroRecu, String modePaiement, String agentId) {}

@@ -11,10 +11,10 @@ public final class MotoVues {
   private MotoVues() {}
 
   /** Propriétaire ou conducteur ; `cni` reprend le NIN pour l'interface. */
-  public record Personne(Object id, Object nom, Object prenom, Object nin, Object telephone, Object cni) {}
+  public record Personne(String id, String nom, String prenom, String nin, String telephone, String cni) {}
 
-  public record Moto(Object id, Object matricule, Object marque, Object modele, Object annee, Object couleur, Object proprietaireId,
-      Object conducteurId, Object permis, Object statut, Object photo, Personne proprietaire, Personne conducteur, boolean enRetard,
+  public record Moto(String id, String matricule, String marque, String modele, Integer annee, String couleur, String proprietaireId,
+      String conducteurId, String permis, String statut, String photo, Personne proprietaire, Personne conducteur, boolean enRetard,
       double montantPenalite, String prochainPaiement, String dernierPaiement, long joursRetard, int moisDus, double montantDu,
       @JsonInclude(JsonInclude.Include.NON_NULL) Paiement adhesion) {
     /** La même moto avec le reçu de son droit d'adhésion (réponse de l'enregistrement). */
@@ -24,10 +24,10 @@ public final class MotoVues {
     }
   }
 
-  public record Paiement(Object id, Object motoId, Object type, double montant,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Object reference, Object statut, String datePaiement,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Object mois, @JsonInclude(JsonInclude.Include.NON_NULL) Object numeroRecu,
-      Object agent, Object modePaiement, Moto moto) {}
+  public record Paiement(String id, String motoId, String type, double montant,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String reference, String statut, String datePaiement,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String mois, @JsonInclude(JsonInclude.Include.NON_NULL) String numeroRecu,
+      String agent, String modePaiement, Moto moto) {}
 
   public record Changement(String id, String role, String ancien, String nouveau, String motif, String par, String date) {}
 

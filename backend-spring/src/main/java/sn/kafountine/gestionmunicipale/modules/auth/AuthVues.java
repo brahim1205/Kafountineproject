@@ -5,7 +5,7 @@ package sn.kafountine.gestionmunicipale.modules.auth;
 public final class AuthVues {
   private AuthVues() {}
 
-  public record Utilisateur(Object id, Object email, Object nom, Object prenom, Object role) {}
+  public record Utilisateur(String id, String email, String nom, String prenom, String role) {}
 
   public static Utilisateur utilisateur(sn.kafountine.gestionmunicipale.shared.domain.Compte user) {
     return new Utilisateur(user.id(), user.email(), user.nom(), user.prenom(), user.role());

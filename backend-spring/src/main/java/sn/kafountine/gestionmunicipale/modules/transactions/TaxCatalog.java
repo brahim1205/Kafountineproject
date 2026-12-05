@@ -11,10 +11,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Texte;
 
 /**
  * Catalogue des taxes (PrismaTaxCatalog côté Node) : les tarifs actifs en base, sinon la nomenclature
@@ -22,6 +25,7 @@ import sn.kafountine.gestionmunicipale.shared.text.Js;
  */
 @Repository
 public class TaxCatalog {
+  private static final Logger LOG = LoggerFactory.getLogger(TaxCatalog.class);
   private static final String SQL = """
       SELECT c."id" AS "categoryId", c."nom" AS "categoryNom", c."icon" AS "categoryIcon", c."color" AS "categoryColor",
              c."description" AS "categoryDescription", i."nom" AS "serviceNom", i."tarif" AS "tarif", i."unite" AS "unite",
@@ -33,8 +37,8 @@ public class TaxCatalog {
       """;
 
   /** Catégorie du catalogue ; icône, couleur et description n'apparaissent que si elles sont renseignées. */
-  public record Categorie(String id, Object nom, @JsonInclude(JsonInclude.Include.NON_NULL) Object icon,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Object color, @JsonInclude(JsonInclude.Include.NON_NULL) Object description) {}
+  public record Categorie(String id, String nom, @JsonInclude(JsonInclude.Include.NON_NULL) String icon,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String color, @JsonInclude(JsonInclude.Include.NON_NULL) String description) {}
 
   /**
    * Service au tarif officiel. `calcul` vaut « pourcentage » pour un droit proportionnel (tarif en %),
@@ -54,7 +58,7 @@ public class TaxCatalog {
         @SuppressWarnings("unchecked") Map<String, Object> category = (Map<String, Object>) seed.get("category");
         @SuppressWarnings("unchecked") List<Map<String, Object>> services = (List<Map<String, Object>>) seed.get("services");
         String id = (String) category.get("id");
-        fallbackCategories.add(categorie(id, category.get("nom"), category.get("icon"), category.get("color"), category.get("description")));
+        fallbackCategories.add(categorie(id, texte(category, "nom"), texte(category, "icon"), texte(category, "color"), texte(category, "description")));
         List<Service> list = new ArrayList<>();
         for (Map<String, Object> service : services) {
           list.add(service(id, (String) service.get("nom"), ((Number) service.get("tarif")).doubleValue(), (String) service.get("unite"), (String) service.get("calcul")));
@@ -73,13 +77,14 @@ public class TaxCatalog {
     return fallbackServices;
   }
 
-  /** `valeur || undefined` : une chaîne vide ou null disparaît du JSON. */
-  private static Object present(Object value) {
-    return value != null && !value.toString().isEmpty() ? value : null;
+  /** Texte d'un objet du fichier de nomenclature (JSON). */
+  private static String texte(Map<String, Object> objet, String cle) {
+    return objet.get(cle) == null ? null : objet.get(cle).toString();
   }
 
-  private static Categorie categorie(String id, Object nom, Object icon, Object color, Object description) {
-    return new Categorie(id, nom, present(icon), present(color), present(description));
+  /** Une chaîne vide ou null disparaît du JSON. */
+  private static Categorie categorie(String id, String nom, String icon, String color, String description) {
+    return new Categorie(id, nom, Texte.ouNull(icon), Texte.ouNull(color), Texte.ouNull(description));
   }
 
   private static Service service(String categoryId, String nom, double tarif, String unite, String calcul) {
@@ -91,6 +96,8 @@ public class TaxCatalog {
       if (categoryId != null) return db.list(SQL.formatted("AND c.\"id\" = :id"), Db.params("id", categoryId));
       return db.list(SQL.formatted(""), new MapSqlParameterSource());
     } catch (RuntimeException e) {
+      // La nomenclature fixe prend le relais (fallbackCategories / fallbackServices).
+      LOG.warn("Lecture du catalogue des taxes impossible, nomenclature fixe utilisée", e);
       return List.of();
     }
   }
@@ -103,7 +110,7 @@ public class TaxCatalog {
     for (Map<String, Object> row : rows) {
       String id = Db.str(row, "categoryId");
       if (!seen.add(id)) continue;
-      categories.add(categorie(id, row.get("categoryNom"), row.get("categoryIcon"), row.get("categoryColor"), row.get("categoryDescription")));
+      categories.add(categorie(id, Db.str(row, "categoryNom"), Db.str(row, "categoryIcon"), Db.str(row, "categoryColor"), Db.str(row, "categoryDescription")));
     }
     return categories;
   }

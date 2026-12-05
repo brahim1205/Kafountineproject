@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.modules.motos.MotoReglement;
 import sn.kafountine.gestionmunicipale.modules.recouvrement.RecouvrementService;
@@ -18,6 +20,7 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 /** Indicateurs du tableau de bord ; SQL dans {@link DashboardRepository}. */
 @Service
 public class DashboardService {
+  private static final Logger LOG = LoggerFactory.getLogger(DashboardService.class);
   private static final String[] MONTHS = {"Jan", "Fev", "Mar", "Avr", "Mai", "Jun", "Jul", "Aou", "Sep", "Oct", "Nov", "Dec"};
 
   private final DashboardRepository tableau;
@@ -34,6 +37,7 @@ public class DashboardService {
     try {
       return supplier.get();
     } catch (RuntimeException e) {
+      LOG.warn("Indicateur du tableau de bord indisponible, valeur par défaut affichée", e);
       return fallback;
     }
   }

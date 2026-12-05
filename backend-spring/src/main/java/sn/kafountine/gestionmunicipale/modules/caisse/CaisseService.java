@@ -123,14 +123,14 @@ public class CaisseService {
    */
   /** Cumul d'un agent pendant le calcul de l'activité. */
   private static final class Cumul {
-    final Object agentId;
-    final Object agent;
-    final Object role;
+    final String agentId;
+    final String agent;
+    final String role;
     final Map<String, Double> parModule = new LinkedHashMap<>();
     double total;
     long nombre;
 
-    Cumul(Object agentId, Object agent, Object role, List<String> modules) {
+    Cumul(String agentId, String agent, String role, List<String> modules) {
       this.agentId = agentId;
       this.agent = agent;
       this.role = role;

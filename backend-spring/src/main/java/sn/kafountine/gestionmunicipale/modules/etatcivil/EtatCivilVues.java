@@ -10,9 +10,9 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 public final class EtatCivilVues {
   private EtatCivilVues() {}
 
-  public record Demandeur(Object id, Object nom, Object prenom, Object nin, Object telephone) {}
+  public record Demandeur(String id, String nom, String prenom, String nin, String telephone) {}
 
-  public record Demande(Object id, Object numero, Object contribuableId, String typeDocument, long exemplaires, double montant, Object statut,
+  public record Demande(String id, String numero, String contribuableId, String typeDocument, long exemplaires, double montant, String statut,
       @JsonInclude(JsonInclude.Include.NON_NULL) String observations, String date, String createdAt, String updatedAt, String agent,
       Demandeur contribuable) {
     /** La même demande, attribuée à l'agent qui vient de l'enregistrer. */
@@ -22,7 +22,7 @@ public final class EtatCivilVues {
     }
   }
 
-  public record TypeDocument(Object id, String nom, Object tarif, Object unite) {}
+  public record TypeDocument(String id, String nom, double tarif, String unite) {}
 
   /** Pour un type d'acte : demandes, actes délivrés et recettes. */
   public record ParType(String type, long demandes, long delivrees, double recettes) {}

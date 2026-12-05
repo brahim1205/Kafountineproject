@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.etatcivil;
 
+import java.time.Instant;
 import java.util.List;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
@@ -18,8 +19,8 @@ public class EtatCivilRepository {
       """;
 
   /** Valeurs d'une demande à insérer ou à mettre à jour (encaisseLe : Timestamp ou null). */
-  public record Demande(String contribuableId, String typeDocument, Object exemplaires, Object montant, String statut, String observations,
-      String modePaiement, Object encaisseLe, Object encaissePar) {}
+  public record Demande(String contribuableId, String typeDocument, int exemplaires, double montant, String statut, String observations,
+      String modePaiement, Instant encaisseLe, String encaissePar) {}
 
   /** Montant, statut et type d'une demande, pour les statistiques. */
   public record Resume(double montant, String statut, String typeDocument) {}

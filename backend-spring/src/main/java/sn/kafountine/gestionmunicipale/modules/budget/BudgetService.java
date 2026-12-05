@@ -74,7 +74,7 @@ public class BudgetService {
     double prevu = input.prevu() == null ? existing.prevu() : input.prevu();
     double depense = input.depense() == null ? existing.depense() : input.depense();
     if (prevu < 0 || depense < 0) throw AppException.validation("Les montants budgétaires doivent être positifs.");
-    Object description;
+    String description;
     if (!input.descriptionProvided()) {
       description = existing.description();
     } else {
@@ -153,7 +153,7 @@ public class BudgetService {
     String approvedById = !nextStatut.equals(existingStatut) && DECISION_STATUSES.contains(nextStatut)
         ? (actor.userId() != null && !actor.userId().isEmpty() ? actor.userId() : existing.approvedById())
         : existing.approvedById();
-    Object motif;
+    String motif;
     if (!input.motifProvided()) {
       motif = existing.motif();
     } else {

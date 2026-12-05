@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.transactions;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
@@ -12,25 +13,25 @@ public final class TransactionVues {
   private TransactionVues() {}
 
   /** Ligne d'un ticket, telle que stockée. */
-  public record Ticket(Object id, Object numero, Object contribuableId, Object agentId, Object categorie, Object service, Object quantite,
-      Object tarifUnitaire, Object montant, Object modePaiement, Object statut, Object date, Object year, Object createdAt, Object updatedAt) {}
+  public record Ticket(String id, String numero, String contribuableId, String agentId, String categorie, String service, int quantite,
+      String tarifUnitaire, String montant, String modePaiement, String statut, Instant date, Integer year, Instant createdAt, Instant updatedAt) {}
 
   /** Contribuable d'un ticket : sa fiche complète, l'impôt annuel en Decimal. */
-  public record Contribuable(Object id, Object nin, Object nom, Object prenom, Object dateNaiss, Object lieuNaiss, Object adresse, Object telephone,
-      Object email, Object profession, Object typeContribuable, Object zone, Object montantImpot, Object isActive, Object createdAt, Object updatedAt) {}
+  public record Contribuable(String id, String nin, String nom, String prenom, Instant dateNaiss, String lieuNaiss, String adresse, String telephone,
+      String email, String profession, String typeContribuable, String zone, String montantImpot, boolean isActive, Instant createdAt, Instant updatedAt) {}
 
   /** Agent d'un ticket : son compte, jamais son mot de passe. */
-  public record Agent(Object id, Object email, Object nom, Object prenom, Object role, Object telephone, Object isActive, Object lastLogin,
-      Object createdAt, Object updatedAt) {}
+  public record Agent(String id, String email, String nom, String prenom, String role, String telephone, boolean isActive, Instant lastLogin,
+      Instant createdAt, Instant updatedAt) {}
 
   /** Ticket de la liste, avec son contribuable et son agent. */
-  public record TicketDetaille(Object id, Object numero, Object contribuableId, Object agentId, Object categorie, Object service, Object quantite,
-      Object tarifUnitaire, Object montant, Object modePaiement, Object statut, Object date, Object year, Object createdAt, Object updatedAt,
+  public record TicketDetaille(String id, String numero, String contribuableId, String agentId, String categorie, String service, int quantite,
+      double tarifUnitaire, double montant, String modePaiement, String statut, Instant date, Integer year, Instant createdAt, Instant updatedAt,
       Contribuable contribuable, Agent agent) {}
 
   public record PageTickets(List<TicketDetaille> data, Map<String, Object> meta) {}
 
-  public record CategorieUtilisee(Object valeur, String libelle, long nombre) {}
+  public record CategorieUtilisee(String valeur, String libelle, long nombre) {}
 
   public record PartCategorie(String nom, double montant, long pourcentage) {}
 

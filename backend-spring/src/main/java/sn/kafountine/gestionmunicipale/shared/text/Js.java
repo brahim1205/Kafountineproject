@@ -23,7 +23,7 @@ public final class Js {
   }
 
   /** Decimal Prisma sérialisé en JSON (chaîne « 8000 », « 1500.5 »). */
-  public static Object decimal(Object value) {
+  public static String decimal(Object value) {
     if (value == null) return null;
     if (value instanceof Number number) return num(number.doubleValue());
     return value.toString();

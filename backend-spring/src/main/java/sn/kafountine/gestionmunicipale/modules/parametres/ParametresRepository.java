@@ -35,9 +35,9 @@ public class ParametresRepository {
     }
   }
 
-  public record Tarif(String categoryId, Object nom, double montant, Object unite, Object actif) {}
+  public record Tarif(String categoryId, String nom, double montant, String unite, boolean actif) {}
 
-  public record Penalite(Object type, Object description, double montant, Object delai, Object actif) {}
+  public record Penalite(String type, String description, double montant, String delai, boolean actif) {}
 
   private final Db db;
 

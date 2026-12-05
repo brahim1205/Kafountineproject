@@ -9,18 +9,18 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 public final class MarcheVues {
   private MarcheVues() {}
 
-  public record Place(Object id, Object numeroPlace, Object numero, Object type, Object zone, Object occupantId, String occupant, Object telephone,
-      String dateAttribution, Object activite, double tarif, Object periode, Object statut) {}
+  public record Place(String id, String numeroPlace, String numero, String type, String zone, String occupantId, String occupant, String telephone,
+      String dateAttribution, String activite, double tarif, String periode, String statut) {}
 
-  public record Paiement(Object id, Object placeId, double montant, @JsonInclude(JsonInclude.Include.NON_NULL) Object reference, Object periode,
-      Object statut, @JsonInclude(JsonInclude.Include.NON_NULL) Object numeroRecu, Object modePaiement, String datePaiement, Place place) {}
+  public record Paiement(String id, String placeId, double montant, @JsonInclude(JsonInclude.Include.NON_NULL) String reference, String periode,
+      String statut, @JsonInclude(JsonInclude.Include.NON_NULL) String numeroRecu, String modePaiement, String datePaiement, Place place) {}
 
   public record Statistiques(long placesTotales, long placesOccupees, long placesDisponibles, double recettesMois, double recettesAnnee,
       long tauxOccupation, long nouveauxCommercants, double recettesEnRetard, long paiementsEnAttente) {}
 
-  public record Commercant(String nom, Object activite, Object place, long paiements, double montant) {}
+  public record Commercant(String nom, String activite, String place, long paiements, double montant) {}
 
-  public record Mois(Object mois, long places, double montant) {}
+  public record Mois(String mois, long places, double montant) {}
 
   public record Details(List<Commercant> topCommercants, List<Mois> evolutionMensuelle) {}
 

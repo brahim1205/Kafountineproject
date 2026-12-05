@@ -76,7 +76,7 @@ public class CaisseRepository {
   /** Recettes d'un agent pour un module sur une période. */
   public record RecetteModule(String agentId, String agent, String role, String module, double montant, long nombre) {}
 
-  public record NouvelleCloture(String id, LocalDate jour, String agentId, double attendu, double compte, double ecart, Object nombre,
+  public record NouvelleCloture(String id, LocalDate jour, String agentId, double attendu, double compte, double ecart, int nombre,
       String observations, String par) {}
 
   private final Db db;

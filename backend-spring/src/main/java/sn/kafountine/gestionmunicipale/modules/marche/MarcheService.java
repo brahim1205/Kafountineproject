@@ -4,7 +4,6 @@ import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
 import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouNull;
 import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouVide;
 import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.Year;
 import java.time.YearMonth;
@@ -97,7 +96,7 @@ public class MarcheService {
     ContribuableLookup.Resume occupant = findOccupant(occupantId);
     PlaceMarche place = marche.insererPlace(Db.uuid(), new MarcheRepository.Place(numeroPlace, type, zone, occupantId,
         rempli(input.activite()) ? input.activite().strip() : null, occupant == null ? null : ouNull(occupant.telephone()),
-        occupantId != null ? Timestamp.from(Instant.now()) : null, tarif, periode, statut, year)).avecOccupant(PlaceMarche.Occupant.de(occupant));
+        occupantId != null ? Instant.now() : null, tarif, periode, statut, year)).avecOccupant(PlaceMarche.Occupant.de(occupant));
     auditTrail.record(actor, "Création place marché", "Marché", "Place " + place.numeroPlace() + " créée (" + place.type() + ")");
     loyers.genererInterne(place.id());
     return MarcheVues.place(place);

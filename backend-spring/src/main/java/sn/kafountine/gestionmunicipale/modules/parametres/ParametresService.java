@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.parametres;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,10 +37,6 @@ public class ParametresService {
     this.parametres = parametres;
     this.backups = backups;
     this.auditTrail = auditTrail;
-  }
-
-  private static boolean truthy(String value) {
-    return value != null && !value.isEmpty();
   }
 
   // --- Tarifs ------------------------------------------------------------------------------------
@@ -90,7 +87,7 @@ public class ParametresService {
     if (existing == null) throw AppException.notFound("Tarif introuvable.");
     double montant = input.montant() == null ? existing.montant() : input.montant();
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
-    String categoryId = findOrCreateCategory(truthy(input.categorie()) ? input.categorie().strip() : existing.categorie());
+    String categoryId = findOrCreateCategory(rempli(input.categorie()) ? input.categorie().strip() : existing.categorie());
     Object description;
     if (!input.descriptionProvided()) {
       description = existing.description();
@@ -99,8 +96,8 @@ public class ParametresService {
       description = trimmed.isEmpty() ? null : trimmed;
     }
     parametres.changerDescriptionCategorie(categoryId, description);
-    parametres.modifierTarif(id, new ParametresRepository.Tarif(categoryId, truthy(input.nom()) ? input.nom().strip() : existing.nom(), montant,
-        truthy(input.unite()) ? input.unite().strip() : existing.unite(), input.actif() == null ? existing.actif() : input.actif()));
+    parametres.modifierTarif(id, new ParametresRepository.Tarif(categoryId, rempli(input.nom()) ? input.nom().strip() : existing.nom(), montant,
+        rempli(input.unite()) ? input.unite().strip() : existing.unite(), input.actif() == null ? existing.actif() : input.actif()));
     ParametresRepository.TarifOfficiel row = findTariff(id);
     auditTrail.record(actor, "Mise a jour tarif", "Parametres", "Tarif " + row.nom() + " mis a jour");
     return ParametresVues.tarif(row);
@@ -136,7 +133,7 @@ public class ParametresService {
     if (type.isEmpty() || delai.isEmpty()) throw AppException.validation("Le type et le délai sont requis.");
     if (montant < 0) throw AppException.validation("Le montant doit être positif.");
     ParametresRepository.PenaliteBareme row = parametres.insererPenalite(Db.uuid(), new ParametresRepository.Penalite(type,
-        truthy(input.description()) ? input.description().strip() : null, montant, delai, input.actif() == null || input.actif()));
+        rempli(input.description()) ? input.description().strip() : null, montant, delai, input.actif() == null || input.actif()));
     auditTrail.record(actor, "Création pénalité", "Paramètres", "Pénalité " + row.type() + " créée");
     return ParametresVues.penalite(row);
   }
@@ -155,8 +152,8 @@ public class ParametresService {
       description = trimmed.isEmpty() ? null : trimmed;
     }
     ParametresRepository.PenaliteBareme row = parametres.modifierPenalite(id, new ParametresRepository.Penalite(
-        truthy(input.type()) ? input.type().strip() : existing.type(), description, montant,
-        truthy(input.delai()) ? input.delai().strip() : existing.delai(), input.actif() == null ? existing.actif() : input.actif()));
+        rempli(input.type()) ? input.type().strip() : existing.type(), description, montant,
+        rempli(input.delai()) ? input.delai().strip() : existing.delai(), input.actif() == null ? existing.actif() : input.actif()));
     auditTrail.record(actor, "Mise à jour pénalité", "Paramètres", "Pénalité " + row.type() + " mise à jour");
     return ParametresVues.penalite(row);
   }

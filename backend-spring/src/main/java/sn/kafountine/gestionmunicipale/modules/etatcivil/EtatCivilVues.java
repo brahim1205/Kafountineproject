@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.etatcivil;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Map;
@@ -31,16 +32,12 @@ public final class EtatCivilVues {
 
   public record Page(List<Demande> data, Map<String, Object> meta) {}
 
-  private static boolean present(String value) {
-    return value != null && !value.isEmpty();
-  }
-
   public static Demande demande(DemandeEtatCivil d) {
     String created = JacksonConfig.iso(d.createdAt());
     DemandeEtatCivil.Demandeur c = d.demandeur();
     return new Demande(d.id(), d.numero(), d.contribuableId(), DocumentLabels.label(d.typeDocument()), d.exemplaires(), d.montant(), d.statut(),
-        present(d.observations()) ? d.observations() : null, created, created, JacksonConfig.iso(d.updatedAt()),
-        present(d.agentPrenom()) && present(d.agentNom()) ? (d.agentPrenom() + " " + d.agentNom()).strip() : "Agent État Civil",
+        rempli(d.observations()) ? d.observations() : null, created, created, JacksonConfig.iso(d.updatedAt()),
+        rempli(d.agentPrenom()) && rempli(d.agentNom()) ? (d.agentPrenom() + " " + d.agentNom()).strip() : "Agent État Civil",
         new Demandeur(d.contribuableId(), c.nom(), c.prenom(), c.nin(), c.telephone()));
   }
 }

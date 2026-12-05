@@ -34,7 +34,7 @@ public class EtatCivilRepository {
     StringBuilder where = new StringBuilder(" WHERE e.\"year\" = :year");
     if (!search.isEmpty()) {
       where.append(" AND (e.\"numero\" ILIKE :like OR c.\"nom\" ILIKE :like OR c.\"prenom\" ILIKE :like OR c.\"nin\" ILIKE :like)");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
+      params.addValue("like", Sql.contient(search));
     }
     if (type != null && !type.isEmpty()) {
       where.append(" AND e.\"typeDocument\" = :type");

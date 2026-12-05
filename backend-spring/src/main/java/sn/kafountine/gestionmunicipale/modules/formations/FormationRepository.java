@@ -18,7 +18,7 @@ public class FormationRepository {
     static Formation depuis(Map<String, Object> r) {
       if (r == null) return null;
       return new Formation(Db.str(r, "id"), Db.str(r, "nom"), Db.str(r, "domaine"), Db.str(r, "duree"), Db.str(r, "responsable"), Db.num(r, "budget"),
-          Db.date(r, "dateDebut"), Db.date(r, "dateFin"), Db.str(r, "statut"), entier(r.get("year")), (long) Db.num(r, "nombreInscrits"),
+          Db.date(r, "dateDebut"), Db.date(r, "dateFin"), Db.str(r, "statut"), Db.entier(r, "year"), (long) Db.num(r, "nombreInscrits"),
           (long) Db.num(r, "nombreCertifies"));
     }
   }
@@ -47,7 +47,7 @@ public class FormationRepository {
           : new Inscription(null, formationId, Db.date(r, "dateInscription"), Db.num(r, "tauxAssiduite"), Db.str(r, "statutFinal"),
               (long) Db.num(r, "presences"), (long) Db.num(r, "absences"), null);
       return new Jeune(Db.str(r, "id"), Db.str(r, "nom"), Db.str(r, "prenom"), Db.str(r, "cni"), Db.str(r, "telephone"), Db.str(r, "adresse"),
-          Db.str(r, "niveauEtude"), Db.str(r, "sexe"), Db.date(r, "dateNaiss"), Db.str(r, "photo"), Db.date(r, "createdAt"), entier(r.get("year")),
+          Db.str(r, "niveauEtude"), Db.str(r, "sexe"), Db.date(r, "dateNaiss"), Db.str(r, "photo"), Db.date(r, "createdAt"), Db.entier(r, "year"),
           inscription);
     }
   }
@@ -61,10 +61,6 @@ public class FormationRepository {
       Instant dateNaiss, String formation, String domaine, String duree, String responsable, Instant dateDebut, Instant dateFin, Integer year) {}
 
   public record ProgrammeResume(String domaine, String statut, double budget) {}
-
-  private static Integer entier(Object value) {
-    return value instanceof Number n ? n.intValue() : null;
-  }
 
   private final Db db;
 
@@ -222,6 +218,6 @@ public class FormationRepository {
         """, Db.params("j", jeuneId, "f", formationId));
     return r == null ? null : new Attestation(Db.str(r, "inscriptionId"), Db.str(r, "statutFinal"), Db.num(r, "tauxAssiduite"), Db.str(r, "nom"),
         Db.str(r, "prenom"), Db.str(r, "cni"), Db.str(r, "sexe"), Db.date(r, "dateNaiss"), Db.str(r, "formation"), Db.str(r, "domaine"),
-        Db.str(r, "duree"), Db.str(r, "responsable"), Db.date(r, "dateDebut"), Db.date(r, "dateFin"), entier(r.get("year")));
+        Db.str(r, "duree"), Db.str(r, "responsable"), Db.date(r, "dateDebut"), Db.date(r, "dateFin"), Db.entier(r, "year"));
   }
 }

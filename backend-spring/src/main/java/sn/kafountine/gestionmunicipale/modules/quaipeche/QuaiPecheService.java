@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.quaipeche;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import java.time.Year;
 import java.util.List;
 import java.util.Locale;
@@ -36,20 +37,16 @@ public class QuaiPecheService {
 
   // --- Conversions des champs reçus -----------------------------------------------------------------
 
-  private static boolean truthy(String value) {
-    return value != null && !value.isEmpty();
-  }
-
   private static String text(String value) {
-    return truthy(value) ? value.strip() : "";
+    return rempli(value) ? value.strip() : "";
   }
 
   private static String optionalText(String value) {
-    return truthy(value) ? value.strip() : null;
+    return rempli(value) ? value.strip() : null;
   }
 
   private static String status(String value, String fallback) {
-    return (truthy(value) ? value : String.valueOf(fallback)).strip().toUpperCase(Locale.ROOT);
+    return (rempli(value) ? value : String.valueOf(fallback)).strip().toUpperCase(Locale.ROOT);
   }
 
   private static int year(Integer year) {
@@ -129,7 +126,7 @@ public class QuaiPecheService {
 
   @Transactional
   public QuaiPecheVues.Embarcation creerEmbarcation(Actor actor, QuaiPecheEntrees.Embarcation in) {
-    String pecheurId = truthy(in.pecheurId()) ? in.pecheurId() : null;
+    String pecheurId = rempli(in.pecheurId()) ? in.pecheurId() : null;
     QuaiPecheRepository.Pecheur owner = pecheurId != null ? quai.pecheur(pecheurId) : null;
     QuaiPecheRepository.Embarcation row = quai.insererEmbarcation(Api.map("id", Db.uuid(), "nom", text(in.nom()),
         "immatriculation", text(in.immatriculation()).toUpperCase(Locale.ROOT), "type", text(in.type()), "taille", in.taille(),
@@ -190,8 +187,8 @@ public class QuaiPecheService {
   @Transactional
   public QuaiPecheVues.Embarcation modifierEmbarcation(Actor actor, String id, QuaiPecheEntrees.Embarcation in) {
     QuaiPecheRepository.Embarcation current = required(Collection.embarcations, quai.embarcation(id));
-    String pecheurId = pick(in.pecheurId(), current.pecheurId(), v -> truthy(v) ? v : null);
-    QuaiPecheRepository.Pecheur owner = truthy(pecheurId) ? required(Collection.pecheurs, quai.pecheur(pecheurId)) : null;
+    String pecheurId = pick(in.pecheurId(), current.pecheurId(), v -> rempli(v) ? v : null);
+    QuaiPecheRepository.Pecheur owner = rempli(pecheurId) ? required(Collection.pecheurs, quai.pecheur(pecheurId)) : null;
     QuaiPecheRepository.Embarcation row = quai.modifierEmbarcation(Api.map("id", id, "nom", pick(in.nom(), current.nom(), QuaiPecheService::text),
         "immatriculation", pick(in.immatriculation(), current.immatriculation(), v -> text(v).toUpperCase(Locale.ROOT)),
         "type", pick(in.type(), current.type(), QuaiPecheService::text),

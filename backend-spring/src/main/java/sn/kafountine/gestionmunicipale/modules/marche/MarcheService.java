@@ -1,5 +1,9 @@
 package sn.kafountine.gestionmunicipale.modules.marche;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouNull;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouVide;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.Year;
@@ -51,14 +55,6 @@ public class MarcheService {
     return "LIBRE";
   }
 
-  private static boolean truthy(String value) {
-    return value != null && !value.isEmpty();
-  }
-
-  private static String emptyToNull(Object value) {
-    return value == null || value.toString().isEmpty() ? null : value.toString();
-  }
-
   public record PagePaiements(List<MarcheVues.Paiement> data, Map<String, Object> meta) {}
 
   public List<MarcheVues.Place> listPlaces(int year) {
@@ -87,20 +83,20 @@ public class MarcheService {
 
   @Transactional
   public MarcheVues.Place createPlace(Actor actor, PlaceInput input) {
-    String numeroPlace = (truthy(input.numeroPlace()) ? input.numeroPlace() : truthy(input.numero()) ? input.numero() : "").strip();
+    String numeroPlace = (rempli(input.numeroPlace()) ? input.numeroPlace() : rempli(input.numero()) ? input.numero() : "").strip();
     String type = input.type() == null ? "" : input.type().strip();
     String zone = input.zone() == null ? "" : input.zone().strip();
     double tarif = input.tarif() == null ? 0 : input.tarif();
-    String periode = (truthy(input.periode()) ? input.periode() : "mensuel").strip();
-    String statut = normalizePlaceStatus(truthy(input.statut()) ? input.statut() : "LIBRE");
-    String occupantId = truthy(input.occupantId()) ? input.occupantId().strip() : null;
+    String periode = (rempli(input.periode()) ? input.periode() : "mensuel").strip();
+    String statut = normalizePlaceStatus(rempli(input.statut()) ? input.statut() : "LIBRE");
+    String occupantId = rempli(input.occupantId()) ? input.occupantId().strip() : null;
     if (numeroPlace.isEmpty() || type.isEmpty() || zone.isEmpty()) throw AppException.validation("Le numéro, le type et la zone de la place sont requis.");
     if (tarif < 0) throw AppException.validation("Le tarif de la place est invalide.");
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
     if (findPlaceIdByNumero(numeroPlace, year) != null) throw AppException.conflict("Une place avec ce numéro existe déjà pour cette année.");
     ContribuableLookup.Resume occupant = findOccupant(occupantId);
     PlaceMarche place = marche.insererPlace(Db.uuid(), new MarcheRepository.Place(numeroPlace, type, zone, occupantId,
-        truthy(input.activite()) ? input.activite().strip() : null, occupant == null ? null : emptyToNull(occupant.telephone()),
+        rempli(input.activite()) ? input.activite().strip() : null, occupant == null ? null : ouNull(occupant.telephone()),
         occupantId != null ? Timestamp.from(Instant.now()) : null, tarif, periode, statut, year)).avecOccupant(PlaceMarche.Occupant.de(occupant));
     auditTrail.record(actor, "Création place marché", "Marché", "Place " + place.numeroPlace() + " créée (" + place.type() + ")");
     loyers.genererInterne(place.id());
@@ -115,7 +111,7 @@ public class MarcheService {
     if ("AGENT".equalsIgnoreCase(actor.role()) && input.tarif() != null && input.tarif().doubleValue() != existing.tarif()) {
       throw AppException.forbidden("Le tarif d'une place existante se modifie par le régisseur.");
     }
-    String nextNumero = truthy(input.numeroPlace()) ? input.numeroPlace().strip() : existing.numeroPlace();
+    String nextNumero = rempli(input.numeroPlace()) ? input.numeroPlace().strip() : existing.numeroPlace();
     int existingYear = existing.year() == null ? 0 : existing.year();
     int nextYear = input.year() != null && input.year() != 0 ? input.year() : existingYear;
     if (!nextNumero.equals(existing.numeroPlace()) || nextYear != existingYear) {
@@ -128,13 +124,13 @@ public class MarcheService {
     boolean liberee = existing.occupantId() != null && occupantId == null;
     String activite = liberee ? null : !input.activiteProvided() ? existing.activite()
         : (input.activite() == null || input.activite().strip().isEmpty() ? null : input.activite().strip());
-    String telephone = liberee ? null : occupant != null && emptyToNull(occupant.telephone()) != null ? occupant.telephone() : existing.telephone();
+    String telephone = liberee ? null : occupant != null && ouNull(occupant.telephone()) != null ? occupant.telephone() : existing.telephone();
     Instant dateAttribution = occupantId != null ? (existing.dateAttribution() != null ? existing.dateAttribution() : Instant.now()) : null;
     PlaceMarche place = marche.modifierPlace(placeId, new MarcheRepository.Place(nextNumero,
-        truthy(input.type()) ? input.type().strip() : existing.type(), truthy(input.zone()) ? input.zone().strip() : existing.zone(),
+        rempli(input.type()) ? input.type().strip() : existing.type(), rempli(input.zone()) ? input.zone().strip() : existing.zone(),
         occupantId, activite, telephone, dateAttribution, input.tarif() == null ? existing.tarif() : input.tarif(),
-        truthy(input.periode()) ? input.periode().strip() : existing.periode(),
-        truthy(input.statut()) ? normalizePlaceStatus(input.statut()) : existing.statut(), nextYear)).avecOccupant(PlaceMarche.Occupant.de(occupant));
+        rempli(input.periode()) ? input.periode().strip() : existing.periode(),
+        rempli(input.statut()) ? normalizePlaceStatus(input.statut()) : existing.statut(), nextYear)).avecOccupant(PlaceMarche.Occupant.de(occupant));
     auditTrail.record(actor, "Mise à jour place marché", "Marché", "Place " + place.numeroPlace() + " mise à jour");
     loyers.genererInterne(place.id());
     return MarcheVues.place(place);
@@ -173,17 +169,13 @@ public class MarcheService {
   public MarcheVues.Details statsDetails(int year) {
     List<MarcheVues.Commercant> top = new ArrayList<>();
     for (MarcheRepository.Commercant row : marche.meilleursCommercants(year)) {
-      String nom = (nz(row.prenom()) + " " + nz(row.nom())).strip();
+      String nom = nomComplet(row.prenom(), row.nom());
       top.add(new MarcheVues.Commercant(nom.isEmpty() ? "Inconnu" : nom, row.activite() == null ? "-" : row.activite(), row.place(), row.paiements(),
           row.montant()));
     }
     List<MarcheVues.Mois> mois = new ArrayList<>();
     for (MarcheRepository.RecetteMensuelle row : marche.recettesParMois(year)) mois.add(new MarcheVues.Mois(row.mois(), row.places(), row.montant()));
     return new MarcheVues.Details(top, mois);
-  }
-
-  private static String nz(Object value) {
-    return value == null ? "" : value.toString();
   }
 
   public record PaymentInput(String placeId, Double montant, String reference, String periode, String statut, String datePaiement, Integer year, String modePaiement) {}
@@ -193,7 +185,7 @@ public class MarcheService {
     String placeId = input.placeId() == null ? "" : input.placeId().strip();
     String periode = input.periode() == null ? "" : input.periode().strip();
     double montant = input.montant() == null ? 0 : input.montant();
-    String reference = truthy(input.reference()) ? input.reference().strip() : null;
+    String reference = rempli(input.reference()) ? input.reference().strip() : null;
     if (placeId.isEmpty() || periode.isEmpty()) throw AppException.validation("La place et la période de paiement sont requises.");
     if (montant <= 0) throw AppException.validation("Le montant du paiement marché est invalide.");
     // Une même période ne peut pas être encaissée deux fois, même à la même seconde.
@@ -205,10 +197,10 @@ public class MarcheService {
       throw AppException.validation("Le montant doit correspondre au tarif de la place.");
     }
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
-    String statut = truthy(input.statut()) ? input.statut() : "PAYE";
+    String statut = rempli(input.statut()) ? input.statut() : "PAYE";
     boolean encaisse = statut.equals("PAYE");
     // La date d'un encaissement est celle du serveur : elle ne se choisit pas.
-    Instant datePaiement = encaisse || !truthy(input.datePaiement()) ? Instant.now() : Js.parseDate(input.datePaiement());
+    Instant datePaiement = encaisse || !rempli(input.datePaiement()) ? Instant.now() : Js.parseDate(input.datePaiement());
     if (datePaiement == null) throw new IllegalArgumentException("Invalid Date");
     if (encaisse) caisse.assertOuverte(actor.userId(), datePaiement);
     String numeroRecu = encaisse ? numeros.next(NumeroSequence.Series.RECU_MARCHE, year) : null;

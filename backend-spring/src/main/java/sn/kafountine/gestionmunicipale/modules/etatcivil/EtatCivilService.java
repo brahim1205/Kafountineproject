@@ -70,10 +70,6 @@ public class EtatCivilService {
     return null;
   }
 
-  private static boolean superAdmin(Actor actor) {
-    return actor != null && "SUPER_ADMIN".equalsIgnoreCase(actor.role());
-  }
-
   static String[] resolveDocument(String typeDocument) {
     String normalized = typeDocument.strip().toLowerCase(Locale.ROOT);
     String[] known = DOCUMENT_CATALOG.get(normalized);
@@ -133,7 +129,7 @@ public class EtatCivilService {
     int year = Year.now().getValue();
     Double tarif = tarifOfficiel(typeDocument);
     // Le montant suit le tarif officiel : seul le super administrateur peut saisir un autre montant (reprise, correction).
-    double montant = superAdmin(actor) && input.montant() != null
+    double montant = (actor != null && actor.estSuperAdmin()) && input.montant() != null
         ? input.montant()
         : (tarif != null ? tarif : Double.parseDouble(documentType[2])) * exemplaires;
     if (montant < 0) throw AppException.validation("Le montant de la demande d'état civil est invalide.");
@@ -162,7 +158,7 @@ public class EtatCivilService {
     String typeDocument = input.typeDocument() != null && !input.typeDocument().isEmpty() ? DocumentLabels.label(input.typeDocument()) : existing.typeDocument();
     int exemplaires = input.exemplaires() != null ? Math.max(1, input.exemplaires()) : existing.exemplaires();
     double montant = input.montant() != null ? input.montant() : existing.montant();
-    if (!superAdmin(actor)) {
+    if (!(actor != null && actor.estSuperAdmin())) {
       // Hors super administrateur, le montant est recalculé au tarif officiel du type et du nombre d'exemplaires.
       Double tarif = tarifOfficiel(input.typeDocument() != null && !input.typeDocument().isEmpty() ? input.typeDocument() : typeDocument);
       if (tarif != null) montant = tarif * exemplaires;
@@ -171,7 +167,7 @@ public class EtatCivilService {
     String statut = input.statut() != null && !input.statut().isEmpty() ? normalizeStatus(input.statut()) : existing.statut();
     boolean etaitRecette = recette(existing.statut());
     // Un acte délivré a été payé : le faire repasser en attente ou rejeté retirerait l'argent des recettes.
-    if (etaitRecette && !recette(statut) && !superAdmin(actor)) {
+    if (etaitRecette && !recette(statut) && !(actor != null && actor.estSuperAdmin())) {
       throw AppException.forbidden("Un acte délivré ne peut plus être rejeté : la correction revient au super administrateur.");
     }
     Instant encaisseLe = existing.encaisseLe();

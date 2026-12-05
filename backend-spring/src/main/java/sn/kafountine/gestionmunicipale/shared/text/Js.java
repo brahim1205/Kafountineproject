@@ -80,6 +80,13 @@ public final class Js {
     return value == null ? fallback : Integer.parseInt(value);
   }
 
+  /** Date lue comme {@link #parseDate}, exigée : une date invalide lève IllegalArgumentException (« Invalid Date »). */
+  public static Instant dateExigee(String value) {
+    Instant instant = parseDate(value);
+    if (instant == null) throw new IllegalArgumentException("Invalid Date");
+    return instant;
+  }
+
   /**
    * new Date(chaîne) / Date.parse de JavaScript pour les formats rencontrés : ISO (date seule en UTC,
    * date et heure sans fuseau en heure locale), « MM/JJ/AAAA », « AAAA/MM/JJ », « March 4, 2026 », « 4 March 2026 ».

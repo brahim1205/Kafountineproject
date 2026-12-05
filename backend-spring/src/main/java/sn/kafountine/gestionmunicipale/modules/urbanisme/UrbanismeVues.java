@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.urbanisme;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouNull;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
@@ -30,16 +31,12 @@ public final class UrbanismeVues {
   public record Statistiques(int total, long enAttente, long valide, long rejete, double montantTotal, int totalDossiers, long dossiersEnAttente,
       long dossiersValides, long dossiersRejetes, double recettes, double montantEnAttente, List<ParType> parType, List<ParMois> parMois) {}
 
-  private static String present(String value) {
-    return value != null && !value.isEmpty() ? value : null;
-  }
-
   public static Dossier dossier(DossierUrbanisme d) {
     String created = JacksonConfig.iso(d.createdAt());
     DossierUrbanisme.Demandeur c = d.demandeur();
-    return new Dossier(d.id(), d.numero(), d.contribuableId(), d.type(), present(d.description()), d.surface(), present(d.localisation()),
-        present(d.nature()), d.montant(),
-        present(d.agentPrenom()) != null && present(d.agentNom()) != null ? (d.agentPrenom() + " " + d.agentNom()).strip() : "Agent Urbanisme",
+    return new Dossier(d.id(), d.numero(), d.contribuableId(), d.type(), ouNull(d.description()), d.surface(), ouNull(d.localisation()),
+        ouNull(d.nature()), d.montant(),
+        ouNull(d.agentPrenom()) != null && ouNull(d.agentNom()) != null ? (d.agentPrenom() + " " + d.agentNom()).strip() : "Agent Urbanisme",
         d.statut(), created, created, JacksonConfig.iso(d.updatedAt()),
         new Demandeur(d.contribuableId(), c.nom(), c.prenom(), c.nin(), c.telephone(), c.adresse()));
   }

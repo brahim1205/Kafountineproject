@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.audit;
 
+import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,14 +35,9 @@ public class AuditRepository {
     this.db = db;
   }
 
-  /** Motif ILIKE « contient », en neutralisant les jokers saisis. */
-  private static String contains(String text) {
-    return "%" + text.replaceAll("([\\\\%_])", "\\\\$1") + "%";
-  }
-
   /** Filtre : module, statut et recherche à null pour « tous ». */
   private static MapSqlParameterSource filtre(int year, String module, String status, String search) {
-    return Db.params("year", year, "module", module, "status", status, "search", search == null ? null : contains(search));
+    return Db.params("year", year, "module", module, "status", status, "search", search == null ? null : Sql.contient(search));
   }
 
   /** Entrées filtrées, les plus récentes d'abord. */

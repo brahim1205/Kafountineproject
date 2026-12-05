@@ -1,5 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.incidents;
 
+import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
+import sn.kafountine.gestionmunicipale.shared.text.Texte;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +43,7 @@ public class IncidentRepository {
   /** Prénom et nom d'un utilisateur, null s'il n'existe pas. */
   public String nomUtilisateur(String userId) {
     Map<String, Object> user = db.one("SELECT \"nom\", \"prenom\" FROM \"User\" WHERE \"id\" = :id", Db.params("id", userId));
-    return user == null ? null : (Db.str(user, "prenom") + " " + Db.str(user, "nom")).trim();
+    return user == null ? null : Texte.nomComplet(Db.str(user, "prenom"), Db.str(user, "nom"));
   }
 
   /**
@@ -68,7 +70,7 @@ public class IncidentRepository {
 
   private static MapSqlParameterSource filtre(String statut, String source, String search) {
     return Db.params("statut", statut, "source", source,
-        "search", search == null ? null : "%" + search.replaceAll("([\\\\%_])", "\\\\$1") + "%");
+        "search", search == null ? null : Sql.contient(search));
   }
 
   /** Incidents filtrés : nouveaux, puis en cours, puis traités ; les plus récents d'abord. */

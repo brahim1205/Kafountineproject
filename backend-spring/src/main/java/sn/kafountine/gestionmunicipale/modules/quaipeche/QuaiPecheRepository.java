@@ -40,8 +40,10 @@ public class QuaiPecheRepository {
              t."capacite" AS "camionCapacite", t."chauffeur" AS "camionChauffeur", t."telephone" AS "camionTelephone", t."statut" AS "camionStatut",
              x."numero" AS "ticketNumero", x."statut" AS "ticketStatut", x."montant" AS "ticketMontant", x."modePaiement" AS "ticketMode",
              x."service" AS "ticketService", x."createdAt" AS "ticketDate",
-             TRIM(COALESCE(k."prenom", '') || ' ' || COALESCE(k."nom", '')) AS "ticketPayeur",
-             TRIM(COALESCE(u."prenom", '') || ' ' || COALESCE(u."nom", '')) AS "ticketAgent"
+             """ + Sql.nomComplet("k") + """
+                AS "ticketPayeur",
+             """ + Sql.nomComplet("u") + """
+                AS "ticketAgent"
       FROM "ShippingExpedition" e INNER JOIN "RefrigeratedTruck" t ON t."id" = e."camionId"
       LEFT JOIN "Transaction" x ON x."id" = e."transactionId"
       LEFT JOIN "Contribuable" k ON k."id" = x."contribuableId"
@@ -95,7 +97,7 @@ public class QuaiPecheRepository {
       String pecheurId, Proprietaire pecheur, Instant createdAt, Instant updatedAt) implements Element {
     static Embarcation depuis(Map<String, Object> r) {
       if (r == null) return null;
-      return new Embarcation(Db.str(r, "id"), Db.str(r, "nom"), Db.str(r, "immatriculation"), Db.str(r, "type"), nombre(r, "taille"),
+      return new Embarcation(Db.str(r, "id"), Db.str(r, "nom"), Db.str(r, "immatriculation"), Db.str(r, "type"), Db.numOuNull(r, "taille"),
           Db.str(r, "moteur"), Db.str(r, "statut"), Db.str(r, "pecheurId"), Proprietaire.depuis(r), Db.date(r, "createdAt"),
           Db.date(r, "updatedAt"));
     }
@@ -109,7 +111,7 @@ public class QuaiPecheRepository {
       Instant date, Instant createdAt, Instant updatedAt, String pecheurId, Proprietaire pecheur) implements Element {
     static Commission depuis(Map<String, Object> r) {
       if (r == null) return null;
-      return new Commission(Db.str(r, "id"), Db.str(r, "numero"), Db.num(r, "poids"), Db.str(r, "typePoisson"), nombre(r, "temperatura"),
+      return new Commission(Db.str(r, "id"), Db.str(r, "numero"), Db.num(r, "poids"), Db.str(r, "typePoisson"), Db.numOuNull(r, "temperatura"),
           Db.str(r, "observations"), Db.str(r, "statut"), Db.date(r, "date"), Db.date(r, "createdAt"), Db.date(r, "updatedAt"),
           Db.str(r, "pecheurId"), Proprietaire.depuis(r));
     }
@@ -123,7 +125,7 @@ public class QuaiPecheRepository {
       String statut, Instant createdAt, Instant updatedAt, long expeditionsCount) implements Element {
     static Camion depuis(Map<String, Object> r) {
       if (r == null) return null;
-      return new Camion(Db.str(r, "id"), Db.str(r, "immatriculation"), Db.str(r, "marque"), Db.str(r, "modele"), nombre(r, "capacite"),
+      return new Camion(Db.str(r, "id"), Db.str(r, "immatriculation"), Db.str(r, "marque"), Db.str(r, "modele"), Db.numOuNull(r, "capacite"),
           Db.str(r, "chauffeur"), Db.str(r, "telephone"), Db.str(r, "statut"), Db.date(r, "createdAt"), Db.date(r, "updatedAt"),
           (long) Db.num(r, "expeditionsCount"));
     }
@@ -137,7 +139,7 @@ public class QuaiPecheRepository {
   public record CamionInfo(String immatriculation, String marque, String modele, Double capacite, String chauffeur, String telephone,
       String statut) {
     static CamionInfo depuis(Map<String, Object> r) {
-      return new CamionInfo(Db.str(r, "camionImmatriculation"), Db.str(r, "camionMarque"), Db.str(r, "camionModele"), nombre(r, "camionCapacite"),
+      return new CamionInfo(Db.str(r, "camionImmatriculation"), Db.str(r, "camionMarque"), Db.str(r, "camionModele"), Db.numOuNull(r, "camionCapacite"),
           Db.str(r, "camionChauffeur"), Db.str(r, "camionTelephone"), Db.str(r, "camionStatut"));
     }
   }
@@ -158,7 +160,7 @@ public class QuaiPecheRepository {
     static Expedition depuis(Map<String, Object> r) {
       if (r == null) return null;
       return new Expedition(Db.str(r, "id"), Db.str(r, "numero"), Db.date(r, "date"), Db.num(r, "poids"), Db.str(r, "destination"),
-          nombre(r, "montant"), Db.str(r, "statut"), Db.str(r, "observations"), Db.str(r, "camionId"), CamionInfo.depuis(r), TicketTaxe.depuis(r),
+          Db.numOuNull(r, "montant"), Db.str(r, "statut"), Db.str(r, "observations"), Db.str(r, "camionId"), CamionInfo.depuis(r), TicketTaxe.depuis(r),
           Db.date(r, "createdAt"), Db.date(r, "updatedAt"));
     }
 
@@ -168,10 +170,6 @@ public class QuaiPecheRepository {
   }
 
   public record CommissionResume(double poids, String statut) {}
-
-  private static Double nombre(Map<String, Object> r, String key) {
-    return r.get(key) == null ? null : Db.num(r, key);
-  }
 
   private static Element element(Collection collection, Map<String, Object> r) {
     return switch (collection) {
@@ -225,7 +223,7 @@ public class QuaiPecheRepository {
     StringBuilder where = new StringBuilder(" WHERE " + alias + ".\"year\" = :year");
     if (!search.isEmpty()) {
       where.append(" AND (").append(SEARCH.get(collection)).append(")");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
+      params.addValue("like", Sql.contient(search));
     }
     if (statut != null && !statut.isEmpty()) {
       where.append(" AND ").append(alias).append(".\"statut\" = :statut");

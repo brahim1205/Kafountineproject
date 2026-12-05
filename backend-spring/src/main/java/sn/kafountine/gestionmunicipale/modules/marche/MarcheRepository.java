@@ -112,7 +112,7 @@ public class MarcheRepository {
     StringBuilder where = new StringBuilder(" WHERE mp.\"year\" = :year");
     if (!search.isEmpty()) {
       where.append(" AND (p.\"numeroPlace\" ILIKE :like OR c.\"nom\" ILIKE :like OR c.\"prenom\" ILIKE :like)");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
+      params.addValue("like", Sql.contient(search));
     }
     if ("RETARD".equals(statut)) where.append(" AND mp.\"statut\" NOT IN ('PAYE', 'EN_ATTENTE', 'ANNULE')");
     else if (statut != null) {

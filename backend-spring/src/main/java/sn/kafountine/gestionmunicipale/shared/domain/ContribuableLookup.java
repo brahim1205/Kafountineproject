@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.shared.domain;
 
+import sn.kafountine.gestionmunicipale.shared.text.Texte;
 import java.util.Map;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
@@ -11,7 +12,7 @@ public class ContribuableLookup {
   public record Resume(String id, String nom, String prenom, String nin, String telephone, String adresse) {
     /** Prénom et nom, ou null s'ils sont tous deux vides. */
     public String nomComplet() {
-      String nomComplet = ((prenom == null ? "" : prenom) + " " + (nom == null ? "" : nom)).strip();
+      String nomComplet = Texte.nomComplet(prenom, nom);
       return nomComplet.isEmpty() ? null : nomComplet;
     }
   }

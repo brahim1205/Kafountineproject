@@ -1,11 +1,12 @@
 package sn.kafountine.gestionmunicipale.modules.quaipeche;
 
+import static sn.kafountine.gestionmunicipale.shared.config.JacksonConfig.iso;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouNull;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 
 /**
  * Réponses de l'API du quai de pêche : DTO typés et leur construction à partir des éléments du repository.
@@ -59,43 +60,34 @@ public final class QuaiPecheVues {
 
   // --- Construction ------------------------------------------------------------------------------
 
-  /** Texte non vide, sinon null. */
-  private static String siPresent(String value) {
-    return value == null || value.isEmpty() ? null : value;
-  }
-
-  private static String iso(Instant date) {
-    return JacksonConfig.iso(date);
-  }
-
   public static Pecheur pecheur(QuaiPecheRepository.Pecheur p) {
     List<Ref> boats = new ArrayList<>();
     for (int i = 0; i < p.embarcationsCount(); i++) boats.add(new Ref(p.id() + "-boat-" + i));
-    return new Pecheur(p.id(), p.nom(), p.prenom(), siPresent(p.telephone()), siPresent(p.nin()), siPresent(p.adresse()), p.statut(),
+    return new Pecheur(p.id(), p.nom(), p.prenom(), ouNull(p.telephone()), ouNull(p.nin()), ouNull(p.adresse()), p.statut(),
         iso(p.createdAt()), iso(p.updatedAt()), boats, new CompteCommissions(p.commissionsCount()));
   }
 
   private static PecheurResume pecheurResume(String pecheurId, QuaiPecheRepository.Proprietaire p, boolean videParDefaut, Instant createdAt,
       Instant updatedAt) {
-    return new PecheurResume(pecheurId, videParDefaut && siPresent(p.nom()) == null ? "" : p.nom(),
-        videParDefaut && siPresent(p.prenom()) == null ? "" : p.prenom(), siPresent(p.telephone()), siPresent(p.nin()), "ACTIF",
+    return new PecheurResume(pecheurId, videParDefaut && ouNull(p.nom()) == null ? "" : p.nom(),
+        videParDefaut && ouNull(p.prenom()) == null ? "" : p.prenom(), ouNull(p.telephone()), ouNull(p.nin()), "ACTIF",
         iso(createdAt), iso(updatedAt));
   }
 
   public static Embarcation embarcation(QuaiPecheRepository.Embarcation b) {
-    String pecheurId = siPresent(b.pecheurId());
-    return new Embarcation(b.id(), b.nom(), b.immatriculation(), b.type(), b.taille(), siPresent(b.moteur()), b.statut(), pecheurId,
+    String pecheurId = ouNull(b.pecheurId());
+    return new Embarcation(b.id(), b.nom(), b.immatriculation(), b.type(), b.taille(), ouNull(b.moteur()), b.statut(), pecheurId,
         pecheurId != null ? pecheurResume(b.pecheurId(), b.pecheur(), true, b.createdAt(), b.updatedAt()) : null, iso(b.createdAt()),
         iso(b.updatedAt()));
   }
 
   public static Commission commission(QuaiPecheRepository.Commission c) {
-    return new Commission(c.id(), c.numero(), c.poids(), c.typePoisson(), c.temperatura(), siPresent(c.observations()), c.statut(), iso(c.date()),
+    return new Commission(c.id(), c.numero(), c.poids(), c.typePoisson(), c.temperatura(), ouNull(c.observations()), c.statut(), iso(c.date()),
         iso(c.createdAt()), iso(c.updatedAt()), c.pecheurId(), pecheurResume(c.pecheurId(), c.pecheur(), false, c.createdAt(), c.updatedAt()));
   }
 
   public static Camion camion(QuaiPecheRepository.Camion t) {
-    return new Camion(t.id(), t.immatriculation(), t.marque(), siPresent(t.modele()), t.capacite(), siPresent(t.chauffeur()), siPresent(t.telephone()),
+    return new Camion(t.id(), t.immatriculation(), t.marque(), ouNull(t.modele()), t.capacite(), ouNull(t.chauffeur()), ouNull(t.telephone()),
         t.statut(), iso(t.createdAt()), iso(t.updatedAt()), new CompteExpeditions(t.expeditionsCount()));
   }
 
@@ -105,10 +97,10 @@ public final class QuaiPecheVues {
     TaxePayee paiement = t == null ? null
         : new TaxePayee(t.transactionId(), t.numero(), t.statut(), t.montant(), t.modePaiement(), t.service(), iso(t.date()), t.payeur(), t.agent());
     QuaiPecheRepository.CamionInfo c = e.camion();
-    CamionResume camion = new CamionResume(e.camionId(), c.immatriculation(), c.marque(), siPresent(c.modele()), c.capacite(),
-        siPresent(c.chauffeur()), siPresent(c.telephone()), c.statut(), iso(e.createdAt()), iso(e.updatedAt()));
-    return new Expedition(e.id(), e.numero(), iso(e.date()), e.poids(), siPresent(e.destination()), e.montant(), paiement, e.statut(),
-        siPresent(e.observations()), e.camionId(), camion, iso(e.createdAt()), iso(e.updatedAt()));
+    CamionResume camion = new CamionResume(e.camionId(), c.immatriculation(), c.marque(), ouNull(c.modele()), c.capacite(),
+        ouNull(c.chauffeur()), ouNull(c.telephone()), c.statut(), iso(e.createdAt()), iso(e.updatedAt()));
+    return new Expedition(e.id(), e.numero(), iso(e.date()), e.poids(), ouNull(e.destination()), e.montant(), paiement, e.statut(),
+        ouNull(e.observations()), e.camionId(), camion, iso(e.createdAt()), iso(e.updatedAt()));
   }
 
   public static Vue vue(QuaiPecheRepository.Element element) {

@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.transactions;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
 import java.io.IOException;
 import java.io.Writer;
 import java.text.Collator;
@@ -172,10 +173,6 @@ public class TransactionService {
     return sb.append("\r\n").toString();
   }
 
-  private static String person(Object prenom, Object nom) {
-    return ((prenom == null ? "" : prenom) + " " + (nom == null ? "" : nom)).strip();
-  }
-
   /** Export par lots de 2 000 (curseur createdAt, id), écrit au fil de l'eau. */
   public void export(TransactionCriteria input, Writer out) throws IOException {
     UnaryOperator<String> label = labels.labeler();
@@ -190,8 +187,8 @@ public class TransactionService {
       for (TransactionRepository.LigneExport row : batch) {
         String iso = JacksonConfig.iso(row.date());
         chunk.append(line(List.of(row.numero(), iso.substring(0, 10), iso.substring(11, 16), label.apply(row.categorie()), row.service(),
-            person(row.contribuablePrenom(), row.contribuableNom()), row.contribuableNin() == null ? "" : row.contribuableNin(),
-            person(row.agentPrenom(), row.agentNom()), row.montant(), row.statut(), row.modePaiement())));
+            nomComplet(row.contribuablePrenom(), row.contribuableNom()), row.contribuableNin() == null ? "" : row.contribuableNin(),
+            nomComplet(row.agentPrenom(), row.agentNom()), row.montant(), row.statut(), row.modePaiement())));
       }
       out.write(chunk.toString());
       out.flush();

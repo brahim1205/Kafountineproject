@@ -33,7 +33,7 @@ public class UtilisateurRepository {
         WHERE "email" ILIKE :like OR "nom" ILIKE :like OR "prenom" ILIKE :like OR "telephone" ILIKE :like
         """;
     return db.list("SELECT * FROM \"User\" " + where + " ORDER BY \"role\" ASC, \"nom\" ASC, \"prenom\" ASC",
-        Db.params("like", "%" + Sql.escapeLike(terme) + "%")).stream().map(Compte::depuis).toList();
+        Db.params("like", Sql.contient(terme))).stream().map(Compte::depuis).toList();
   }
 
   /** Nouveau compte actif. */

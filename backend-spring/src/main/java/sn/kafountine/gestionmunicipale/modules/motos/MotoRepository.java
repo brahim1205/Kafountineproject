@@ -89,7 +89,7 @@ public class MotoRepository {
     if (!search.isEmpty()) {
       where.append(" AND (m.\"matricule\" ILIKE :like OR m.\"marque\" ILIKE :like OR m.\"modele\" ILIKE :like OR m.\"permis\" ILIKE :like")
           .append(" OR p.\"nom\" ILIKE :like OR p.\"prenom\" ILIKE :like OR d.\"nom\" ILIKE :like OR d.\"prenom\" ILIKE :like)");
-      params.addValue("like", "%" + Sql.escapeLike(search) + "%");
+      params.addValue("like", Sql.contient(search));
     }
     if ("retard".equals(etat)) where.append(" AND ").append(RETARD);
     if ("ajour".equals(etat)) where.append(" AND NOT ").append(RETARD);

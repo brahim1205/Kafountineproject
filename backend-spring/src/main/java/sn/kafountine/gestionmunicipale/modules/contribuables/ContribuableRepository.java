@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.contribuables;
 
+import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,8 +47,7 @@ public class ContribuableRepository {
       if (word.isEmpty()) continue;
       String name = "w" + i++;
       clauses.add("(\"nin\" ILIKE :" + name + " OR \"nom\" ILIKE :" + name + " OR \"prenom\" ILIKE :" + name + " OR \"telephone\" ILIKE :" + name + ")");
-      // Prisma « contains » n'échappe pas % et _ : même comportement.
-      params.addValue(name, "%" + word + "%");
+      params.addValue(name, Sql.contient(word));
     }
     return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
   }

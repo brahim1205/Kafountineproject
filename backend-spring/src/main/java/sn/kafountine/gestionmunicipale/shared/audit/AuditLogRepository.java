@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.shared.audit;
 
+import sn.kafountine.gestionmunicipale.shared.text.Texte;
 import java.time.Year;
 import java.util.Map;
 import org.springframework.stereotype.Repository;
@@ -18,9 +19,9 @@ public class AuditLogRepository {
 
   /** Auteur d'une action, tel qu'il est inscrit au journal. */
   public record Auteur(String id, String nom, String prenom, String role) {
-    /** Prénom et nom, comme dans le journal (un champ absent s'écrit « null »). */
+    /** Prénom et nom, comme dans le journal. */
     public String nomAffiche() {
-      return (prenom + " " + nom).trim();
+      return Texte.nomComplet(prenom, nom);
     }
   }
 

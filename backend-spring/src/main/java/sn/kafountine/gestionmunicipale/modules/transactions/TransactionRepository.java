@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.transactions;
 
+import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -65,12 +66,12 @@ public class TransactionRepository {
     for (String word : words) {
       if (word.isEmpty() || i >= 5) continue;
       String name = "w" + i++;
-      // Prisma « contains » n'échappe ni % ni _ ; le NIN est comparé en respectant la casse.
+      // Le NIN est comparé en respectant la casse.
       // Filtres sur la relation écrits comme Prisma (sous-requêtes IN), pour un plan et un ordre identiques.
       String sub = "t.\"contribuableId\" IN (SELECT c.\"id\" FROM \"Contribuable\" c WHERE c.";
       clauses.add("(t.\"numero\" ILIKE :" + name + " OR t.\"service\" ILIKE :" + name + " OR t.\"categorie\" ILIKE :" + name
           + " OR " + sub + "\"nom\" ILIKE :" + name + ") OR " + sub + "\"prenom\" ILIKE :" + name + ") OR " + sub + "\"nin\" LIKE :" + name + "))");
-      params.addValue(name, "%" + word + "%");
+      params.addValue(name, Sql.contient(word));
     }
     if (criteria.categories() != null && !criteria.categories().isEmpty()) {
       clauses.add("t.\"categorie\" IN (:categories)");

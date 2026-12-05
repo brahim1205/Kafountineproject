@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.budget;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import java.time.Year;
 import java.util.List;
 import java.util.Locale;
@@ -27,10 +28,6 @@ public class BudgetService {
     this.auditTrail = auditTrail;
   }
 
-  private static boolean truthy(String value) {
-    return value != null && !value.isEmpty();
-  }
-
   public List<BudgetVues.Ligne> listLines(int year) {
     return budget.lignes(year);
   }
@@ -49,7 +46,7 @@ public class BudgetService {
   public BudgetVues.Ligne createLine(Actor actor, LineInput input) {
     String code = input.code() == null ? "" : input.code().strip().toUpperCase(Locale.ROOT);
     String libelle = input.libelle() == null ? "" : input.libelle().strip();
-    String description = truthy(input.description()) ? input.description().strip() : null;
+    String description = rempli(input.description()) ? input.description().strip() : null;
     double prevu = input.prevu() == null ? 0 : input.prevu();
     double depense = input.depense() == null ? 0 : input.depense();
     int year = input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue();
@@ -65,7 +62,7 @@ public class BudgetService {
   public BudgetVues.Ligne updateLine(Actor actor, String id, LineInput input) {
     BudgetVues.Ligne existing = findLine(id);
     if (existing == null) throw AppException.notFound("Ligne budgétaire introuvable.");
-    String nextCode = truthy(input.code()) ? input.code().strip().toUpperCase(Locale.ROOT) : existing.code();
+    String nextCode = rempli(input.code()) ? input.code().strip().toUpperCase(Locale.ROOT) : existing.code();
     int existingYear = existing.year() == null ? 0 : existing.year();
     int nextYear = input.year() != null && input.year() != 0 ? input.year() : existingYear;
     if (!nextCode.equals(existing.code()) || nextYear != existingYear) {
@@ -85,7 +82,7 @@ public class BudgetService {
       description = trimmed.isEmpty() ? null : trimmed;
     }
     BudgetVues.Ligne line = budget.modifierLigne(id, new BudgetRepository.Ligne(nextCode,
-        truthy(input.libelle()) ? input.libelle().strip() : existing.libelle(), description, prevu, depense, nextYear));
+        rempli(input.libelle()) ? input.libelle().strip() : existing.libelle(), description, prevu, depense, nextYear));
     auditTrail.record(actor, "Mise à jour ligne budgétaire", "Budget", "Mise à jour de la ligne " + line.code() + " - " + line.libelle() + " (" + line.year() + ")");
     return line;
   }
@@ -142,7 +139,7 @@ public class BudgetService {
     double montant = input.montant() == null ? existingMontant : input.montant();
     if (montant <= 0) throw AppException.validation("Le montant demandé doit être supérieur à zéro.");
     String existingStatut = existing.statut();
-    String nextStatut = truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existingStatut;
+    String nextStatut = rempli(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existingStatut;
     if (!nextStatut.equals(existingStatut)) {
       if (!nextStatut.equals("EN_ATTENTE") && !DECISION_STATUSES.contains(nextStatut)) throw AppException.validation("Statut de demande inconnu.");
       if (!DECISION_ROLES.contains(actor.role() == null ? "" : actor.role().toUpperCase(Locale.ROOT))) {
@@ -164,8 +161,8 @@ public class BudgetService {
       motif = trimmed.isEmpty() ? null : trimmed;
     }
     BudgetVues.Demande request = budget.modifierDemande(id, new BudgetRepository.Demande(
-        truthy(input.service()) ? input.service().strip() : existing.service(),
-        truthy(input.description()) ? input.description().strip() : existing.description(), montant, nextStatut, motif, approvedById));
+        rempli(input.service()) ? input.service().strip() : existing.service(),
+        rempli(input.description()) ? input.description().strip() : existing.description(), montant, nextStatut, motif, approvedById));
     auditTrail.record(actor, "Mise à jour demande budgétaire", "Budget", "Demande " + request.id() + " mise à jour (" + request.statut() + ")");
     return request;
   }

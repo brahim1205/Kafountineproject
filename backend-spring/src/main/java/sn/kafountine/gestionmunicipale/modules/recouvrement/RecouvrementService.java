@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.recouvrement;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,7 +25,7 @@ public class RecouvrementService {
   }
 
   private static String nom(String prenom, String nom) {
-    String complet = ((prenom == null ? "" : prenom) + " " + (nom == null ? "" : nom)).strip();
+    String complet = nomComplet(prenom, nom);
     return complet.isEmpty() ? "Non attribuée" : complet;
   }
 

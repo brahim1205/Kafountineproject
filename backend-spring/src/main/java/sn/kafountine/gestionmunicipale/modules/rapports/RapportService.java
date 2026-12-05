@@ -1,5 +1,8 @@
 package sn.kafountine.gestionmunicipale.modules.rapports;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ou;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouVide;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -40,15 +43,7 @@ public class RapportService {
 
   private static String fullName(RapportRepository.Personne person) {
     if (person == null) return "";
-    return (nz(person.prenom()) + " " + nz(person.nom())).strip();
-  }
-
-  private static String nz(String value) {
-    return value == null ? "" : value;
-  }
-
-  private static String orElse(String value, String fallback) {
-    return value == null || value.isEmpty() ? fallback : value;
+    return nomComplet(person.prenom(), person.nom());
   }
 
   /** -Number(montant) : une dépense nulle reste 0 (JSON.stringify(-0) vaut « 0 »). */
@@ -65,20 +60,20 @@ public class RapportService {
     List<RapportRepository.Ticket> transactions = lignes.tickets(year);
     Map<String, RapportRepository.Personne> contribuables = lignes.contribuables(ids(transactions, RapportRepository.Ticket::contribuableId));
     for (RapportRepository.Ticket t : transactions) {
-      entries.add(new Entry(t.id(), t.date(), orElse(fullName(contribuables.get(t.contribuableId())), "Inconnu"), "Recette (" + t.categorie() + ")",
-          t.montant(), orElse(t.service(), "Paiement taxe"), "recettes"));
+      entries.add(new Entry(t.id(), t.date(), ou(fullName(contribuables.get(t.contribuableId())), "Inconnu"), "Recette (" + t.categorie() + ")",
+          t.montant(), ou(t.service(), "Paiement taxe"), "recettes"));
     }
     List<RapportRepository.Demande> etatCivil = lignes.demandesEtatCivil(year);
     contribuables = lignes.contribuables(ids(etatCivil, RapportRepository.Demande::contribuableId));
     for (RapportRepository.Demande e : etatCivil) {
-      entries.add(new Entry(e.id(), e.date(), orElse(fullName(contribuables.get(e.contribuableId())), "Inconnu"), "Etat Civil", e.montant(),
-          orElse(e.libelle(), "Document civil"), "etat-civil"));
+      entries.add(new Entry(e.id(), e.date(), ou(fullName(contribuables.get(e.contribuableId())), "Inconnu"), "Etat Civil", e.montant(),
+          ou(e.libelle(), "Document civil"), "etat-civil"));
     }
     List<RapportRepository.Demande> urbanisme = lignes.dossiersUrbanisme(year);
     contribuables = lignes.contribuables(ids(urbanisme, RapportRepository.Demande::contribuableId));
     for (RapportRepository.Demande u : urbanisme) {
-      entries.add(new Entry(u.id(), u.date(), orElse(fullName(contribuables.get(u.contribuableId())), "Inconnu"), "Urbanisme", u.montant(),
-          orElse(u.libelle(), "Permis"), "urbanisme"));
+      entries.add(new Entry(u.id(), u.date(), ou(fullName(contribuables.get(u.contribuableId())), "Inconnu"), "Urbanisme", u.montant(),
+          ou(u.libelle(), "Permis"), "urbanisme"));
     }
     List<RapportRepository.Paiement> market = lignes.paiementsMarche(year);
     Map<String, RapportRepository.Place> places = lignes.places(ids(market, RapportRepository.Paiement::lien));
@@ -87,7 +82,7 @@ public class RapportService {
       RapportRepository.Place place = places.get(m.lien());
       RapportRepository.Personne occupant = place == null ? null : occupants.get(place.occupantId());
       entries.add(new Entry(m.id(), m.date(), occupant != null ? fullName(occupant) : "Occupant inconnu", "Marché", m.montant(),
-          "Place " + orElse(place == null ? null : place.numeroPlace(), "-"), "marche"));
+          "Place " + ou(place == null ? null : place.numeroPlace(), "-"), "marche"));
     }
     List<RapportRepository.Paiement> motos = lignes.paiementsMotos(year);
     Map<String, RapportRepository.Moto> registrations = lignes.motos(ids(motos, RapportRepository.Paiement::lien));
@@ -96,15 +91,15 @@ public class RapportService {
       RapportRepository.Moto moto = registrations.get(m.lien());
       RapportRepository.Personne owner = moto == null ? null : owners.get(moto.proprietaireId());
       entries.add(new Entry(m.id(), m.date(), owner != null ? fullName(owner) : "Propriétaire inconnu", "Motos", m.montant(),
-          "Imm. " + orElse(moto == null ? null : moto.matricule(), "-"), "motos"));
+          "Imm. " + ou(moto == null ? null : moto.matricule(), "-"), "motos"));
     }
     for (RapportRepository.DemandeBudget b : lignes.demandesBudget(year)) {
-      entries.add(new Entry(b.id(), b.date(), orElse(b.service(), "Mairie"), "Dépense", negative(b.montant()),
-          orElse(b.motif(), orElse(b.description(), "Dépense budget")), "budget"));
+      entries.add(new Entry(b.id(), b.date(), ou(b.service(), "Mairie"), "Dépense", negative(b.montant()),
+          ou(b.motif(), ou(b.description(), "Dépense budget")), "budget"));
     }
     for (RapportRepository.Formation f : lignes.formations(year)) {
-      entries.add(new Entry(f.id(), f.date(), orElse(f.responsable(), "Mairie"), "Formation", negative(f.budget()),
-          orElse(f.domaine(), "Prog. Formation"), "formations"));
+      entries.add(new Entry(f.id(), f.date(), ou(f.responsable(), "Mairie"), "Formation", negative(f.budget()),
+          ou(f.domaine(), "Prog. Formation"), "formations"));
     }
     for (RapportRepository.Jeune j : lignes.jeunes(year)) {
       entries.add(new Entry(j.id(), j.date(), fullName(j.personne()), "Activité (Jeunesse)", 0, "Inscription jeune", "jeunesse"));
@@ -157,8 +152,8 @@ public class RapportService {
       List<String> lines = new ArrayList<>(List.of(header, separator));
       for (Entry item : entry.getValue()) {
         String amount = item.amount() == 0 ? "-" : (item.amount() > 0 ? "+" : "") + Js.localeFr(item.amount());
-        lines.add(DAY.format(item.date()) + " | " + pad(ascii(nz(item.type())), 20) + " | " + pad(ascii(nz(item.person())), 15) + " | "
-            + pad(amount, 13) + " | " + pad(ascii(nz(item.description())), 20));
+        lines.add(DAY.format(item.date()) + " | " + pad(ascii(ouVide(item.type())), 20) + " | " + pad(ascii(ouVide(item.person())), 15) + " | "
+            + pad(amount, 13) + " | " + pad(ascii(ouVide(item.description())), 20));
       }
       sections.add(new SimplePdf.Section(entry.getKey(), lines));
     }
@@ -171,9 +166,9 @@ public class RapportService {
       String modePaiement, String statut, String localisation, String nature, String description) {}
 
   public Pdf receipt(Actor actor, Recu input) {
-    String ticketNumber = nz(input.ticketNumber()).strip();
-    String contributor = nz(input.contributor()).strip();
-    String type = nz(input.type()).strip();
+    String ticketNumber = ouVide(input.ticketNumber()).strip();
+    String contributor = ouVide(input.contributor()).strip();
+    String type = ouVide(input.type()).strip();
     double amount = input.amount() == null ? 0 : input.amount();
     if (ticketNumber.isEmpty() || contributor.isEmpty() || type.isEmpty() || !Double.isFinite(amount) || amount <= 0) {
       throw AppException.validation("Les informations du reçu sont incomplètes.");
@@ -204,13 +199,13 @@ public class RapportService {
     if (year < 2000 || year > 2100) throw AppException.validation("Année de rapport invalide.");
     List<Entry> entries = new ArrayList<>(entriesForYear(year));
     entries.sort(Comparator.comparing(Entry::date));
-    Function<Module, String> module = item -> orElse(item.name(), "Module") + ": " + Js.localeFr(item.amount())
+    Function<Module, String> module = item -> ou(item.name(), "Module") + ": " + Js.localeFr(item.amount())
         + " FCFA | Evolution: " + Js.num(item.evolution() == null ? 0 : item.evolution()) + "%";
     List<String> modules = input.modules().isEmpty() ? List.of("Aucune donnée module disponible.") : input.modules().stream().map(module).toList();
     List<String> top = new ArrayList<>();
     for (int i = 0; i < input.topContribuables().size(); i++) {
       Contribuable item = input.topContribuables().get(i);
-      top.add("#" + (i + 1) + " " + orElse(item.name(), "-") + ": " + Js.localeFr(item.amount()) + " FCFA");
+      top.add("#" + (i + 1) + " " + ou(item.name(), "-") + ": " + Js.localeFr(item.amount()) + " FCFA");
     }
     if (top.isEmpty()) top.add("Aucun contribuable à afficher.");
     List<SimplePdf.Section> sections = new ArrayList<>();

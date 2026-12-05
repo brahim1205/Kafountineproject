@@ -1,5 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.motos;
 
+import static sn.kafountine.gestionmunicipale.shared.config.JacksonConfig.iso;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouNull;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
@@ -33,14 +35,6 @@ public final class MotoVues {
     return conducteur != null && !conducteur.isEmpty() ? conducteur : proprietaire;
   }
 
-  private static String orNull(String value) {
-    return value == null || value.isEmpty() ? null : value;
-  }
-
-  private static String iso(Instant instant) {
-    return instant == null ? null : JacksonConfig.iso(instant);
-  }
-
   /** Moto vue à l'instant `now` : retard, jours de retard et somme due sont recalculés. */
   public static Moto moto(MotoFiche f, Instant now) {
     Instant prochain = f.prochainPaiement();
@@ -56,15 +50,15 @@ public final class MotoVues {
     // Cotisations échues non payées et somme due (tarif + pénalité par mois), comme dans les statistiques.
     int mois = enRetard ? MotoReglement.moisDus(prochain, f.enRetard(), now) : 0;
     // Pénalité fixée par le règlement, quelle que soit la valeur enregistrée sur la moto.
-    return new Moto(f.id(), f.matricule(), f.marque(), f.modele(), f.annee(), orNull(f.couleur()), f.proprietaireId(), f.conducteurId(),
-        orNull(f.permis()), f.statut(), orNull(f.photo()), proprietaire, conducteur, enRetard, MotoReglement.PENALITE_RETARD, iso(prochain),
+    return new Moto(f.id(), f.matricule(), f.marque(), f.modele(), f.annee(), ouNull(f.couleur()), f.proprietaireId(), f.conducteurId(),
+        ouNull(f.permis()), f.statut(), ouNull(f.photo()), proprietaire, conducteur, enRetard, MotoReglement.PENALITE_RETARD, iso(prochain),
         iso(f.dernierPaiement()), joursRetard, mois, MotoReglement.montantDu(mois), null);
   }
 
   /** Paiement avec sa moto. */
   public static Paiement paiement(PaiementMoto p, Instant now) {
-    return new Paiement(p.id(), p.motoId(), p.type(), p.montant(), orNull(p.reference()), p.statut(), iso(p.datePaiement()), orNull(p.mois()),
-        orNull(p.numeroRecu()), orNull(p.agent()) != null ? p.agent() : "Agent municipal", p.modePaiement() == null ? "ESPECE" : p.modePaiement(),
+    return new Paiement(p.id(), p.motoId(), p.type(), p.montant(), ouNull(p.reference()), p.statut(), iso(p.datePaiement()), ouNull(p.mois()),
+        ouNull(p.numeroRecu()), ouNull(p.agent()) != null ? p.agent() : "Agent municipal", p.modePaiement() == null ? "ESPECE" : p.modePaiement(),
         moto(p.moto(), now));
   }
 

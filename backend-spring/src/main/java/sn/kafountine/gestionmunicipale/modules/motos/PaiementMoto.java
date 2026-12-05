@@ -17,7 +17,7 @@ public record PaiementMoto(String id, String motoId, String type, double montant
     if (row == null) return null;
     return new PaiementMoto(Db.str(row, "id"), Db.str(row, "motoId"), Db.str(row, "type"), Db.num(row, "montant"), Db.str(row, "reference"),
         Db.str(row, "statut"), Db.date(row, "datePaiement"), Db.str(row, "mois"), Db.str(row, "numeroRecu"), Db.str(row, "agent"),
-        MotoFiche.entier(row.get("year")), Db.str(row, "agentId"), Db.str(row, "modePaiement"), moto);
+        Db.entier(row, "year"), Db.str(row, "agentId"), Db.str(row, "modePaiement"), moto);
   }
 
   /** Paiement avec sa moto, à partir d'une ligne jointe (statut de la moto dans motoStatut). */

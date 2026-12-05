@@ -129,6 +129,16 @@ public class Db {
     }
   }
 
+  /** Nombre d'une ligne, null si la colonne est vide. */
+  public static Double numOuNull(Map<String, Object> row, String key) {
+    return row == null || row.get(key) == null ? null : num(row, key);
+  }
+
+  /** Entier d'une ligne, null si la colonne est vide. */
+  public static Integer entier(Map<String, Object> row, String key) {
+    return row != null && row.get(key) instanceof Number n ? n.intValue() : null;
+  }
+
   public static Instant date(Map<String, Object> row, String key) {
     Object value = row == null ? null : row.get(key);
     return value instanceof Instant instant ? instant : null;

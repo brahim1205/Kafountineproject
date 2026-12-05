@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.formations;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,10 +37,6 @@ public final class FormationVues {
   public record Attestation(String numero, String nom, String prenom, String cni, String sexe, String dateNaissance, String formation, String domaine,
       String duree, String responsable, String dateDebut, String dateFin, double tauxAssiduite) {}
 
-  private static boolean present(String value) {
-    return value != null && !value.isEmpty();
-  }
-
   public static Formation formation(FormationRepository.Formation f) {
     long inscrits = f.nombreInscrits();
     long certifies = f.nombreCertifies();
@@ -53,9 +50,9 @@ public final class FormationVues {
     FormationRepository.Inscription e = j.inscription();
     if (e != null) {
       formations.add(new Inscription(e.formationId(), e.dateInscription() == null ? null : JacksonConfig.iso(e.dateInscription()), e.tauxAssiduite(),
-          present(e.statutFinal()) ? e.statutFinal() : "En cours", e.presences(), e.absences()));
+          rempli(e.statutFinal()) ? e.statutFinal() : "En cours", e.presences(), e.absences()));
     }
     return new Jeune(j.id(), j.nom(), j.prenom(), j.cni(), j.telephone(), j.adresse(), j.niveauEtude(), j.sexe(), JacksonConfig.iso(j.dateNaiss()),
-        present(j.photo()) ? j.photo() : null, JacksonConfig.iso(j.createdAt()), j.year(), formations);
+        rempli(j.photo()) ? j.photo() : null, JacksonConfig.iso(j.createdAt()), j.year(), formations);
   }
 }

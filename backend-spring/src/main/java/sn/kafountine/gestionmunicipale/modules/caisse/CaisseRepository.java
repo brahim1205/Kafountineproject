@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.caisse;
 
+import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -52,7 +53,8 @@ public class CaisseRepository {
         SELECT 'Urbanisme', "montant", COALESCE("encaisseLe", "createdAt"), COALESCE("encaissePar", "agentId")
           FROM "UrbanismeCase" WHERE "statut" = 'VALIDE'
       )
-      SELECT r."agentId", TRIM(COALESCE(u."prenom", '') || ' ' || COALESCE(u."nom", '')) AS "agent", u."role", r.module,
+      SELECT r."agentId", """ + Sql.nomComplet("u") + """
+         AS "agent", u."role", r.module,
              SUM(r."montant") AS "montant", COUNT(*)::int AS "nombre"
       FROM recettes r INNER JOIN "User" u ON u."id" = r."agentId"
       WHERE r.d >= CAST(:debut AS timestamp) AND r.d < CAST(:fin AS timestamp)
@@ -60,7 +62,8 @@ public class CaisseRepository {
       """;
 
   private static final String SELECT_CLOTURE = """
-      SELECT c.*, TRIM(COALESCE(u."prenom", '') || ' ' || COALESCE(u."nom", '')) AS "agent"
+      SELECT c.*, """ + Sql.nomComplet("u") + """
+         AS "agent"
       FROM "CashClosure" c INNER JOIN "User" u ON u."id" = c."agentId"
       """;
 
@@ -121,7 +124,8 @@ public class CaisseRepository {
   /** Total et nombre d'encaissements de la journée, par agent, du plus gros total au plus petit. */
   public List<TotalAgent> totauxParAgent(LocalDate jour, boolean sansEtatCivil) {
     return db.list(ENCAISSEMENTS + """
-         SELECT e."agentId", TRIM(COALESCE(u."prenom", '') || ' ' || COALESCE(u."nom", '')) AS "agent", SUM(e."montant") AS "montant", COUNT(*)::int AS "nombre"
+         SELECT e."agentId", """ + Sql.nomComplet("u") + """
+            AS "agent", SUM(e."montant") AS "montant", COUNT(*)::int AS "nombre"
          FROM encaissements e INNER JOIN "User" u ON u."id" = e."agentId"
          WHERE e.d >= CAST(:debut AS timestamp) AND e.d < CAST(:fin AS timestamp)""" + (sansEtatCivil ? " AND e.source <> 'État civil'" : "") + """
          GROUP BY 1, 2 ORDER BY 3 DESC

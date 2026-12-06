@@ -9,7 +9,7 @@ import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
-import sn.kafountine.gestionmunicipale.modules.incidents.IncidentService;
+import sn.kafountine.gestionmunicipale.shared.errors.JournalIncidents;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
@@ -26,9 +26,9 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 @RestController
 public class ClientErrorController {
   private static final ObjectMapper JSON = new ObjectMapper();
-  private final IncidentService incidents;
+  private final JournalIncidents incidents;
 
-  public ClientErrorController(IncidentService incidents) {
+  public ClientErrorController(JournalIncidents incidents) {
     this.incidents = incidents;
   }
 

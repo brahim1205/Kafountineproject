@@ -25,12 +25,33 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 |---|---|---|
 | `*Controller` | Route HTTP, droits (`@Roles`), validation des entrées | `TransactionsController` |
 | `*Service` | Règles métier : tarifs officiels, caisse ouverte, séparation des tâches, audit | `TransactionService` |
-| `*Repository` | Tout le SQL du module, et rien d'autre | `TransactionRepository` |
+| `*Repository` | Interface : ce que le service demande à la base (méthodes et objets lus) | `TransactionRepository` |
+| `Jdbc*Repository` | Implémentation : tout le SQL du module, et rien d'autre | `JdbcTransactionRepository` |
 | `*Vues` | Forme des réponses JSON : DTO typés (`record`) et leur construction | `TransactionVues` |
 
 - Le SQL est écrit à la main (Spring JDBC, paramètres nommés), sans JPA : le schéma appartient
   à Prisma (`database/prisma`), qui le crée et le migre. Aucune requête ne se trouve dans un
   contrôleur ni dans un service.
+- Les services dépendent d'interfaces, jamais d'une implémentation `Jdbc*`. Il en va de même
+  entre modules : un module n'appelle un autre module que par un port étroit, réduit aux méthodes
+  dont il a besoin.
+
+| Port | Utilisé par | Implémenté par |
+|---|---|---|
+| `CaisseOuverte` | recettes (taxes, marché, motos, état civil, urbanisme) | `CaisseService` |
+| `EnregistrementTicket` | taxe de passage du quai de pêche | `TransactionService` |
+| `SuiviImpayes` | tableau de bord | `RecouvrementService` |
+| `RevocationSessions` | gestion des utilisateurs | `SessionStore` |
+| `SessionsRevoquees` (`shared`) | contrôle d'accès | `SessionStore` |
+| `JournalIncidents` (`shared`) | gestion des erreurs | `IncidentService` |
+| `AuditTrail` (`shared`) | tous les services | `JournalAuditTrail` |
+| `JwtTokenService`, `Kv` (`shared`) | authentification, limites de débit | `JwtHs256`, `KvRedisOuMemoire` |
+
+- `shared/` ne dépend d'aucun module : ce qu'il demande à un module passe par un port déclaré
+  dans `shared/`.
+- Les règles communes sont écrites une seule fois : texte (`Texte`), fragments SQL (`Sql`),
+  lecture d'une ligne (`Db`), dates et nombres façon JavaScript (`Js`), validation des entrées
+  (`Input`, avec un fichier par type de champ : `Str`, `Num`, `Bool`).
 - Les repositories renvoient des objets typés (`record`) : une ligne lue en base devient un
   objet métier dans sa méthode `depuis(row)`, seul endroit où une ligne `Map` est lue. Les `Map`
   restantes sont voulues : colonnes d'une mise à jour partielle, enveloppe des réponses
@@ -38,9 +59,9 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 - Les services renvoient des DTO typés : la forme de chaque réponse est écrite dans le code.
   Un champ facultatif porte `@JsonInclude(NON_NULL)`. Les règles de calcul sans dépendance
   (`MotoReglement`) sont isolées pour être testées seules.
-- Un service se teste sans base en simulant son repository (`TransactionServiceTest`,
-  `CaisseServiceTest`, `MarcheServiceTest`) ; les tests d'API de `database/test` vérifient
-  l'ensemble contre une vraie base.
+- Un service se teste sans base en simulant son repository et ses ports (`TransactionServiceTest`,
+  `CaisseServiceTest`, `EtatCivilServiceTest`, `UtilisateurServiceTest`…) ; les tests d'API de
+  `database/test` vérifient l'ensemble contre une vraie base.
 - Pour une refonte, `scripts/comparer-reponses-api.mjs` compare le JSON de toutes les routes de
   lecture entre deux versions branchées sur la même base : aucune réponse ne doit changer.
   `scripts/comparer-ecritures-api.mjs` fait de même pour une suite d'écritures (base locale

@@ -13,7 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.modules.motos.MotoReglement;
-import sn.kafountine.gestionmunicipale.modules.recouvrement.RecouvrementService;
+import sn.kafountine.gestionmunicipale.modules.recouvrement.SuiviImpayes;
 import sn.kafountine.gestionmunicipale.modules.transactions.CategoryLabels;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 
@@ -25,9 +25,9 @@ public class DashboardService {
 
   private final DashboardRepository tableau;
   private final CategoryLabels labels;
-  private final RecouvrementService recouvrement;
+  private final SuiviImpayes recouvrement;
 
-  public DashboardService(DashboardRepository tableau, CategoryLabels labels, RecouvrementService recouvrement) {
+  public DashboardService(DashboardRepository tableau, CategoryLabels labels, SuiviImpayes recouvrement) {
     this.tableau = tableau;
     this.labels = labels;
     this.recouvrement = recouvrement;

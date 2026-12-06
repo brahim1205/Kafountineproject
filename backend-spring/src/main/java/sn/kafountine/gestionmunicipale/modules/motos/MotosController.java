@@ -19,6 +19,8 @@ import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.validation.Num;
+import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/motos (municipal.routes.ts côté Node). */
@@ -61,10 +63,10 @@ public class MotosController {
     String matricule = create ? input.str("matricule").trimmed(1, 50, "Matricule requis").required() : input.str("matricule").max(50).optional();
     String marque = create ? input.str("marque").trimmed(1, 80, "Marque requise").required() : input.str("marque").max(80).optional();
     String modele = create ? input.str("modele").trimmed(1, 80, "Modèle requis").required() : input.str("modele").max(80).optional();
-    Input.Num anneeField = input.num("annee").integer().min(1900).max(2100);
+    Num anneeField = input.num("annee").integer().min(1900).max(2100);
     Double annee = create ? anneeField.required() : anneeField.optional();
     String couleur = input.str("couleur").max(40).optional();
-    Input.Str proprietaire = input.str("proprietaireId").noTrim().uuid("Identifiant invalide");
+    Str proprietaire = input.str("proprietaireId").noTrim().uuid("Identifiant invalide");
     String proprietaireId = create ? proprietaire.required() : proprietaire.optionalPlain();
     String conducteurId = input.str("conducteurId").noTrim().uuid("Identifiant invalide").optionalPlain();
     String permis = input.str("permis").max(80).optional();

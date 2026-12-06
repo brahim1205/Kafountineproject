@@ -15,7 +15,7 @@ import java.time.Year;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
@@ -34,7 +34,7 @@ class MarcheServiceTest {
   @BeforeEach
   void preparer() {
     marche = mock(MarcheRepository.class);
-    service = new MarcheService(marche, mock(ContribuableLookup.class), mock(AuditTrail.class), mock(CaisseService.class), mock(NumeroSequence.class),
+    service = new MarcheService(marche, mock(ContribuableLookup.class), mock(AuditTrail.class), mock(CaisseOuverte.class), mock(NumeroSequence.class),
         mock(LoyerService.class));
     when(marche.place("p1")).thenReturn(new PlaceMarche("p1", "A-12", "Étal", "Zone A", null, null, null, null, 5000, "mensuel", "OCCUPEE", ANNEE,
         PlaceMarche.Occupant.AUCUN));

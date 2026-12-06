@@ -1,11 +1,13 @@
 package sn.kafountine.gestionmunicipale.modules.auth;
 
+import java.util.Map;
 import org.springframework.stereotype.Component;
 import sn.kafountine.gestionmunicipale.shared.persistence.Kv;
+import sn.kafountine.gestionmunicipale.shared.security.SessionsRevoquees;
 
 /** Sessions de connexion dans Redis, mêmes clés que RedisAuthSessionStore côté Node. */
 @Component
-public class SessionStore {
+public class SessionStore implements RevocationSessions, SessionsRevoquees {
   private static final String GENERATION = "auth:generation:";
   private static final String LOGGED_OUT = "auth:logged-out:";
   /** Plus longue que la durée de vie d'un jeton de renouvellement. */
@@ -40,6 +42,7 @@ public class SessionStore {
   }
 
   /** Invalide d'un coup toutes les sessions du compte. */
+  @Override
   public long revokeAll(String userId) {
     long next = generation(userId) + 1;
     kv.set(GENERATION + userId, Long.toString(next), GENERATION_TTL_SECONDS);
@@ -53,5 +56,12 @@ public class SessionStore {
 
   public boolean isLoggedOut(String sessionId) {
     return sessionId != null && kv.get(LOGGED_OUT + sessionId) != null;
+  }
+
+  /** Jeton d'une génération antérieure à celle du compte, ou session déconnectée. */
+  @Override
+  public boolean estRevoquee(Map<String, Object> accessPayload) {
+    String sessionId = accessPayload.get("sessionId") == null ? null : accessPayload.get("sessionId").toString();
+    return AuthService.tokenGeneration(accessPayload) < generation(String.valueOf(accessPayload.get("userId"))) || isLoggedOut(sessionId);
   }
 }

@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
@@ -51,10 +51,10 @@ public class MotoService {
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
 
   public MotoService(MotoRepository motos, MotoPaiementService paiements, ContribuableLookup contribuables, AuditTrail auditTrail,
-      NumeroSequence numeros, CaisseService caisse) {
+      NumeroSequence numeros, CaisseOuverte caisse) {
     this.motos = motos;
     this.paiements = paiements;
     this.contribuables = contribuables;

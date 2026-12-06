@@ -21,7 +21,7 @@ import sn.kafountine.gestionmunicipale.shared.text.Js;
 
 /** Journal d'encaissement de chaque agent, et clôture de sa caisse par jour ; SQL dans {@link CaisseRepository}. */
 @Service
-public class CaisseService {
+public class CaisseService implements CaisseOuverte {
   private static final Set<String> SUPERVISEURS = Set.of("ADMIN", "SUPER_ADMIN", "REGISSEUR", "SERVICE_FINANCES");
 
   private final CaisseRepository caisses;
@@ -52,6 +52,7 @@ public class CaisseService {
   }
 
   /** Refuse toute écriture d'argent sur une journée dont la caisse est déjà clôturée. */
+  @Override
   public void assertOuverte(String agentId, Instant quand) {
     if (agentId == null) return;
     LocalDate date = (quand == null ? Instant.now() : quand).atZone(ZoneOffset.UTC).toLocalDate();

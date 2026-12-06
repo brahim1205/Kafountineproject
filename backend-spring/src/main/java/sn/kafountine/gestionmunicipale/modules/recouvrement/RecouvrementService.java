@@ -16,7 +16,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
 /** Ce que doivent les contribuables, et la situation complète de chacun. */
 @Service
-public class RecouvrementService {
+public class RecouvrementService implements SuiviImpayes {
   private static final Set<String> VOIT_ETAT_CIVIL = Set.of("SUPER_ADMIN", "ETAT_CIVIL");
   private final RecouvrementRepository recouvrement;
 
@@ -46,6 +46,7 @@ public class RecouvrementService {
     return lignes;
   }
 
+  @Override
   public RecouvrementVues.Impayes impayes(int limit) {
     List<RecouvrementVues.Impaye> lignes = lignes(null, limit);
     double motos = 0;

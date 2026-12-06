@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
@@ -45,10 +45,10 @@ public class EtatCivilService {
   private final NumeroSequence numeros;
   private final TaxCatalog catalog;
 
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
 
   public EtatCivilService(EtatCivilRepository demandes, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros, TaxCatalog catalog,
-      CaisseService caisse) {
+      CaisseOuverte caisse) {
     this.caisse = caisse;
     this.demandes = demandes;
     this.contribuables = contribuables;

@@ -19,7 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
@@ -40,7 +40,7 @@ class TransactionServiceTest {
     tickets = mock(TransactionRepository.class);
     catalog = mock(TaxCatalog.class);
     service = new TransactionService(tickets, catalog, mock(CategoryLabels.class), mock(NumeroSequence.class), mock(AuditTrail.class),
-        mock(CaisseService.class));
+        mock(CaisseOuverte.class));
     when(catalog.listServices("marche")).thenReturn(List.of(new TaxCatalog.Service("place", "Place", 100, "unité", null)));
     when(tickets.resume("t1")).thenReturn(Optional.of(new TransactionRepository.Resume("TK-1", 1500, "Place")));
     when(tickets.origine("t1")).thenReturn(Optional.of(new TransactionRepository.Origine(Year.now().getValue(), "u-agent", Instant.now())));
@@ -101,14 +101,14 @@ class TransactionServiceTest {
 
   @Test
   void unAgentNePeutPasEnregistrerUnServiceHorsTarif() {
-    TransactionService.CreateInput hors = new TransactionService.CreateInput("c1", "u-agent", "marche", null, "Service inventé", 1, 5.0, null, null, null);
+    EnregistrementTicket.CreateInput hors = new EnregistrementTicket.CreateInput("c1", "u-agent", "marche", null, "Service inventé", 1, 5.0, null, null, null);
     assertEquals(400, assertThrows(AppException.class, () -> service.create(AGENT, hors)).status());
     verify(tickets, never()).inserer(any());
   }
 
   @Test
   void leMontantDuTicketEstCeluiDuTarifPasCeluiDuNavigateur() {
-    TransactionService.CreateInput place = new TransactionService.CreateInput("c1", "u-agent", "marche", null, "Place", 3, 1.0, null, null, null);
+    EnregistrementTicket.CreateInput place = new EnregistrementTicket.CreateInput("c1", "u-agent", "marche", null, "Place", 3, 1.0, null, null, null);
     service.create(AGENT, place);
     ArgumentCaptor<TransactionRepository.Nouveau> nouveau = ArgumentCaptor.forClass(TransactionRepository.Nouveau.class);
     verify(tickets).inserer(nouveau.capture());

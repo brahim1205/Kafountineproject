@@ -16,6 +16,7 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.validation.Num;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/budget (budget.routes.ts côté Node). */
@@ -40,7 +41,7 @@ public class BudgetController {
     String libelle = create ? input.str("libelle").trimmed(1, 160, "Libellé requis").required() : input.str("libelle").max(160).optional();
     boolean descriptionProvided = input.has("description");
     String description = input.str("description").max(255).nullable().optional();
-    Input.Num prevuField = input.num("prevu").min(0, "Valeur positive ou nulle requise");
+    Num prevuField = input.num("prevu").min(0, "Valeur positive ou nulle requise");
     Double prevu = create ? prevuField.required() : prevuField.optional();
     Double depense = input.num("depense").min(0, "Valeur positive ou nulle requise").optional();
     Integer year = Common.year(input);

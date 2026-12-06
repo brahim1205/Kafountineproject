@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -48,10 +48,10 @@ public class UrbanismeService {
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
 
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
 
   public UrbanismeService(UrbanismeRepository dossiers, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros,
-      CaisseService caisse) {
+      CaisseOuverte caisse) {
     this.caisse = caisse;
     this.dossiers = dossiers;
     this.contribuables = contribuables;

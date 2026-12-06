@@ -19,6 +19,7 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/urbanisme (municipal.routes.ts côté Node). */
@@ -65,12 +66,12 @@ public class UrbanismeController {
   private static UrbanismeService.Input body(Input input, boolean create) {
     String contribuableId = create ? input.str("contribuableId").noTrim().uuid("Identifiant invalide").required() : null;
     String type = create ? input.str("type").trimmed(1, 120, "Type requis").required() : input.str("type").max(120).optional();
-    Input.Str description = input.str("description").max(500);
+    Str description = input.str("description").max(500);
     String descriptionValue = description.optional();
     Double surface = input.num("surface").min(0, "Valeur positive ou nulle requise").optional();
-    Input.Str localisation = input.str("localisation").max(255);
+    Str localisation = input.str("localisation").max(255);
     String localisationValue = localisation.optional();
-    Input.Str nature = input.str("nature").max(120);
+    Str nature = input.str("nature").max(120);
     String natureValue = nature.optional();
     Double montant = input.num("montant").min(0, "Valeur positive ou nulle requise").optional();
     String statut = input.str("statut").oneOf(STATUTS).optional();

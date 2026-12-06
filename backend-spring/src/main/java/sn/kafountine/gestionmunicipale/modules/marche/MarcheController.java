@@ -16,6 +16,7 @@ import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/marche (municipal.routes.ts côté Node). */
@@ -70,7 +71,7 @@ public class MarcheController {
     String type = input.str("type").max(80).optional();
     String zone = input.str("zone").max(80).optional();
     // uuid.nullable().optional().or(z.literal('')) : null libère la place, « » laisse l'occupant inchangé.
-    Input.Str occupant = input.str("occupantId").noTrim().uuid("Identifiant invalide").nullable();
+    Str occupant = input.str("occupantId").noTrim().uuid("Identifiant invalide").nullable();
     boolean occupantProvided;
     String occupantId = null;
     JsonNode rawOccupant = input.node("occupantId");

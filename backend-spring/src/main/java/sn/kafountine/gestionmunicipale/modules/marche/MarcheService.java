@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,11 +32,11 @@ public class MarcheService {
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
 
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
   private final LoyerService loyers;
   private final NumeroSequence numeros;
 
-  public MarcheService(MarcheRepository marche, ContribuableLookup contribuables, AuditTrail auditTrail, CaisseService caisse, NumeroSequence numeros,
+  public MarcheService(MarcheRepository marche, ContribuableLookup contribuables, AuditTrail auditTrail, CaisseOuverte caisse, NumeroSequence numeros,
       LoyerService loyers) {
     this.loyers = loyers;
     this.numeros = numeros;

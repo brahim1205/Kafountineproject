@@ -1,8 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
+import { avecQuery } from '../shared/utils/query';
 
-
-const API_BASE_URL = '/api/v1';
 
 export interface AuditLog {
   id: string;
@@ -49,34 +48,11 @@ export class AuditApi {
   page?: number;
   limit?: number;
 }): Promise<AuditResponse> {
-  const queryParams = new URLSearchParams();
-  
-  if (params?.year) queryParams.set('year', String(params.year));
-  if (params?.search) queryParams.set('search', params.search);
-  if (params?.module) queryParams.set('module', params.module);
-  if (params?.statut) queryParams.set('statut', params.statut);
-  if (params?.page) queryParams.set('page', String(params.page));
-  if (params?.limit) queryParams.set('limit', String(params.limit));
-  
-  const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
-  return this.api.request<AuditResponse>(`/audit${query}`);
+  return this.api.request<AuditResponse>(avecQuery('/audit', { ...params, year: params?.year || undefined, page: params?.page || undefined, limit: params?.limit || undefined }));
 }
 
-  async exportAuditLogs(year: number): Promise<Blob> {
-  const response = await fetch(`${API_BASE_URL}/audit/export`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify({ year }),
-  });
-  
-  if (!response.ok) {
-    const json = await response.json().catch(() => null);
-    throw new Error(json?.message || 'Erreur lors de l\'export');
+  /** Journal d'audit de l'année, en CSV. */
+  exportAuditLogs(year: number): Promise<string> {
+    return this.api.text('/audit/export', { method: 'POST', body: { year } });
   }
-  
-  return response.blob();
-}
 }

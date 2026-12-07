@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { enListe, ResultatListe } from '../core/api/liste';
 import { ApiService } from '../core/api/api.service';
+import { avecQuery } from '../shared/utils/query';
 
 
 export type Formation = {
@@ -106,12 +107,7 @@ export class FormationsApi {
 
 
   async listFormations(year?: number): Promise<Formation[]> {
-  const params = new URLSearchParams();
-  params.set('limit', '200');
-  if (year) {
-    params.set('year', String(year));
-  }
-  const result = await this.api.request<ResultatListe<Formation>>(`/formations?${params.toString()}`);
+  const result = await this.api.request<ResultatListe<Formation>>(avecQuery('/formations', { limit: 200, year: year || undefined }));
   return enListe(result);
 }
 
@@ -141,12 +137,7 @@ export class FormationsApi {
 }
 
   async listJeunes(year?: number): Promise<Jeune[]> {
-  const params = new URLSearchParams();
-  params.set('limit', '500');
-  if (year) {
-    params.set('year', String(year));
-  }
-  const result = await this.api.request<ResultatListe<Jeune>>(`/jeunes?${params.toString()}`);
+  const result = await this.api.request<ResultatListe<Jeune>>(avecQuery('/jeunes', { limit: 500, year: year || undefined }));
   return enListe(result);
 }
 
@@ -184,7 +175,7 @@ export class FormationsApi {
 
   /** Clôture la session : statut final de chaque inscrit selon son assiduité. */
   async cloturerFormation(formationId: string) {
-  return this.api.request<{ inscrits: number; certifies: number; seuil: number }>(`/formations/${formationId}/cloture`, { method: 'POST', body: '{}' });
+  return this.api.request<{ inscrits: number; certifies: number; seuil: number }>(`/formations/${formationId}/cloture`, { method: 'POST', body: {} });
 }
 
   async getAttestation(jeuneId: string, formationId: string): Promise<Attestation> {

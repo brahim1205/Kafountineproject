@@ -71,4 +71,19 @@ describe('ApiService', () => {
     http.expectOne('/api/v1/motos?page=1').flush({ success: true, data: ['a', 'b'] });
     expect(await page).toEqual({ data: ['a', 'b'], meta: { page: 1, limit: 2, total: 2 } });
   });
+
+  it('text : envoie la méthode et le corps, renvoie le contenu', async () => {
+    const csv = api.text('/audit/export', { method: 'POST', body: { year: 2026 } });
+    const req = http.expectOne('/api/v1/audit/export');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ year: 2026 });
+    req.flush(new Blob(['date;action\n']));
+    expect(await csv).toBe('date;action\n');
+  });
+
+  it("un téléchargement refusé montre le message du serveur", async () => {
+    const csv = api.text('/audit/export', { method: 'POST', body: {} });
+    http.expectOne('/api/v1/audit/export').flush(new Blob([JSON.stringify({ success: false, message: 'Accès refusé' })]), { status: 403, statusText: 'Forbidden' });
+    await expect(csv).rejects.toMatchObject({ message: 'Accès refusé', status: 403 });
+  });
 });

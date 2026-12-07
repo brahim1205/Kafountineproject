@@ -1,13 +1,8 @@
-import { pageQuery } from '../../shared/utils/query';
+import { avecQuery } from '../../shared/utils/query';
 import { PageMeta } from './api.models';
 import { ApiService } from './api.service';
 
 export type ParamsListe = Record<string, string | number | undefined>;
-
-function avecQuery(chemin: string, params: ParamsListe = {}): string {
-  const query = pageQuery(params);
-  return query ? `${chemin}?${query}` : chemin;
-}
 
 /**
  * Accès CRUD à une collection REST (`chemin`, `chemin/:id`) : liste paginée ou complète,

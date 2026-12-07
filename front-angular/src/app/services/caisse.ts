@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
+import { avecQuery } from '../shared/utils/query';
 
 export interface LigneCaisse {
   source: string;
@@ -77,17 +78,15 @@ export class CaisseApi {
   private readonly api = inject(ApiService);
 
   journal(date: string, agentId?: string): Promise<JournalCaisse> {
-    const query = new URLSearchParams({ date });
-    if (agentId) query.set('agentId', agentId);
-    return this.api.request<JournalCaisse>(`/caisse/journal?${query}`);
+    return this.api.request<JournalCaisse>(avecQuery('/caisse/journal', { date, agentId }));
   }
 
   activite(periode: PeriodeActivite, date: string): Promise<ActiviteAgents> {
-    return this.api.request<ActiviteAgents>(`/caisse/activite?${new URLSearchParams({ periode, date })}`);
+    return this.api.request<ActiviteAgents>(avecQuery('/caisse/activite', { periode, date }));
   }
 
   synthese(date: string): Promise<SyntheseCaisse> {
-    return this.api.request<SyntheseCaisse>(`/caisse/synthese?date=${encodeURIComponent(date)}`);
+    return this.api.request<SyntheseCaisse>(avecQuery('/caisse/synthese', { date }));
   }
 
   cloturer(payload: { date: string; agentId: string; montantCompte: number; observations?: string }): Promise<Cloture> {
@@ -96,13 +95,11 @@ export class CaisseApi {
 
   /** Clôtures, les plus récentes d'abord ; « CLOTUREE » = en attente de validation. */
   clotures(statut?: Cloture['statut'], limit = 20): Promise<Cloture[]> {
-    const query = new URLSearchParams({ limit: String(limit) });
-    if (statut) query.set('statut', statut);
-    return this.api.request<Cloture[]>(`/caisse/clotures?${query}`);
+    return this.api.request<Cloture[]>(avecQuery('/caisse/clotures', { limit, statut }));
   }
 
   valider(id: string): Promise<Cloture> {
-    return this.api.request<Cloture>(`/caisse/clotures/${id}/valider`, { method: 'POST', body: '{}' });
+    return this.api.request<Cloture>(`/caisse/clotures/${id}/valider`, { method: 'POST', body: {} });
   }
 
   rouvrir(id: string, motif: string): Promise<unknown> {

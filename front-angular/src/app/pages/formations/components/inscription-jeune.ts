@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output, signal, linkedSignal, computed } from '@angular/core';
 import { FormationType, JeuneType } from '../page';
-import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../shared/utils/form-validation';
 
 @Component({
   selector: 'app-inscription-jeune',

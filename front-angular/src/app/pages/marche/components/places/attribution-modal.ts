@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal, linkedSignal, computed } from '@angular/core';
-import { clearFieldValidationError, validateFormElement } from '../../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../../shared/utils/form-validation';
 import { ACTIVITES, INPUT_CLASS, PERIODES, formatTarif, UiPlace } from './places';
 import { ContribuablesApi } from '../../../../services/contribuables';
 import { MarcheApi } from '../../../../services/marche';

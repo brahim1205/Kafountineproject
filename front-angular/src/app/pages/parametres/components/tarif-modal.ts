@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal, computed } from '@angular/core';
 import { Tarif } from '../../../services/settings';
-import { clearFieldValidationError, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../shared/utils/form-validation';
 import { INPUT_CLASS } from './ui';
 import { Label } from './label';
 import { Modal } from './modal';

@@ -1,3 +1,5 @@
+import { dateFr } from '../../../../shared/utils/format';
+
 export const STATUTS_CAMION: Record<string, { label: string; badge: string }> = {
   ACTIF: { label: 'Actif', badge: 'bg-green-50 text-green-700' },
   INACTIF: { label: 'Inactif', badge: 'bg-gray-100 text-gray-600' },
@@ -16,4 +18,4 @@ export const formatKg = (value?: number | null) => (value ? `${value.toLocaleStr
 
 export const formatFcfa = (value?: number | null) => (value ? `${value.toLocaleString('fr-FR')} FCFA` : '-');
 
-export const formatDate = (value: string) => new Date(value).toLocaleDateString('fr-FR');
+export const formatDate = dateFr;

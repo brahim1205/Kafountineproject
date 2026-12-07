@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, computed } from '@angular/core';
 import { FormationStats } from '../../../services/formations';
+import { nombreFr } from '../../../shared/utils/format';
 
 @Component({
   selector: 'app-statistiques-formations',
@@ -19,7 +20,5 @@ export class StatistiquesFormations {
 
   protected readonly totalSexes = computed(() => (this.stats()?.repartitionSexe || []).reduce((sum, item) => sum + (item.nombre || 0), 0));
 
-  protected formatMontant(montant: number) {
-    return new Intl.NumberFormat('fr-FR').format(montant);
-    }
+  protected readonly formatMontant = nombreFr;
 }

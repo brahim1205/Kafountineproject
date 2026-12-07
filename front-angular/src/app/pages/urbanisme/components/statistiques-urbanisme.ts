@@ -5,6 +5,7 @@ import { TaxesApi, TaxService } from '../../../services/taxes';
 import { Cellule, dateDuJour, exporter, FormatExport } from '../../../utils/export';
 import { ExportMenu } from '../../../shared/ui/export-menu/export-menu';
 import { libelleType } from './dossiers/dossiers';
+import { nombreFr } from '../../../shared/utils/format';
 
 const VIDE: UrbanismeStats = { total: 0, enAttente: 0, valide: 0, rejete: 0, montantTotal: 0, recettes: 0, montantEnAttente: 0, parType: [], parMois: [] };
 
@@ -49,9 +50,7 @@ export class StatistiquesUrbanisme {
     }
   }
 
-  protected formatMontant(montant: number) {
-    return new Intl.NumberFormat('fr-FR').format(montant);
-  }
+  protected readonly formatMontant = nombreFr;
 
   /** Dossiers déjà tranchés (validés ou rejetés). */
   protected readonly traites = computed(() => this.stats().valide + this.stats().rejete);

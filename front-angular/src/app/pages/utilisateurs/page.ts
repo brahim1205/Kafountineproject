@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed, effect, untracked } from '@angular/core';
-import { getErrorMessage, validateFormElement } from '../../utils/form-validation';
+import { getErrorMessage, validateFormElement } from '../../shared/utils/form-validation';
 import { YearService } from '../../core/year/year.service';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { AuthService } from '../../core/auth/auth.service';

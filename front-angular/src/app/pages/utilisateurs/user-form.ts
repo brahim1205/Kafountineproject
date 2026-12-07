@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { clearFieldValidationError } from '../../utils/form-validation';
+import { clearFieldValidationError } from '../../shared/utils/form-validation';
 import { Field } from './field';
 import { storedRole } from '../../core/auth/auth.models';
 

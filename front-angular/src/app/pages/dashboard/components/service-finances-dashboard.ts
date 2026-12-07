@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed, effect, untracked } from '@angular/core';
-import { validateFormElement } from '../../../utils/form-validation';
+import { validateFormElement } from '../../../shared/utils/form-validation';
 import { LigneBudgetModal } from './ligne-budget-modal';
 import { DepenseModal } from './depense-modal';
 import { YearService } from '../../../core/year/year.service';

@@ -5,7 +5,7 @@ import { PayeurField } from '../../../components/feature/payeur-field';
 import { RecuPDF } from '../../../components/feature/recu-pdf';
 import { TaxesApi, TaxService } from '../../../services/taxes';
 import { ModePaiement } from '../../../shared/ui/mode-paiement/mode-paiement';
-import { getErrorMessage } from '../../../utils/form-validation';
+import { getErrorMessage } from '../../../shared/utils/form-validation';
 
 /** Droits du quai de l'arrêté du 8 mai 2024 que l'agent du quai enregistre lui-même (le serveur refuse les autres). */
 const DROITS = [

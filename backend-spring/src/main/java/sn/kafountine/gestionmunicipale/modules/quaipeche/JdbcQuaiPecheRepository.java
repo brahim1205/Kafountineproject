@@ -11,7 +11,7 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 
 /** Implémentation JDBC de {@link QuaiPecheRepository}. */
 @Repository
-public class JdbcQuaiPecheRepository implements QuaiPecheRepository {
+public class JdbcQuaiPecheRepository implements QuaiPecheRepository, TaxePassageRepository {
   private static final Map<Collection, String> TABLE = Map.of(
       Collection.pecheurs, "Fisherman", Collection.embarcations, "FishingBoat", Collection.commissions, "FishCommission",
       Collection.camions, "RefrigeratedTruck", Collection.expeditions, "ShippingExpedition");
@@ -202,7 +202,7 @@ public class JdbcQuaiPecheRepository implements QuaiPecheRepository {
   }
 
   @Override
-  public void lierTicket(String expeditionId, Object ticketId) {
+  public void lierTicket(String expeditionId, String ticketId) {
     db.update("UPDATE \"ShippingExpedition\" SET \"transactionId\" = :ticket, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"id\" = :id",
         Db.params("ticket", ticketId, "id", expeditionId));
   }
@@ -218,87 +218,87 @@ public class JdbcQuaiPecheRepository implements QuaiPecheRepository {
   }
 
   @Override
-  public Pecheur insererPecheur(Map<String, Object> v) {
+  public Pecheur insererPecheur(PecheurEcrit v) {
     return Pecheur.depuis(db.one("""
         INSERT INTO "Fisherman" ("id","nom","prenom","telephone","nin","adresse","statut","year","createdAt","updatedAt")
         VALUES (:id, :nom, :prenom, :telephone, :nin, :adresse, :statut, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *, 0::int AS "embarcationsCount", 0::int AS "commissionsCount"
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Embarcation insererEmbarcation(Map<String, Object> v) {
+  public Embarcation insererEmbarcation(EmbarcationEcrite v) {
     return Embarcation.depuis(db.one("""
         INSERT INTO "FishingBoat" ("id","nom","immatriculation","type","taille","moteur","statut","pecheurId","year","createdAt","updatedAt")
         VALUES (:id, :nom, :immatriculation, :type, :taille, :moteur, :statut, :pecheurId, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Commission insererCommission(Map<String, Object> v) {
+  public Commission insererCommission(CommissionEcrite v) {
     return Commission.depuis(db.one("""
         INSERT INTO "FishCommission" ("id","numero","poids","typePoisson","temperatura","observations","statut","date","pecheurId","year","createdAt","updatedAt")
         VALUES (:id, :numero, :poids, :typePoisson, :temperatura, :observations, 'ENREGISTREE', CURRENT_TIMESTAMP, :pecheurId, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Camion insererCamion(Map<String, Object> v) {
+  public Camion insererCamion(CamionEcrit v) {
     return Camion.depuis(db.one("""
         INSERT INTO "RefrigeratedTruck" ("id","immatriculation","marque","modele","capacite","chauffeur","telephone","statut","year","createdAt","updatedAt")
         VALUES (:id, :immatriculation, :marque, :modele, :capacite, :chauffeur, :telephone, :statut, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *, 0::int AS "expeditionsCount"
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Expedition insererExpedition(Map<String, Object> v) {
+  public Expedition insererExpedition(ExpeditionEcrite v) {
     return Expedition.depuis(db.one("""
         INSERT INTO "ShippingExpedition" ("id","numero","date","poids","destination","montant","statut","observations","camionId","year","createdAt","updatedAt")
         VALUES (:id, :numero, CURRENT_TIMESTAMP, :poids, :destination, :montant, :statut, :observations, :camionId, :year, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         RETURNING *
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Pecheur modifierPecheur(Map<String, Object> v) {
+  public Pecheur modifierPecheur(PecheurEcrit v) {
     return Pecheur.depuis(db.one("""
         UPDATE "Fisherman" SET "nom"=:nom,"prenom"=:prenom,"telephone"=:telephone,"nin"=:nin,"adresse"=:adresse,"statut"=:statut,"updatedAt"=CURRENT_TIMESTAMP
         WHERE "id"=:id RETURNING *, 0::int AS "embarcationsCount", 0::int AS "commissionsCount"
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Embarcation modifierEmbarcation(Map<String, Object> v) {
+  public Embarcation modifierEmbarcation(EmbarcationEcrite v) {
     return Embarcation.depuis(db.one("""
         UPDATE "FishingBoat" SET "nom"=:nom,"immatriculation"=:immatriculation,"type"=:type,"taille"=:taille,"moteur"=:moteur,"statut"=:statut,
           "pecheurId"=:pecheurId,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Commission modifierCommission(Map<String, Object> v) {
+  public Commission modifierCommission(CommissionEcrite v) {
     return Commission.depuis(db.one("""
         UPDATE "FishCommission" SET "poids"=:poids,"typePoisson"=:typePoisson,"temperatura"=:temperatura,"observations"=:observations,"statut"=:statut,
           "updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Camion modifierCamion(Map<String, Object> v) {
+  public Camion modifierCamion(CamionEcrit v) {
     return Camion.depuis(db.one("""
         UPDATE "RefrigeratedTruck" SET "immatriculation"=:immatriculation,"marque"=:marque,"modele"=:modele,"capacite"=:capacite,"chauffeur"=:chauffeur,
           "telephone"=:telephone,"statut"=:statut,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *, 0::int AS "expeditionsCount"
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override
-  public Expedition modifierExpedition(Map<String, Object> v) {
+  public Expedition modifierExpedition(ExpeditionEcrite v) {
     return Expedition.depuis(db.one("""
         UPDATE "ShippingExpedition" SET "poids"=:poids,"destination"=:destination,"montant"=:montant,"statut"=:statut,"observations"=:observations,
           "updatedAt"=CURRENT_TIMESTAMP WHERE "id"=:id RETURNING *
-        """, Db.params(v)));
+        """, Db.champs(v)));
   }
 
   @Override

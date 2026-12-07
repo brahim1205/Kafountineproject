@@ -16,12 +16,12 @@ public class TaxePassageService {
   /** Catégorie du catalogue qui porte la taxe des camions frigorifiques. */
   static final String CATEGORIE_CAMIONS = "stationnement-transport";
 
-  private final QuaiPecheRepository quai;
+  private final TaxePassageRepository quai;
   private final TaxCatalog catalog;
   private final EnregistrementTicket transactions;
   private final AuditTrail auditTrail;
 
-  public TaxePassageService(QuaiPecheRepository quai, TaxCatalog catalog, EnregistrementTicket transactions, AuditTrail auditTrail) {
+  public TaxePassageService(TaxePassageRepository quai, TaxCatalog catalog, EnregistrementTicket transactions, AuditTrail auditTrail) {
     this.quai = quai;
     this.catalog = catalog;
     this.transactions = transactions;

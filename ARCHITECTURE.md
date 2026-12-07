@@ -41,6 +41,7 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 | `CaisseOuverte` | recettes (taxes, marché, motos, état civil, urbanisme) | `CaisseService` |
 | `EnregistrementTicket` | taxe de passage du quai de pêche | `TransactionService` |
 | `SuiviImpayes` | tableau de bord | `RecouvrementService` |
+| `TaxePassageRepository` | taxe de passage du quai de pêche | `JdbcQuaiPecheRepository` |
 | `RevocationSessions` | gestion des utilisateurs | `SessionStore` |
 | `SessionsRevoquees` (`shared`) | contrôle d'accès | `SessionStore` |
 | `JournalIncidents` (`shared`) | gestion des erreurs | `IncidentService` |

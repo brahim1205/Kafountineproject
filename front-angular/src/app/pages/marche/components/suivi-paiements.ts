@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal, computed, effect, u
 import { Pagination } from '../../../shared/ui/pagination/pagination';
 import { RecuPDF } from '../../../components/feature/recu-pdf';
 import { MarcheStats, PaiementMarche } from '../../../services/marche';
-import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../shared/utils/form-validation';
 import { YearService } from '../../../core/year/year.service';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { AuthService } from '../../../core/auth/auth.service';

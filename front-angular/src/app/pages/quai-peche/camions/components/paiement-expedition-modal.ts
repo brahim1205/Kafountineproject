@@ -4,7 +4,7 @@ import { FooterButtons } from '../../../../components/feature/footer-buttons';
 import { Modal } from '../../../../components/feature/modal';
 import { Expedition, QuaiPecheApi } from '../../../../services/quai-peche';
 import { ModePaiement } from '../../../../shared/ui/mode-paiement/mode-paiement';
-import { getErrorMessage } from '../../../../utils/form-validation';
+import { getErrorMessage } from '../../../../shared/utils/form-validation';
 import { INPUT_CLASS, formatKg } from './statuts';
 
 /**

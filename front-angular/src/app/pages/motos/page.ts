@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed, effect, untracked } from '@angular/core';
 import { MotoPayment, MotoStats } from '../../services/motos';
 import { RecuPDF } from '../../components/feature/recu-pdf';
-import { getErrorMessage } from '../../utils/form-validation';
+import { getErrorMessage } from '../../shared/utils/form-validation';
 import { MotosStats } from './components/motos-stats';
 import { MotoList } from './components/moto-list';
 import { MotoPaymentsTable } from './components/moto-payments-table';

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal, computed } from '@angular/core';
 import { MotoPhoto } from './moto-photo';
-import { getErrorMessage } from '../../../utils/form-validation';
+import { getErrorMessage } from '../../../shared/utils/form-validation';
 import { FULL_DATE, SHORT_TIME, libellePaiement, montantDu, MotoConfig, ReceiptData, UiMoto } from '../types';
 import { INPUT_CLASS } from './field';
 import { ToastService } from '../../../shared/ui/toast/toast.service';

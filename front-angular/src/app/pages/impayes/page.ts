@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AuthService } from '../../core/auth/auth.service';
 import { RouterLink } from '@angular/router';
 import { Impayes as ImpayesData, RecouvrementApi } from '../../services/recouvrement';
-import { getErrorMessage } from '../../utils/form-validation';
+import { getErrorMessage } from '../../shared/utils/form-validation';
 
 @Component({
   selector: 'app-impayes',

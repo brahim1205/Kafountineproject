@@ -4,7 +4,7 @@ import { YearService } from '../../core/year/year.service';
 import { FicheContribuable, RecouvrementApi, Situation } from '../../services/recouvrement';
 import { Pagination } from '../../shared/ui/pagination/pagination';
 import { serverList } from '../../shared/utils/server-list';
-import { getErrorMessage } from '../../utils/form-validation';
+import { getErrorMessage } from '../../shared/utils/form-validation';
 
 @Component({
   selector: 'app-contribuables',

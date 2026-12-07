@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Pecheur } from '../../../../services/quai-peche';
-import { clearFieldValidationError } from '../../../../utils/form-validation';
+import { clearFieldValidationError } from '../../../../shared/utils/form-validation';
 
 export type EmbarcationFormData = { nom: string; immatriculation: string; type: string; taille: string; moteur: string; pecheurId: string };
 

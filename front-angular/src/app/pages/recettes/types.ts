@@ -1,4 +1,5 @@
 import type { TransactionItem } from '../../services/taxes';
+import { dateFr } from '../../shared/utils/format';
 
 export type ReceiptData = {
   ticketNumber: string;
@@ -20,7 +21,7 @@ export type RecetteRow = ReceiptData & {
 export const INPUT_CLASS =
   'w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none text-sm';
 
-export const formatDate = (date: Date) => date.toLocaleDateString('fr-FR');
+export const formatDate = dateFr;
 export const formatTime = (date: Date) => date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 const fullName = (person?: { prenom?: string; nom?: string } | null) => `${person?.prenom || ''} ${person?.nom || ''}`.trim();

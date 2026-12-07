@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, output, signal } from '@angular/core';
 import { FormationType } from '../page';
-import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../shared/utils/form-validation';
 
 @Component({
   selector: 'app-nouvelle-formation',

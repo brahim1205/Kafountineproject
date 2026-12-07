@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
@@ -110,9 +109,8 @@ public class QuaiPecheService {
 
   @Transactional
   public QuaiPecheVues.Pecheur creerPecheur(Actor actor, QuaiPecheEntrees.Pecheur in) {
-    QuaiPecheRepository.Pecheur row = quai.insererPecheur(Api.map("id", Db.uuid(), "nom", text(in.nom()), "prenom", text(in.prenom()),
-        "telephone", optionalText(in.telephone()), "nin", optionalText(in.nin()), "adresse", optionalText(in.adresse()),
-        "statut", status(in.statut(), "ACTIF"), "year", year(in.year())));
+    QuaiPecheRepository.Pecheur row = quai.insererPecheur(new QuaiPecheRepository.PecheurEcrit(Db.uuid(), text(in.nom()), text(in.prenom()),
+        optionalText(in.telephone()), optionalText(in.nin()), optionalText(in.adresse()), status(in.statut(), "ACTIF"), year(in.year())));
     audit(actor, "Création pêcheur", "Pêcheur " + row.prenom() + " " + row.nom() + " créé");
     return QuaiPecheVues.pecheur(row);
   }
@@ -128,9 +126,9 @@ public class QuaiPecheService {
   public QuaiPecheVues.Embarcation creerEmbarcation(Actor actor, QuaiPecheEntrees.Embarcation in) {
     String pecheurId = rempli(in.pecheurId()) ? in.pecheurId() : null;
     QuaiPecheRepository.Pecheur owner = pecheurId != null ? quai.pecheur(pecheurId) : null;
-    QuaiPecheRepository.Embarcation row = quai.insererEmbarcation(Api.map("id", Db.uuid(), "nom", text(in.nom()),
-        "immatriculation", text(in.immatriculation()).toUpperCase(Locale.ROOT), "type", text(in.type()), "taille", in.taille(),
-        "moteur", optionalText(in.moteur()), "statut", status(in.statut(), "ACTIF"), "pecheurId", pecheurId, "year", year(in.year())));
+    QuaiPecheRepository.Embarcation row = quai.insererEmbarcation(new QuaiPecheRepository.EmbarcationEcrite(Db.uuid(), text(in.nom()),
+        text(in.immatriculation()).toUpperCase(Locale.ROOT), text(in.type()), in.taille(), optionalText(in.moteur()), status(in.statut(), "ACTIF"),
+        pecheurId, year(in.year())));
     audit(actor, "Création embarcation", "Embarcation " + row.immatriculation() + " créée");
     return QuaiPecheVues.embarcation(row.avecPecheur(proprietaire(owner)));
   }
@@ -140,18 +138,18 @@ public class QuaiPecheService {
     QuaiPecheRepository.Pecheur fisherman = required(Collection.pecheurs, quai.pecheur(text(in.pecheurId())));
     int year = year(in.year());
     String numero = numeros.next(NumeroSequence.Series.COMMISSION, year);
-    QuaiPecheRepository.Commission row = quai.insererCommission(Api.map("id", Db.uuid(), "numero", numero,
-        "poids", in.poids() == null ? 0.0 : in.poids(), "typePoisson", text(in.typePoisson()), "temperatura", in.temperatura(),
-        "observations", optionalText(in.observations()), "pecheurId", fisherman.id(), "year", year));
+    QuaiPecheRepository.Commission row = quai.insererCommission(new QuaiPecheRepository.CommissionEcrite(Db.uuid(), numero,
+        in.poids() == null ? 0.0 : in.poids(), text(in.typePoisson()), in.temperatura(), optionalText(in.observations()), null, fisherman.id(),
+        year));
     audit(actor, "Création commission", "Commission " + row.numero() + " créée");
     return QuaiPecheVues.commission(row.avecPecheur(fisherman.commeProprietaire()));
   }
 
   @Transactional
   public QuaiPecheVues.Camion creerCamion(Actor actor, QuaiPecheEntrees.Camion in) {
-    QuaiPecheRepository.Camion row = quai.insererCamion(Api.map("id", Db.uuid(), "immatriculation", text(in.immatriculation()).toUpperCase(Locale.ROOT),
-        "marque", text(in.marque()), "modele", optionalText(in.modele()), "capacite", in.capacite(), "chauffeur", optionalText(in.chauffeur()),
-        "telephone", optionalText(in.telephone()), "statut", status(in.statut(), "ACTIF"), "year", year(in.year())));
+    QuaiPecheRepository.Camion row = quai.insererCamion(new QuaiPecheRepository.CamionEcrit(Db.uuid(), text(in.immatriculation()).toUpperCase(Locale.ROOT),
+        text(in.marque()), optionalText(in.modele()), in.capacite(), optionalText(in.chauffeur()), optionalText(in.telephone()),
+        status(in.statut(), "ACTIF"), year(in.year())));
     audit(actor, "Création camion frigorifique", "Camion " + row.immatriculation() + " créé");
     return QuaiPecheVues.camion(row);
   }
@@ -161,10 +159,9 @@ public class QuaiPecheService {
     QuaiPecheRepository.Camion truck = required(Collection.camions, quai.camion(text(in.camionId())));
     int year = year(in.year());
     String numero = numeros.next(NumeroSequence.Series.EXPEDITION, year);
-    QuaiPecheRepository.Expedition row = quai.insererExpedition(Api.map("id", Db.uuid(), "numero", numero, "poids", in.poids() == null ? 0.0 : in.poids(),
+    QuaiPecheRepository.Expedition row = quai.insererExpedition(new QuaiPecheRepository.ExpeditionEcrite(Db.uuid(), numero, in.poids() == null ? 0.0 : in.poids(),
         // Plus de montant saisi à la main : la taxe passe par un ticket (TaxePassageService).
-        "destination", optionalText(in.destination()), "montant", null,
-        "statut", status(in.statut(), "PLANIFIEE"), "observations", optionalText(in.observations()), "camionId", truck.id(), "year", year));
+        optionalText(in.destination()), null, status(in.statut(), "PLANIFIEE"), optionalText(in.observations()), truck.id(), year));
     audit(actor, "Création expédition", "Expédition " + row.numero() + " créée");
     return QuaiPecheVues.expedition(row.avecCamion(truck.info()));
   }
@@ -174,12 +171,12 @@ public class QuaiPecheService {
   @Transactional
   public QuaiPecheVues.Pecheur modifierPecheur(Actor actor, String id, QuaiPecheEntrees.Pecheur in) {
     QuaiPecheRepository.Pecheur current = required(Collection.pecheurs, quai.pecheur(id));
-    QuaiPecheRepository.Pecheur row = quai.modifierPecheur(Api.map("id", id, "nom", pick(in.nom(), current.nom(), QuaiPecheService::text),
-        "prenom", pick(in.prenom(), current.prenom(), QuaiPecheService::text),
-        "telephone", pick(in.telephone(), current.telephone(), QuaiPecheService::optionalText),
-        "nin", pick(in.nin(), current.nin(), QuaiPecheService::optionalText),
-        "adresse", pick(in.adresse(), current.adresse(), QuaiPecheService::optionalText),
-        "statut", pick(in.statut(), current.statut(), v -> status(v, "ACTIF"))));
+    QuaiPecheRepository.Pecheur row = quai.modifierPecheur(new QuaiPecheRepository.PecheurEcrit(id, pick(in.nom(), current.nom(), QuaiPecheService::text),
+        pick(in.prenom(), current.prenom(), QuaiPecheService::text),
+        pick(in.telephone(), current.telephone(), QuaiPecheService::optionalText),
+        pick(in.nin(), current.nin(), QuaiPecheService::optionalText),
+        pick(in.adresse(), current.adresse(), QuaiPecheService::optionalText),
+        pick(in.statut(), current.statut(), v -> status(v, "ACTIF")), null));
     audit(actor, "Mise à jour pêcheur", "Pêcheur " + row.prenom() + " " + row.nom() + " mis à jour");
     return QuaiPecheVues.pecheur(row);
   }
@@ -189,12 +186,12 @@ public class QuaiPecheService {
     QuaiPecheRepository.Embarcation current = required(Collection.embarcations, quai.embarcation(id));
     String pecheurId = pick(in.pecheurId(), current.pecheurId(), v -> rempli(v) ? v : null);
     QuaiPecheRepository.Pecheur owner = rempli(pecheurId) ? required(Collection.pecheurs, quai.pecheur(pecheurId)) : null;
-    QuaiPecheRepository.Embarcation row = quai.modifierEmbarcation(Api.map("id", id, "nom", pick(in.nom(), current.nom(), QuaiPecheService::text),
-        "immatriculation", pick(in.immatriculation(), current.immatriculation(), v -> text(v).toUpperCase(Locale.ROOT)),
-        "type", pick(in.type(), current.type(), QuaiPecheService::text),
-        "taille", pick(in.taille(), current.taille(), v -> v),
-        "moteur", pick(in.moteur(), current.moteur(), QuaiPecheService::optionalText),
-        "statut", pick(in.statut(), current.statut(), v -> status(v, "ACTIF")), "pecheurId", pecheurId));
+    QuaiPecheRepository.Embarcation row = quai.modifierEmbarcation(new QuaiPecheRepository.EmbarcationEcrite(id, pick(in.nom(), current.nom(), QuaiPecheService::text),
+        pick(in.immatriculation(), current.immatriculation(), v -> text(v).toUpperCase(Locale.ROOT)),
+        pick(in.type(), current.type(), QuaiPecheService::text),
+        pick(in.taille(), current.taille(), v -> v),
+        pick(in.moteur(), current.moteur(), QuaiPecheService::optionalText),
+        pick(in.statut(), current.statut(), v -> status(v, "ACTIF")), pecheurId, null));
     audit(actor, "Mise à jour embarcation", "Embarcation " + row.immatriculation() + " mise à jour");
     return QuaiPecheVues.embarcation(row.avecPecheur(proprietaire(owner)));
   }
@@ -202,11 +199,11 @@ public class QuaiPecheService {
   @Transactional
   public QuaiPecheVues.Commission modifierCommission(Actor actor, String id, QuaiPecheEntrees.Commission in) {
     QuaiPecheRepository.Commission current = required(Collection.commissions, quai.commission(id));
-    QuaiPecheRepository.Commission row = quai.modifierCommission(Api.map("id", id, "poids", pick(in.poids(), current.poids(), v -> v),
-        "typePoisson", pick(in.typePoisson(), current.typePoisson(), QuaiPecheService::text),
-        "temperatura", pick(in.temperatura(), current.temperatura(), v -> v),
-        "observations", pick(in.observations(), current.observations(), QuaiPecheService::optionalText),
-        "statut", pick(in.statut(), current.statut(), v -> status(v, current.statut()))));
+    QuaiPecheRepository.Commission row = quai.modifierCommission(new QuaiPecheRepository.CommissionEcrite(id, null, pick(in.poids(), current.poids(), v -> v),
+        pick(in.typePoisson(), current.typePoisson(), QuaiPecheService::text),
+        pick(in.temperatura(), current.temperatura(), v -> v),
+        pick(in.observations(), current.observations(), QuaiPecheService::optionalText),
+        pick(in.statut(), current.statut(), v -> status(v, current.statut())), null, null));
     audit(actor, "Mise à jour commission", "Commission " + row.numero() + " mise à jour");
     return QuaiPecheVues.commission(row.avecPecheur(current.pecheur()));
   }
@@ -214,14 +211,14 @@ public class QuaiPecheService {
   @Transactional
   public QuaiPecheVues.Camion modifierCamion(Actor actor, String id, QuaiPecheEntrees.Camion in) {
     QuaiPecheRepository.Camion current = required(Collection.camions, quai.camion(id));
-    QuaiPecheRepository.Camion row = quai.modifierCamion(Api.map("id", id,
-        "immatriculation", pick(in.immatriculation(), current.immatriculation(), v -> text(v).toUpperCase(Locale.ROOT)),
-        "marque", pick(in.marque(), current.marque(), QuaiPecheService::text),
-        "modele", pick(in.modele(), current.modele(), QuaiPecheService::optionalText),
-        "capacite", pick(in.capacite(), current.capacite(), v -> v),
-        "chauffeur", pick(in.chauffeur(), current.chauffeur(), QuaiPecheService::optionalText),
-        "telephone", pick(in.telephone(), current.telephone(), QuaiPecheService::optionalText),
-        "statut", pick(in.statut(), current.statut(), v -> status(v, "ACTIF"))));
+    QuaiPecheRepository.Camion row = quai.modifierCamion(new QuaiPecheRepository.CamionEcrit(id,
+        pick(in.immatriculation(), current.immatriculation(), v -> text(v).toUpperCase(Locale.ROOT)),
+        pick(in.marque(), current.marque(), QuaiPecheService::text),
+        pick(in.modele(), current.modele(), QuaiPecheService::optionalText),
+        pick(in.capacite(), current.capacite(), v -> v),
+        pick(in.chauffeur(), current.chauffeur(), QuaiPecheService::optionalText),
+        pick(in.telephone(), current.telephone(), QuaiPecheService::optionalText),
+        pick(in.statut(), current.statut(), v -> status(v, "ACTIF")), null));
     audit(actor, "Mise à jour camion", "Camion " + row.immatriculation() + " mis à jour");
     return QuaiPecheVues.camion(row);
   }
@@ -229,12 +226,12 @@ public class QuaiPecheService {
   @Transactional
   public QuaiPecheVues.Expedition modifierExpedition(Actor actor, String id, QuaiPecheEntrees.Expedition in) {
     QuaiPecheRepository.Expedition current = required(Collection.expeditions, quai.expedition(id));
-    QuaiPecheRepository.Expedition row = quai.modifierExpedition(Api.map("id", id, "poids", pick(in.poids(), current.poids(), v -> v),
-        "destination", pick(in.destination(), current.destination(), QuaiPecheService::optionalText),
+    QuaiPecheRepository.Expedition row = quai.modifierExpedition(new QuaiPecheRepository.ExpeditionEcrite(id, null, pick(in.poids(), current.poids(), v -> v),
+        pick(in.destination(), current.destination(), QuaiPecheService::optionalText),
         // L'ancien montant saisi reste en historique ; il n'est plus modifiable.
-        "montant", current.montant(),
-        "statut", pick(in.statut(), current.statut(), v -> status(v, current.statut())),
-        "observations", pick(in.observations(), current.observations(), QuaiPecheService::optionalText)));
+        current.montant(),
+        pick(in.statut(), current.statut(), v -> status(v, current.statut())),
+        pick(in.observations(), current.observations(), QuaiPecheService::optionalText), null, null));
     audit(actor, "Mise à jour expédition", "Expédition " + row.numero() + " mise à jour");
     return QuaiPecheVues.expedition(required(Collection.expeditions, quai.expedition(id)));
   }

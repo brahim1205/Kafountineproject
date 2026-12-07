@@ -5,7 +5,7 @@ import { RecuPDF } from '../../components/feature/recu-pdf';
 import { TransactionStats, UsedCategory } from '../../services/taxes';
 import { dateDuJour, exporter, exporterLignes, FormatExport, tableauDepuisCsv } from '../../utils/export';
 import { ExportMenu } from '../../shared/ui/export-menu/export-menu';
-import { getErrorMessage } from '../../utils/form-validation';
+import { getErrorMessage } from '../../shared/utils/form-validation';
 import { ModifierTicketModal } from './components/modifier-ticket-modal';
 import { RecettesStats } from './components/recettes-stats';
 import { RecettesTable } from './components/recettes-table';

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, effect, untracked } from '@angular/core';
-import { getErrorMessage } from '../../../utils/form-validation';
+import { getErrorMessage } from '../../../shared/utils/form-validation';
 import { Pagination } from '../../../shared/ui/pagination/pagination';
 import { DossierUrbanisme } from '../../../services/urbanisme';
 import { YearService } from '../../../core/year/year.service';

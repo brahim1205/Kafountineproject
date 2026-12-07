@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output, signal, linkedSignal, effect, untracked } from '@angular/core';
 import { FormationType } from '../page';
-import { clearFieldValidationError, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../shared/utils/form-validation';
+import { nombreFr } from '../../../shared/utils/format';
 
 @Component({
   selector: 'app-formation-card',
@@ -45,9 +46,7 @@ export class FormationCard {
     });
     }
 
-  protected formatMontant(montant: number) {
-    return new Intl.NumberFormat('fr-FR').format(montant);
-  }
+  protected readonly formatMontant = nombreFr;
 
   protected handleEditSubmit(e: Event) {
     e.preventDefault();

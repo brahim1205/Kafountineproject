@@ -3,10 +3,11 @@ import { ChangeDetectionStrategy, Component, inject, signal, computed, effect, u
 import { Penalite } from '../../services/settings';
 import { RecuPDF } from '../../components/feature/recu-pdf';
 import { ContribuableSelect, requireSelectedContribuable } from '../../components/feature/contribuable-select';
-import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../utils/form-validation';
+import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../shared/utils/form-validation';
 import { AuthService } from '../../core/auth/auth.service';
 import { SettingsApi } from '../../services/settings';
 import { TaxesApi } from '../../services/taxes';
+import { nombreFr } from '../../shared/utils/format';
 
 const INPUT_CLASS = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500';
 
@@ -118,9 +119,7 @@ export class Penalites {
     }
     }
 
-  protected formatMontant(montant: number) {
-    return new Intl.NumberFormat('fr-FR').format(montant);
-    }
+  protected readonly formatMontant = nombreFr;
 
   protected readonly filteredPenalites = computed(() => this.penalites().filter(p => p.type.toLowerCase().includes(this.searchTerm().toLowerCase()) ||
     (p.description && p.description.toLowerCase().includes(this.searchTerm().toLowerCase()))));

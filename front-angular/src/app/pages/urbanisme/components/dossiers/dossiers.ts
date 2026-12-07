@@ -1,5 +1,6 @@
 import type { DossierUrbanisme } from '../../../../services/urbanisme';
 import type { TaxService } from '../../../../services/taxes';
+import { dateFr } from '../../../../shared/utils/format';
 
 export type ReceiptData = {
   numero: string;
@@ -59,7 +60,7 @@ function lisible(code: string): string {
 }
 export const typeLabel = (dossier: DossierUrbanisme, types: TaxService[]) => libelleType(dossier.type, types);
 export const formatSurface = (surface?: number) => (surface ? `${surface.toLocaleString('fr-FR')} m²` : '-');
-export const formatDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
+export const formatDate = dateFr;
 
 /** Montant dû pour un permis : tarif × surface pour les tarifs au m² (1 m² minimum), sinon tarif forfaitaire. */
 export function montantPermis(permis: TaxService, surface?: number) {

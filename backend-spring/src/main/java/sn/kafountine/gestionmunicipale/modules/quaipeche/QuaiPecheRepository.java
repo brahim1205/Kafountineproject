@@ -117,6 +117,22 @@ public interface QuaiPecheRepository {
 
   record CommissionResume(double poids, String statut) {}
 
+  // --- Valeurs écrites (création et mise à jour ; un champ sans colonne dans la requête est ignoré) ---------
+
+  record PecheurEcrit(String id, String nom, String prenom, String telephone, String nin, String adresse, String statut, Integer year) {}
+
+  record EmbarcationEcrite(String id, String nom, String immatriculation, String type, Double taille, String moteur, String statut,
+      String pecheurId, Integer year) {}
+
+  record CommissionEcrite(String id, String numero, Double poids, String typePoisson, Double temperatura, String observations, String statut,
+      String pecheurId, Integer year) {}
+
+  record CamionEcrit(String id, String immatriculation, String marque, String modele, Double capacite, String chauffeur, String telephone,
+      String statut, Integer year) {}
+
+  record ExpeditionEcrite(String id, String numero, Double poids, String destination, Double montant, String statut, String observations,
+      String camionId, Integer year) {}
+
   // --- Lecture -----------------------------------------------------------------------------------
 
   /** Élément avec ses relations (pêcheur, camion, ticket de taxe), null s'il n'existe pas. */
@@ -154,41 +170,32 @@ public interface QuaiPecheRepository {
 
   long nombreEmbarcations(int year);
 
-  // --- Taxe de passage ---------------------------------------------------------------------------
+  // --- Écritures ---------------------------------------------------------------------------------
 
-  /** Verrouille l'expédition jusqu'à la fin de la transaction : la taxe n'est enregistrée qu'une fois. */
-  void verrouillerExpedition(String id);
+  Pecheur insererPecheur(PecheurEcrit v);
 
-  boolean contribuableExiste(String id);
+  Embarcation insererEmbarcation(EmbarcationEcrite v);
 
-  void lierTicket(String expeditionId, Object ticketId);
+  /** Nouvelle commission, enregistrée à la date du jour. */
+  Commission insererCommission(CommissionEcrite v);
+
+  Camion insererCamion(CamionEcrit v);
+
+  /** Nouvelle expédition, à la date du jour. */
+  Expedition insererExpedition(ExpeditionEcrite v);
+
+  Pecheur modifierPecheur(PecheurEcrit v);
+
+  Embarcation modifierEmbarcation(EmbarcationEcrite v);
+
+  Commission modifierCommission(CommissionEcrite v);
+
+  Camion modifierCamion(CamionEcrit v);
+
+  Expedition modifierExpedition(ExpeditionEcrite v);
 
   /** Vrai si une taxe de passage est enregistrée sur l'expédition, ou sur une expédition du camion. */
   boolean porteUneTaxe(Collection collection, String id);
-
-  // --- Écritures ---------------------------------------------------------------------------------
-
-  Pecheur insererPecheur(Map<String, Object> v);
-
-  Embarcation insererEmbarcation(Map<String, Object> v);
-
-  /** Nouvelle commission, enregistrée à la date du jour. */
-  Commission insererCommission(Map<String, Object> v);
-
-  Camion insererCamion(Map<String, Object> v);
-
-  /** Nouvelle expédition, à la date du jour. */
-  Expedition insererExpedition(Map<String, Object> v);
-
-  Pecheur modifierPecheur(Map<String, Object> v);
-
-  Embarcation modifierEmbarcation(Map<String, Object> v);
-
-  Commission modifierCommission(Map<String, Object> v);
-
-  Camion modifierCamion(Map<String, Object> v);
-
-  Expedition modifierExpedition(Map<String, Object> v);
 
   /** Supprime l'élément ; renvoie 0 s'il n'existait pas. */
   int supprimer(Collection collection, String id);

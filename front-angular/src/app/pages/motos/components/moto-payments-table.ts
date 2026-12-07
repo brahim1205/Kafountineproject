@@ -6,7 +6,7 @@ import { MotosApi } from '../../../services/motos';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { AnnulationModal } from '../../../shared/ui/annulation-modal/annulation-modal';
-import { getErrorMessage } from '../../../utils/form-validation';
+import { getErrorMessage } from '../../../shared/utils/form-validation';
 
 const COLUMNS = ['N° Reçu', 'Type', 'Matricule', 'Propriétaire', 'Mois', 'Montant', 'Date', 'Agent', 'Statut'];
 

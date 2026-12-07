@@ -145,10 +145,8 @@ export class TaxesApi {
 }): Promise<TransactionItem> {
   return this.api.request<TransactionItem>('/transactions', {
     method: 'POST',
-    headers: {
-      'idempotency-key': crypto.randomUUID(),
-    },
-    body: JSON.stringify(payload),
+    idempotent: true,
+    body: payload,
   });
 }
 
@@ -159,7 +157,7 @@ export class TaxesApi {
 }): Promise<TransactionItem> {
   return this.api.request<TransactionItem>(`/transactions/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 

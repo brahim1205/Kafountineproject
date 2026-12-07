@@ -37,11 +37,11 @@ export class SettingsApi {
 }
 
   async createTarif(data: { categorie: string; nom: string; montant: number; unite: string; description?: string; actif?: boolean }): Promise<Tarif> {
-  return this.api.request<Tarif>('/settings/tarifs', { method: 'POST', body: JSON.stringify(data) });
+  return this.api.request<Tarif>('/settings/tarifs', { method: 'POST', body: data });
 }
 
   async updateTarif(id: string, data: Partial<Tarif>): Promise<Tarif> {
-  return this.api.request<Tarif>(`/settings/tarifs/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  return this.api.request<Tarif>(`/settings/tarifs/${id}`, { method: 'PUT', body: data });
 }
 
   async deleteTarif(id: string): Promise<{ message: string }> {
@@ -53,11 +53,11 @@ export class SettingsApi {
 }
 
   async createPenalite(data: { type: string; description?: string; montant: number; delai: string }): Promise<Penalite> {
-  return this.api.request<Penalite>('/settings/penalites', { method: 'POST', body: JSON.stringify(data) });
+  return this.api.request<Penalite>('/settings/penalites', { method: 'POST', body: data });
 }
 
   async updatePenalite(id: string, data: Partial<Penalite>): Promise<Penalite> {
-  return this.api.request<Penalite>(`/settings/penalites/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  return this.api.request<Penalite>(`/settings/penalites/${id}`, { method: 'PUT', body: data });
 }
 
   async deletePenalite(id: string): Promise<{ message: string }> {
@@ -75,7 +75,7 @@ export class SettingsApi {
   async restoreBackup(filename: string): Promise<{ message: string }> {
   return this.api.request<{ message: string }>('/settings/backups/restore', {
     method: 'POST',
-    body: JSON.stringify({ filename }),
+    body: { filename },
   });
 }
 

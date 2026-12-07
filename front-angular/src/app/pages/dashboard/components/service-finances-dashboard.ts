@@ -123,7 +123,7 @@ export class ServiceFinancesDashboard {
     try {
     await this.apiService.request(`/budget/demandes/${id}`, {
     method: 'PUT',
-    body: JSON.stringify({ statut: 'APPROUVE' }),
+    body: { statut: 'APPROUVE' },
     });
     this.demandesDepenses.set(this.demandesDepenses().map(d => d.id === id ? { ...d, statut: 'APPROUVE' as const } : d));
     this.toast.show('Demande approuvée.', 'success');
@@ -137,7 +137,7 @@ export class ServiceFinancesDashboard {
     try {
     await this.apiService.request(`/budget/demandes/${id}`, {
     method: 'PUT',
-    body: JSON.stringify({ statut: 'REJETE' }),
+    body: { statut: 'REJETE' },
     });
     this.demandesDepenses.set(this.demandesDepenses().map(d => d.id === id ? { ...d, statut: 'REJETE' as const } : d));
     this.toast.show('Demande rejetée.', 'warning');
@@ -155,12 +155,12 @@ export class ServiceFinancesDashboard {
     try {
     await this.apiService.request<LigneBudgetaire>('/budget/lignes', {
     method: 'POST',
-    body: JSON.stringify({
+    body: {
     code: this.newLigneBudget().code,
     libelle: this.newLigneBudget().libelle,
     prevu: this.newLigneBudget().prevu,
     year: this.selectedYear(),
-    }),
+    },
     });
     this.toast.show('Ligne budgétaire ajoutée avec succès!', 'success');
     this.loadBudgetData();
@@ -180,12 +180,12 @@ export class ServiceFinancesDashboard {
     try {
     await this.apiService.request<DemandeDepense>('/budget/demandes', {
     method: 'POST',
-    body: JSON.stringify({
+    body: {
     service: this.newDepense().service,
     description: this.newDepense().description,
     montant: this.newDepense().montant,
     year: this.selectedYear(),
-    }),
+    },
     });
     this.toast.show('Demande de dépense soumise avec succès!', 'success');
     this.loadBudgetData();

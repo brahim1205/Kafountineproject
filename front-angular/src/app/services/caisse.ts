@@ -91,7 +91,7 @@ export class CaisseApi {
   }
 
   cloturer(payload: { date: string; agentId: string; montantCompte: number; observations?: string }): Promise<Cloture> {
-    return this.api.request<Cloture>('/caisse/clotures', { method: 'POST', body: JSON.stringify(payload) });
+    return this.api.request<Cloture>('/caisse/clotures', { method: 'POST', body: payload });
   }
 
   /** Clôtures, les plus récentes d'abord ; « CLOTUREE » = en attente de validation. */
@@ -106,6 +106,6 @@ export class CaisseApi {
   }
 
   rouvrir(id: string, motif: string): Promise<unknown> {
-    return this.api.request(`/caisse/clotures/${id}/rouvrir`, { method: 'POST', body: JSON.stringify({ motif }) });
+    return this.api.request(`/caisse/clotures/${id}/rouvrir`, { method: 'POST', body: { motif } });
   }
 }

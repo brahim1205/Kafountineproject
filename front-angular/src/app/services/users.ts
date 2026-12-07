@@ -34,14 +34,14 @@ export class UsersApi {
 }) {
   return this.api.request<UserItem>('/users', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
   async updateUser(id: string, payload: Partial<UserItem> & { password?: string }) {
   return this.api.request<UserItem>(`/users/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 

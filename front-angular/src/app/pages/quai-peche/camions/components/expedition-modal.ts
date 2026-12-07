@@ -37,7 +37,7 @@ export class ExpeditionModal {
     this.submitting.set(true);
     this.error.set('');
     try {
-    await this.quaiPecheApi.createExpedition({
+    await this.quaiPecheApi.expeditions.creer({
     camionId: field('camionId') as string,
     poids: Number(field('poids')),
     destination: field('destination'),

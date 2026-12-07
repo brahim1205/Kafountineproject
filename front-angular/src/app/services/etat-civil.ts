@@ -57,10 +57,8 @@ export class EtatCivilApi {
 }): Promise<EtatCivilDemande> {
   return this.api.request<EtatCivilDemande>('/etat-civil', {
     method: 'POST',
-    headers: {
-      'idempotency-key': crypto.randomUUID(),
-    },
-    body: JSON.stringify(payload),
+    idempotent: true,
+    body: payload,
   });
 }
 
@@ -74,7 +72,7 @@ export class EtatCivilApi {
 }): Promise<EtatCivilDemande> {
   return this.api.request<EtatCivilDemande>(`/etat-civil/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 

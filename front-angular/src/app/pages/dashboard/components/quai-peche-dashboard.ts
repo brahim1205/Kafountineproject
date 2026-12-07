@@ -82,7 +82,7 @@ export class QuaiPecheDashboard {
     try {
       const [stats, page] = await Promise.all([
         this.quaiPecheApi.getQuaiPecheStats(year).catch(() => null),
-        this.quaiPecheApi.pageCommissions({ year, page: 1, limit: A_VALIDER_LIMITE, statut: 'ENREGISTREE' }),
+        this.quaiPecheApi.commissions.page({ year, page: 1, limit: A_VALIDER_LIMITE, statut: 'ENREGISTREE' }),
       ]);
       if (year !== this.selectedYear()) return;
       this.quaiStats.set(stats || null);

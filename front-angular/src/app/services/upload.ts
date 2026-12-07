@@ -23,14 +23,12 @@ export class UploadApi {
   return this.api.request<UploadResult>('/upload/image', {
     method: 'POST',
     body: formData,
-    auth: true,
   });
 }
 
   async deleteImage(publicId: string): Promise<void> {
   await this.api.request<void>(`/upload/image/${encodeURIComponent(publicId)}`, {
     method: 'DELETE',
-    auth: true,
   });
 }
 }

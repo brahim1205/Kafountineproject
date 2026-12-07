@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { enListe, ResultatListe } from '../core/api/liste';
 import { ApiService } from '../core/api/api.service';
 
 
@@ -26,24 +27,10 @@ export type Contribuable = {
   isActive?: boolean;
 };
 
-type ContribuablesApiResult = Contribuable[] | { data?: Contribuable[] };
-
 type TelephoneCheckResponse = {
   exists: boolean;
   contribuable?: Contribuable | null;
 };
-
-function normalizeContribuablesResult(result: ContribuablesApiResult): Contribuable[] {
-  if (Array.isArray(result)) {
-    return result;
-  }
-
-  if (result && typeof result === 'object' && 'data' in result && Array.isArray(result.data)) {
-    return result.data;
-  }
-
-  return [];
-}
 
 @Injectable({ providedIn: 'root' })
 export class ContribuablesApi {
@@ -58,8 +45,8 @@ export class ContribuablesApi {
   if (params.search) query.set('search', String(params.search));
   if (params.year) query.set('year', String(params.year));
   const suffix = query.toString() ? `?${query.toString()}` : '';
-  const result = await this.api.request<ContribuablesApiResult>(`/contribuables${suffix}`);
-  return normalizeContribuablesResult(result);
+  const result = await this.api.request<ResultatListe<Contribuable>>(`/contribuables${suffix}`);
+  return enListe(result);
 }
 
   async searchContribuablesPage(params: {
@@ -71,51 +58,16 @@ export class ContribuablesApi {
   const query = new URLSearchParams({ page: String(params.page), limit: String(clampContribuablesLimit(params.limit) || 20) });
   if (params.search) query.set('search', params.search);
   if (params.statut) query.set('statut', params.statut);
-  const { data, meta } = await this.api.requestWithMeta<ContribuablesApiResult>(`/contribuables?${query.toString()}`);
-  const items = normalizeContribuablesResult(data);
+  const { data, meta } = await this.api.requestWithMeta<ResultatListe<Contribuable>>(`/contribuables?${query.toString()}`);
+  const items = enListe(data);
   return { items, total: meta?.total ?? items.length };
 }
 
   async findContribuableByNin(nin: string): Promise<Contribuable | null> {
-  const result = await this.api.request<ContribuablesApiResult>(`/contribuables?search=${encodeURIComponent(nin)}&limit=20`);
-  const items = normalizeContribuablesResult(result);
+  const result = await this.api.request<ResultatListe<Contribuable>>(`/contribuables?search=${encodeURIComponent(nin)}&limit=20`);
+  const items = enListe(result);
   const match = items.find((c) => String(c.nin) === String(nin));
   return match || null;
-}
-
-  async checkNinExists(nin: string, excludeId?: string): Promise<boolean> {
-  const result = await this.api.request<ContribuablesApiResult>(`/contribuables?search=${encodeURIComponent(nin)}&limit=50`);
-  const items = normalizeContribuablesResult(result);
-  const match = items.find((c) => String(c.nin) === String(nin));
-  if (!match) return false;
-  if (excludeId && match.id === excludeId) return false;
-  return true;
-}
-
-  async checkTelephoneExists(telephone: string, excludeId?: string): Promise<boolean> {
-  // Use the new efficient endpoint
-  try {
-    const result = await this.api.request<TelephoneCheckResponse>(`/contribuables/check-telephone?telephone=${encodeURIComponent(telephone)}`);
-    if (!result || !result.exists) return false;
-    if (excludeId && result.contribuable?.id === excludeId) return false;
-    return true;
-  } catch {
-    const result = await this.api.request<ContribuablesApiResult>(`/contribuables?search=${encodeURIComponent(telephone)}&limit=50`);
-    const items = normalizeContribuablesResult(result);
-    const match = items.find((c) => String(c.telephone) === String(telephone));
-    if (!match) return false;
-    if (excludeId && match.id === excludeId) return false;
-    return true;
-  }
-}
-
-  async validateContribuableDuplicates(nin: string, telephone: string, excludeId?: string): Promise<{ ninExists: boolean; telephoneExists: boolean }> {
-  const [ninExists, telephoneExists] = await Promise.all([
-    this.checkNinExists(nin, excludeId),
-    this.checkTelephoneExists(telephone, excludeId),
-  ]);
-  
-  return { ninExists, telephoneExists };
 }
 
   async createContribuable(payload: {
@@ -133,7 +85,7 @@ export class ContribuablesApi {
 }): Promise<Contribuable> {
   return this.api.request<Contribuable>('/contribuables', {
     method: 'POST',
-    body: JSON.stringify({
+    body: {
       nin: payload.nin,
       nom: payload.nom,
       prenom: payload.prenom,
@@ -146,14 +98,14 @@ export class ContribuablesApi {
       typeContribuable: payload.typeContribuable || 'PARTICULIER',
       email: payload.email,
       montantImpot: 1,
-    }),
+    },
   });
 }
 
   async updateContribuable(id: string, payload: Partial<Contribuable>): Promise<Contribuable> {
   return this.api.request<Contribuable>(`/contribuables/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
@@ -190,29 +142,9 @@ export class ContribuablesApi {
     return existing;
   }
 
-  // If not found by CNI, check if this phone number already exists
-  // Use the new efficient endpoint
-  try {
-    const result = await this.api.request<TelephoneCheckResponse>(`/contribuables/check-telephone?telephone=${encodeURIComponent(input.telephone)}`);
-    if (result.exists && result.contribuable) {
-      // Phone exists - return the existing record
-      return result.contribuable;
-    }
-  } catch {
-    // Fallback to old method
-    try {
-      const existingByPhone = await this.checkTelephoneExists(input.telephone);
-      if (existingByPhone) {
-        const result = await this.api.request<ContribuablesApiResult>(`/contribuables?search=${encodeURIComponent(input.telephone)}&limit=1`);
-        const items = normalizeContribuablesResult(result);
-        if (items.length > 0) {
-          return items[0];
-        }
-      }
-    } catch {
-      // Ignore fallback lookup failures and continue to creation
-    }
-  }
+  // Sinon, le téléphone identifie un contribuable déjà enregistré.
+  const parTelephone = await this.api.request<TelephoneCheckResponse>(`/contribuables/check-telephone?telephone=${encodeURIComponent(input.telephone)}`);
+  if (parTelephone.exists && parTelephone.contribuable) return parTelephone.contribuable;
 
   // Try to create a new contribuable with error handling for duplicates
   const fullName = input.fullName || '';
@@ -232,8 +164,8 @@ export class ContribuablesApi {
     // If we get a 409 conflict, it means the phone exists
     // Try one more time to find the existing record
     if (createError instanceof Error && (createError.message.includes('existe déjà') || createError.message.includes('409'))) {
-      const result = await this.api.request<ContribuablesApiResult>(`/contribuables?search=${encodeURIComponent(input.telephone)}&limit=1`);
-      const items = normalizeContribuablesResult(result);
+      const result = await this.api.request<ResultatListe<Contribuable>>(`/contribuables?search=${encodeURIComponent(input.telephone)}&limit=1`);
+      const items = enListe(result);
       if (items.length > 0) {
         return items[0];
       }

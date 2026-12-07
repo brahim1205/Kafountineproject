@@ -51,10 +51,10 @@ export class BudgetApi {
   listLignesBudgetaires = (year: number) => this.api.request<LigneBudgetaire[]>(`/budget/lignes?year=${year}`);
 
   createLigneBudgetaire = (payload: LigneBudgetairePayload) =>
-  this.api.request<LigneBudgetaire>('/budget/lignes', { method: 'POST', body: JSON.stringify(payload) });
+  this.api.request<LigneBudgetaire>('/budget/lignes', { method: 'POST', body: payload });
 
   updateLigneBudgetaire = (id: string, payload: LigneBudgetairePayload) =>
-  this.api.request<LigneBudgetaire>(`/budget/lignes/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  this.api.request<LigneBudgetaire>(`/budget/lignes/${id}`, { method: 'PUT', body: payload });
 
   deleteLigneBudgetaire = (id: string) => this.api.request<{ message: string }>(`/budget/lignes/${id}`, { method: 'DELETE' });
 

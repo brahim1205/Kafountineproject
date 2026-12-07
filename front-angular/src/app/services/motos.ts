@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { enListe, ResultatListe } from '../core/api/liste';
 import { ApiService } from '../core/api/api.service';
 import { PageMeta } from '../core/api/api.models';
 import { pageQuery } from '../shared/utils/query';
@@ -99,20 +100,6 @@ export type UpdateMotoPayload = Partial<CreateMotoPayload> & {
   statut?: string;
 };
 
-type ApiListResult<T> = T[] | { data?: T[] };
-
-function normalizeListResult<T>(result: ApiListResult<T>): T[] {
-  if (Array.isArray(result)) {
-    return result;
-  }
-
-  if (result && typeof result === 'object' && 'data' in result && Array.isArray(result.data)) {
-    return result.data;
-  }
-
-  return [];
-}
-
 @Injectable({ providedIn: 'root' })
 export class MotosApi {
   private readonly api = inject(ApiService);
@@ -135,29 +122,18 @@ export class MotosApi {
   return this.api.request<{ droitAdhesion: number; tarifMensuel: number; penaliteRetard: number; amendePolice: number }>('/motos/configuration');
 }
 
-  async checkMatriculeExists(matricule: string, excludeId?: string): Promise<boolean> {
-  const result = await this.api.request<ApiListResult<Moto>>(`/motos?search=${encodeURIComponent(matricule)}&limit=50`);
-  const items = normalizeListResult(result);
-  const match = items.find((m) => String(m.matricule).toLowerCase() === String(matricule).toLowerCase());
-  if (!match) return false;
-  if (excludeId && match.id === excludeId) return false;
-  return true;
-}
-
-  async checkPermisExists(permis: string, excludeId?: string): Promise<boolean> {
-  if (!permis) return false;
-  const result = await this.api.request<ApiListResult<Moto>>(`/motos?search=${encodeURIComponent(permis)}&limit=20`);
-  const items = normalizeListResult(result);
-  const match = items.find((m) => m.permis && String(m.permis).toLowerCase() === String(permis).toLowerCase());
-  if (!match) return false;
-  if (excludeId && match.id === excludeId) return false;
-  return true;
-}
+  /** Vrai si une autre moto (que `excludeId`) porte déjà ce matricule ou ce permis, sans tenir compte de la casse. */
+  private async dejaPris(champ: 'matricule' | 'permis', valeur: string | undefined, excludeId?: string): Promise<boolean> {
+    if (!valeur) return false;
+    const cherche = valeur.toLowerCase();
+    const motos = enListe(await this.api.request<ResultatListe<Moto>>(`/motos?search=${encodeURIComponent(valeur)}&limit=50`));
+    return motos.some((m) => m[champ]?.toLowerCase() === cherche && m.id !== excludeId);
+  }
 
   async validateMotoDuplicates(matricule: string, permis: string | undefined, excludeId?: string): Promise<{ matriculeExists: boolean; permisExists: boolean }> {
   const [matriculeExists, permisExists] = await Promise.all([
-    this.checkMatriculeExists(matricule, excludeId),
-    this.checkPermisExists(permis ?? '', excludeId),
+    this.dejaPris('matricule', matricule, excludeId),
+    this.dejaPris('permis', permis, excludeId),
   ]);
   
   return { matriculeExists, permisExists };
@@ -166,15 +142,13 @@ export class MotosApi {
   async createMoto(payload: CreateMotoPayload): Promise<Moto & { adhesion?: MotoPayment }> {
   return this.api.request<Moto & { adhesion?: MotoPayment }>('/motos', {
     method: 'POST',
-    headers: {
-      'idempotency-key': crypto.randomUUID(),
-    },
-    body: JSON.stringify(payload),
+    idempotent: true,
+    body: payload,
   });
 }
 
   async declarerChangement(id: string, payload: { type: 'proprietaire' | 'conducteur'; personneId: string; permis?: string; motif: string }): Promise<Moto> {
-  return this.api.request<Moto>(`/motos/${id}/changements`, { method: 'POST', body: JSON.stringify(payload) });
+  return this.api.request<Moto>(`/motos/${id}/changements`, { method: 'POST', body: payload });
 }
 
   async getHistorique(id: string): Promise<ChangementMoto[]> {
@@ -184,7 +158,7 @@ export class MotosApi {
   async updateMoto(id: string, payload: UpdateMotoPayload): Promise<Moto> {
   return this.api.request<Moto>(`/motos/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
@@ -194,10 +168,8 @@ export class MotosApi {
 }) {
   return this.api.request<Moto>(`/motos/${id}/changement-conducteur`, {
     method: 'POST',
-    headers: {
-      'idempotency-key': crypto.randomUUID(),
-    },
-    body: JSON.stringify(payload),
+    idempotent: true,
+    body: payload,
   });
 }
 
@@ -208,16 +180,14 @@ export class MotosApi {
   }
 
     async annulerMotoPayment(id: string, motif: string): Promise<unknown> {
-  return this.api.request(`/motos/paiements/${id}/annuler`, { method: 'POST', body: JSON.stringify({ motif }) });
+  return this.api.request(`/motos/paiements/${id}/annuler`, { method: 'POST', body: { motif } });
 }
 
   async createMotoPayment(payload: { motoId: string; type?: 'COTISATION' | 'AMENDE_POLICE'; reference?: string; modePaiement?: string }) {
   return this.api.request<MotoPayment>('/motos/paiements', {
     method: 'POST',
-    headers: {
-      'idempotency-key': crypto.randomUUID(),
-    },
-    body: JSON.stringify(payload),
+    idempotent: true,
+    body: payload,
   });
 }
 }

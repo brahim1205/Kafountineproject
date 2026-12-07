@@ -57,6 +57,21 @@ public class Db {
     return source;
   }
 
+  /** Paramètres nommés d'après les composants d'un record (même conversion des dates que {@link #params(Map)}). */
+  public static MapSqlParameterSource champs(Record valeurs) {
+    MapSqlParameterSource source = new MapSqlParameterSource();
+    for (java.lang.reflect.RecordComponent c : valeurs.getClass().getRecordComponents()) {
+      Object value;
+      try {
+        value = c.getAccessor().invoke(valeurs);
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("Composant illisible : " + c.getName(), e);
+      }
+      source.addValue(c.getName(), value instanceof Instant instant ? Timestamp.from(instant) : value);
+    }
+    return source;
+  }
+
   public static MapSqlParameterSource params(Object... keyValues) {
     MapSqlParameterSource source = new MapSqlParameterSource();
     for (int i = 0; i + 1 < keyValues.length; i += 2) {

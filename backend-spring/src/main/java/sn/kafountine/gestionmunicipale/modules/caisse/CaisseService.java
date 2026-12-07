@@ -21,7 +21,7 @@ import sn.kafountine.gestionmunicipale.shared.text.Js;
 
 /** Journal d'encaissement de chaque agent, et clôture de sa caisse par jour ; SQL dans {@link CaisseRepository}. */
 @Service
-public class CaisseService {
+public class CaisseService implements CaisseOuverte {
   private static final Set<String> SUPERVISEURS = Set.of("ADMIN", "SUPER_ADMIN", "REGISSEUR", "SERVICE_FINANCES");
 
   private final CaisseRepository caisses;
@@ -52,6 +52,7 @@ public class CaisseService {
   }
 
   /** Refuse toute écriture d'argent sur une journée dont la caisse est déjà clôturée. */
+  @Override
   public void assertOuverte(String agentId, Instant quand) {
     if (agentId == null) return;
     LocalDate date = (quand == null ? Instant.now() : quand).atZone(ZoneOffset.UTC).toLocalDate();
@@ -123,14 +124,14 @@ public class CaisseService {
    */
   /** Cumul d'un agent pendant le calcul de l'activité. */
   private static final class Cumul {
-    final Object agentId;
-    final Object agent;
-    final Object role;
+    final String agentId;
+    final String agent;
+    final String role;
     final Map<String, Double> parModule = new LinkedHashMap<>();
     double total;
     long nombre;
 
-    Cumul(Object agentId, Object agent, Object role, List<String> modules) {
+    Cumul(String agentId, String agent, String role, List<String> modules) {
       this.agentId = agentId;
       this.agent = agent;
       this.role = role;

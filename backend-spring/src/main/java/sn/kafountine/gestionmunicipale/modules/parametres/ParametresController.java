@@ -15,6 +15,7 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.validation.Num;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/settings (parametres.routes.ts côté Node). */
@@ -38,7 +39,7 @@ public class ParametresController {
   private static ParametresService.TariffInput tariff(Input input, boolean create) {
     String categorie = create ? input.str("categorie").trimmed(1, 100, "Catégorie requise").required() : input.str("categorie").max(100).optional();
     String nom = create ? input.str("nom").trimmed(1, 120, "Nom requis").required() : input.str("nom").max(120).optional();
-    Input.Num montantField = input.num("montant").min(0, "Valeur positive ou nulle requise");
+    Num montantField = input.num("montant").min(0, "Valeur positive ou nulle requise");
     Double montant = create ? montantField.required() : montantField.optional();
     String unite = create ? input.str("unite").trimmed(1, 80, "Unité requise").required() : input.str("unite").max(80).optional();
     String description = input.str("description").max(255).optional();
@@ -78,7 +79,7 @@ public class ParametresController {
   private static ParametresService.PenaltyInput penalty(Input input, boolean create) {
     String type = create ? input.str("type").trimmed(1, 120, "Type requis").required() : input.str("type").max(120).optional();
     String description = input.str("description").max(255).optional();
-    Input.Num montantField = input.num("montant").min(0, "Valeur positive ou nulle requise");
+    Num montantField = input.num("montant").min(0, "Valeur positive ou nulle requise");
     Double montant = create ? montantField.required() : montantField.optional();
     String delai = create ? input.str("delai").trimmed(1, 120, "Délai requis").required() : input.str("delai").max(120).optional();
     Boolean actif = input.bool("actif").optional();

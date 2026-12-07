@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class CategoryLabels {
+  private static final Logger LOG = LoggerFactory.getLogger(CategoryLabels.class);
   private static final List<Map.Entry<String, List<String>>> CANONICAL = List.of(
       Map.entry("État civil", List.of("etat-civil")),
       Map.entry("Urbanisme", List.of("urbanisme", "urbanisme-habitat")),
@@ -59,8 +62,9 @@ public class CategoryLabels {
         labels.putIfAbsent(key(id), label);
         labels.putIfAbsent(key(nom), label);
       }
-    } catch (RuntimeException ignored) {
+    } catch (RuntimeException e) {
       // Catalogue indisponible : la nomenclature fixe suffit.
+      LOG.warn("Catalogue des taxes indisponible, libellés de la nomenclature fixe utilisés", e);
     }
     return categorie -> {
       String raw = categorie == null ? "" : categorie.strip();

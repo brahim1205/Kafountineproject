@@ -6,8 +6,8 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 public final class NotificationVues {
   private NotificationVues() {}
 
-  public record Notification(Object id, Object userId, Object type, Object titre, Object message, Double montant, Object contribuable, Object agent,
-      Object lu, String timestamp) {}
+  public record Notification(String id, String userId, String type, String titre, String message, Double montant, String contribuable, String agent,
+      Boolean lu, String timestamp) {}
 
   public record Annee(int annee, boolean estActive) {}
 

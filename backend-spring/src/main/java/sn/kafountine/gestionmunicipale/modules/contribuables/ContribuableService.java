@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.contribuables;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouVide;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -147,11 +148,8 @@ public class ContribuableService {
           + ". Désactivez plutôt sa fiche pour conserver l'historique.");
     }
     contribuables.supprimer(id);
-    String name = ("Suppression de la fiche " + nz(existing.prenom()) + " " + nz(existing.nom()) + (existing.nin() == null ? "" : " (" + existing.nin() + ")")).replaceAll("\\s+", " ");
+    String name = ("Suppression de la fiche " + ouVide(existing.prenom()) + " " + ouVide(existing.nom()) + (existing.nin() == null ? "" : " (" + existing.nin() + ")")).replaceAll("\\s+", " ");
     auditTrail.record(actor, "Suppression contribuable", "Contribuables", name, "warning");
   }
 
-  private static String nz(Object value) {
-    return value == null ? "" : value.toString();
-  }
 }

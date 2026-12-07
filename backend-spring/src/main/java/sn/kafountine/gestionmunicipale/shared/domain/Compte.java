@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.shared.domain;
 
+import sn.kafountine.gestionmunicipale.shared.text.Texte;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 import java.util.Map;
@@ -22,6 +23,6 @@ public record Compte(String id, String email, @JsonIgnore String motDePasse, Str
 
   /** Prénom et nom, séparés d'une espace. */
   public String nomAffiche() {
-    return (prenom + " " + nom).trim();
+    return Texte.nomComplet(prenom, nom);
   }
 }

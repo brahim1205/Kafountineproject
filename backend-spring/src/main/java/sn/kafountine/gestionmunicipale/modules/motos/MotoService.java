@@ -1,5 +1,8 @@
 package sn.kafountine.gestionmunicipale.modules.motos;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouNull;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouVide;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import java.time.Instant;
 import java.time.Year;
 import java.time.YearMonth;
@@ -12,7 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
@@ -48,10 +51,10 @@ public class MotoService {
   private final ContribuableLookup contribuables;
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
 
   public MotoService(MotoRepository motos, MotoPaiementService paiements, ContribuableLookup contribuables, AuditTrail auditTrail,
-      NumeroSequence numeros, CaisseService caisse) {
+      NumeroSequence numeros, CaisseOuverte caisse) {
     this.motos = motos;
     this.paiements = paiements;
     this.contribuables = contribuables;
@@ -60,30 +63,12 @@ public class MotoService {
     this.caisse = caisse;
   }
 
-  private static boolean truthy(String value) {
-    return value != null && !value.isEmpty();
-  }
-
-  private static String nz(Object value) {
-    return value == null ? "" : value.toString();
-  }
-
-  private static String emptyToNull(String value) {
-    return value == null || value.isEmpty() ? null : value;
-  }
-
-  private static Instant date(String value) {
-    Instant instant = Js.parseDate(value);
-    if (instant == null) throw new IllegalArgumentException("Invalid Date");
-    return instant;
-  }
-
   /** Propriétaire (obligatoire) et conducteur (facultatif), qui doivent exister. */
   private MotoFiche.Titulaires titulaires(String proprietaireId, String conducteurId) {
     ContribuableLookup.Resume proprietaire = contribuables.findById(proprietaireId);
-    ContribuableLookup.Resume conducteur = truthy(conducteurId) ? contribuables.findById(conducteurId) : null;
+    ContribuableLookup.Resume conducteur = rempli(conducteurId) ? contribuables.findById(conducteurId) : null;
     if (proprietaire == null) throw AppException.notFound("Propriétaire introuvable.");
-    if (truthy(conducteurId) && conducteur == null) throw AppException.notFound("Conducteur introuvable.");
+    if (rempli(conducteurId) && conducteur == null) throw AppException.notFound("Conducteur introuvable.");
     return MotoFiche.Titulaires.de(proprietaire, conducteur);
   }
 
@@ -97,8 +82,8 @@ public class MotoService {
         continue;
       }
       MotoFiche.Titulaires t = f.titulaires();
-      String haystack = String.join(" ", nz(f.matricule()), nz(f.marque()), nz(f.modele()), nz(f.permis()),
-          nz(t.proprietaireNom()), nz(t.proprietairePrenom()), nz(t.conducteurNom()), nz(t.conducteurPrenom())).toLowerCase(Locale.ROOT);
+      String haystack = String.join(" ", ouVide(f.matricule()), ouVide(f.marque()), ouVide(f.modele()), ouVide(f.permis()),
+          ouVide(t.proprietaireNom()), ouVide(t.proprietairePrenom()), ouVide(t.conducteurNom()), ouVide(t.conducteurPrenom())).toLowerCase(Locale.ROOT);
       if (haystack.contains(search)) filtered.add(f);
     }
     int count = limit != null && limit > 0 ? Math.min(limit, filtered.size()) : filtered.size();
@@ -160,13 +145,13 @@ public class MotoService {
 
   @Transactional
   public MotoVues.Moto create(Actor actor, MotoInput input) {
-    String matricule = nz(input.matricule()).strip().toUpperCase(Locale.ROOT);
-    String marque = nz(input.marque()).strip();
-    String modele = nz(input.modele()).strip();
+    String matricule = ouVide(input.matricule()).strip().toUpperCase(Locale.ROOT);
+    String marque = ouVide(input.marque()).strip();
+    String modele = ouVide(input.modele()).strip();
     int annee = input.annee() == null || input.annee() == 0 ? Year.now().getValue() : input.annee();
-    String proprietaireId = nz(input.proprietaireId()).strip();
-    String conducteurId = truthy(input.conducteurId()) ? input.conducteurId().strip() : proprietaireId;
-    String permis = truthy(input.permis()) ? input.permis().strip() : null;
+    String proprietaireId = ouVide(input.proprietaireId()).strip();
+    String conducteurId = rempli(input.conducteurId()) ? input.conducteurId().strip() : proprietaireId;
+    String permis = rempli(input.permis()) ? input.permis().strip() : null;
     if (matricule.isEmpty() || marque.isEmpty() || modele.isEmpty() || proprietaireId.isEmpty()) {
       throw AppException.validation("La moto doit avoir un matricule, une marque, un modèle et un propriétaire.");
     }
@@ -177,8 +162,8 @@ public class MotoService {
     Common.assertOpenYear(motoYear);
     caisse.assertOuverte(actor.userId(), Instant.now());
     MotoFiche fiche = motos.inserer(Db.uuid(), new MotoRepository.Fiche(matricule, marque, modele, annee,
-        truthy(input.couleur()) ? input.couleur().strip() : null, proprietaireId, conducteurId.isEmpty() ? null : conducteurId, permis,
-        truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : "ACTIVE", truthy(input.photo()) ? input.photo() : null,
+        rempli(input.couleur()) ? input.couleur().strip() : null, proprietaireId, conducteurId.isEmpty() ? null : conducteurId, permis,
+        rempli(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : "ACTIVE", rempli(input.photo()) ? input.photo() : null,
         false, MotoReglement.PENALITE_RETARD, MotoReglement.limiteApres(Instant.now()), null, motoYear)).avecTitulaires(personnes);
     auditTrail.record(actor, "Enregistrement moto", "Motos", "Moto " + fiche.matricule() + " enregistrée");
     // Le droit d'adhésion est encaissé à l'enregistrement, avec son propre reçu.
@@ -211,10 +196,10 @@ public class MotoService {
   }
 
   private void tracerChangement(Actor actor, String motoId, String role, String ancienId, String nouveauId, String motif) {
-    if (Objects.equals(emptyToNull(ancienId), emptyToNull(nouveauId))) return;
+    if (Objects.equals(ouNull(ancienId), ouNull(nouveauId))) return;
     motos.tracerChangement(new MotoRepository.Changement(motoId, role,
-        emptyToNull(ancienId), truthy(ancienId) ? nomComplet(contribuables.findById(ancienId)) : null,
-        emptyToNull(nouveauId), truthy(nouveauId) ? nomComplet(contribuables.findById(nouveauId)) : null,
+        ouNull(ancienId), rempli(ancienId) ? nomComplet(contribuables.findById(ancienId)) : null,
+        ouNull(nouveauId), rempli(nouveauId) ? nomComplet(contribuables.findById(nouveauId)) : null,
         motif == null || motif.isBlank() ? null : motif.strip(), actor.userId(), auditTrail.displayName(actor.userId())));
   }
 
@@ -224,29 +209,29 @@ public class MotoService {
     // Échéance et pénalité font la dette : seul un responsable peut les corriger.
     boolean touche = input.enRetard() != null || input.montantPenalite() != null || input.prochainPaiement() != null || input.dernierPaiement() != null;
     if (touche && "AGENT".equalsIgnoreCase(actor.role())) throw AppException.forbidden("Permissions insuffisantes pour cette action");
-    String nextMatricule = truthy(input.matricule()) ? input.matricule().strip().toUpperCase(Locale.ROOT) : existing.matricule();
+    String nextMatricule = rempli(input.matricule()) ? input.matricule().strip().toUpperCase(Locale.ROOT) : existing.matricule();
     if (!nextMatricule.equals(existing.matricule())) {
       String duplicate = motos.idParMatricule(nextMatricule);
       if (duplicate != null && !duplicate.equals(existing.id())) throw AppException.conflict("Ce matricule existe déjà.");
     }
-    String nextPermis = !input.permisProvided() ? existing.permis() : emptyToNull(nz(input.permis()).strip());
+    String nextPermis = !input.permisProvided() ? existing.permis() : ouNull(ouVide(input.permis()).strip());
     if (nextPermis != null && !nextPermis.equals(existing.permis())) {
       String duplicate = motos.idParPermis(nextPermis);
       if (duplicate != null && !duplicate.equals(existing.id())) throw AppException.conflict("Ce permis existe déjà.");
     }
     String nextProprietaireId = input.proprietaireId() == null ? existing.proprietaireId() : input.proprietaireId().strip();
-    String nextConducteurId = !input.conducteurProvided() ? existing.conducteurId() : emptyToNull(nz(input.conducteurId()).strip());
+    String nextConducteurId = !input.conducteurProvided() ? existing.conducteurId() : ouNull(ouVide(input.conducteurId()).strip());
     MotoFiche.Titulaires personnes = titulaires(nextProprietaireId, nextConducteurId);
-    Instant prochain = input.prochainPaiement() == null ? existing.prochainPaiement() : date(input.prochainPaiement());
-    Instant dernier = input.dernierPaiement() == null ? existing.dernierPaiement() : date(input.dernierPaiement());
+    Instant prochain = input.prochainPaiement() == null ? existing.prochainPaiement() : Js.dateExigee(input.prochainPaiement());
+    Instant dernier = input.dernierPaiement() == null ? existing.dernierPaiement() : Js.dateExigee(input.dernierPaiement());
     MotoFiche fiche = motos.modifier(motoId, new MotoRepository.Fiche(nextMatricule,
-        truthy(input.marque()) ? input.marque().strip() : existing.marque(),
-        truthy(input.modele()) ? input.modele().strip() : existing.modele(),
+        rempli(input.marque()) ? input.marque().strip() : existing.marque(),
+        rempli(input.modele()) ? input.modele().strip() : existing.modele(),
         input.annee() == null ? existing.annee() : input.annee(),
-        !input.couleurProvided() ? existing.couleur() : emptyToNull(nz(input.couleur()).strip()),
+        !input.couleurProvided() ? existing.couleur() : ouNull(ouVide(input.couleur()).strip()),
         nextProprietaireId, nextConducteurId, nextPermis,
-        truthy(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existing.statut(),
-        !input.photoProvided() ? existing.photo() : emptyToNull(nz(input.photo())),
+        rempli(input.statut()) ? input.statut().strip().toUpperCase(Locale.ROOT) : existing.statut(),
+        !input.photoProvided() ? existing.photo() : ouNull(ouVide(input.photo())),
         input.enRetard() == null ? existing.enRetard() : input.enRetard(),
         input.montantPenalite() == null ? existing.montantPenalite() : input.montantPenalite(),
         prochain, dernier, input.year() == null ? existing.year() : input.year())).avecTitulaires(personnes);

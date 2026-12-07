@@ -1,0 +1,220 @@
+package sn.kafountine.gestionmunicipale.shared.validation;
+
+import static sn.kafountine.gestionmunicipale.shared.validation.Input.EMAIL;
+import static sn.kafountine.gestionmunicipale.shared.validation.Input.UUID;
+import static sn.kafountine.gestionmunicipale.shared.validation.Input.received;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/**
+ * Chaîne Zod (z.string().trim() puis contrôles). Les contrôles sont évalués à la fin, tous ensemble
+ * comme Zod v4 (un « x » donne à la fois l'erreur de longueur et celle de format) ; une erreur de
+ * type arrête l'évaluation. Terminaisons :
+ * <ul>
+ *   <li>{@link #required()} : champ obligatoire (z.string()…) ;</li>
+ *   <li>{@link #optional()} : optionalTrimmedString (union, « » conservé, null refusé « Entrée invalide ») ;</li>
+ *   <li>{@link #optionalPlain()} : trimmedString(…).optional() (erreur de type détaillée) ;</li>
+ *   <li>{@link #optionalOrEmpty()} : union avec z.literal('') transformé en absent.</li>
+ * </ul>
+ */
+public final class Str {
+  private interface Rule {
+    String test(String value);
+  }
+
+  private final Input input;
+  private final String key;
+  private final JsonNode raw;
+  private final List<Rule> rules = new ArrayList<>();
+  /** Contrôles de longueur, que Zod applique aussi à un tableau reçu à la place d'une chaîne. */
+  private final List<java.util.function.IntFunction<String>> lengthRules = new ArrayList<>();
+  private boolean nullable;
+  private boolean lower;
+  private boolean upper;
+  private boolean trim = true;
+  private String[] allowed;
+  private boolean nullValue;
+  private boolean present;
+
+  Str(Input input, String key) {
+    this.input = input;
+    this.key = key;
+    this.raw = input.raw(key);
+    present = raw != null;
+    nullValue = raw != null && raw.isNull();
+  }
+
+  /** Accepte null (z.string().nullable()). */
+  public Str nullable() {
+    nullable = true;
+    return this;
+  }
+
+  /** null explicitement reçu. */
+  public boolean isNull() {
+    return nullValue;
+  }
+
+  /** Pas de .trim() dans le schéma. */
+  public Str noTrim() {
+    trim = false;
+    return this;
+  }
+
+  public Str min(int min, String message) {
+    java.util.function.IntFunction<String> rule = n -> n < min ? (message != null ? message : "Trop petit : chaîne de caractères doit avoir >=" + min + " caractères") : null;
+    lengthRules.add(rule);
+    rules.add(v -> rule.apply(v.length()));
+    return this;
+  }
+
+  public Str min(int min) {
+    return min(min, null);
+  }
+
+  public Str max(int max, String message) {
+    java.util.function.IntFunction<String> rule = n -> n > max ? (message != null ? message : "Trop grand : chaîne de caractères doit avoir <=" + max + " caractères") : null;
+    lengthRules.add(rule);
+    rules.add(v -> rule.apply(v.length()));
+    return this;
+  }
+
+  public Str max(int max) {
+    return max(max, null);
+  }
+
+  /** trimmedString(min, max, message) de sanitizers.ts. */
+  public Str trimmed(int min, int max, String message) {
+    return min(min, message).max(max, message + " (max " + max + ")");
+  }
+
+  public Str email(String message) {
+    rules.add(v -> EMAIL.matcher(v).matches() ? null : (message != null ? message : "adresse e-mail invalide"));
+    return this;
+  }
+
+  public Str uuid(String message) {
+    rules.add(v -> UUID.matcher(v).matches() ? null : (message != null ? message : "UUID invalide"));
+    return this;
+  }
+
+  public Str pattern(String regex, String message) {
+    Pattern compiled = Pattern.compile(regex);
+    rules.add(v -> compiled.matcher(v).find() ? null : (message != null ? message : "Chaîne de caractères invalide : doit correspondre au motif /" + regex + "/"));
+    return this;
+  }
+
+  /** .refine(prédicat, message) : évalué après les autres contrôles, comme Zod. */
+  public Str refine(java.util.function.Predicate<String> ok, String message) {
+    rules.add(v -> ok.test(v) ? null : message);
+    return this;
+  }
+
+  /** z.enum([...]) : toute autre valeur, même absente ou d'un autre type, donne « Option invalide ». */
+  public Str oneOf(String... values) {
+    allowed = values;
+    return this;
+  }
+
+  public Str lower() {
+    lower = true;
+    return this;
+  }
+
+  public Str upper() {
+    upper = true;
+    return this;
+  }
+
+  private String enumMessage() {
+    return "Option invalide : une valeur parmi " + String.join("|", Arrays.stream(allowed).map(a -> "\"" + a + "\"").toList()) + " attendue";
+  }
+
+  private String transform(String value) {
+    if (lower) value = value.toLowerCase(Locale.ROOT);
+    if (upper) value = value.toUpperCase(Locale.ROOT);
+    return value;
+  }
+
+  /** Évalue la valeur présente ; null si une erreur a été enregistrée. */
+  private String evaluate(boolean union) {
+    if (allowed != null) {
+      if (raw != null && raw.isTextual() && Arrays.asList(allowed).contains(raw.asText())) return raw.asText();
+      input.abortingIssue(key, enumMessage());
+      return null;
+    }
+    if (!raw.isTextual()) {
+      input.abortingIssue(key, union ? "Entrée invalide" : "Entrée invalide : chaîne de caractères attendu, " + received(raw) + " reçu");
+      if (!union && raw.isArray()) {
+        for (var rule : lengthRules) {
+          String message = rule.apply(raw.size());
+          if (message != null) input.issue(key, message);
+        }
+      }
+      return null;
+    }
+    String value = trim ? raw.asText().strip() : raw.asText();
+    boolean ok = true;
+    for (Rule rule : rules) {
+      String message = rule.test(value);
+      if (message != null) {
+        input.issue(key, message);
+        ok = false;
+      }
+    }
+    return ok ? transform(value) : null;
+  }
+
+  public String required() {
+    if (nullValue && nullable) return null;
+    if (!present && allowed == null) {
+      input.abortingIssue(key, "Entrée invalide : chaîne de caractères attendu, indéfini reçu");
+      return null;
+    }
+    if (!present) {
+      input.abortingIssue(key, enumMessage());
+      return null;
+    }
+    return evaluate(false);
+  }
+
+  /** optionalTrimmedString (ou z.enum(...).optional()) : absent donne null, « » reste « ». */
+  public String optional() {
+    if (!present) return null;
+    if (nullValue && nullable) return null;
+    return evaluate(allowed == null);
+  }
+
+  /** trimmedString(...).optional() / z.string().optional() : erreurs de type détaillées. */
+  public String optionalPlain() {
+    if (!present) return null;
+    if (nullValue && nullable) return null;
+    return evaluate(false);
+  }
+
+  /** z.union([chaîne contrôlée, z.literal('').transform(() => undefined)]).optional(). */
+  public String optionalOrEmpty() {
+    if (!present) return null;
+    if (raw.isTextual() && raw.asText().isEmpty()) return null;
+    if (!raw.isTextual()) {
+      input.abortingIssue(key, "Entrée invalide");
+      return null;
+    }
+    return evaluate(false);
+  }
+
+  /** Champ présent (même vide ou invalide). */
+  public boolean present() {
+    return present;
+  }
+
+  /** Champ présent, chaîne non vide. */
+  public boolean provided() {
+    return present && raw.isTextual() && !raw.asText().strip().isEmpty();
+  }
+}

@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.transactions;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
 import java.io.IOException;
 import java.io.Writer;
 import java.text.Collator;
@@ -20,7 +21,7 @@ import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
@@ -35,7 +36,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Input;
 
 /** Règles métier des tickets de recettes ; l'accès SQL est dans {@link TransactionRepository}. */
 @Service
-public class TransactionService {
+public class TransactionService implements EnregistrementTicket {
   private static final Pattern CSV_SPECIAL = Pattern.compile("[\",\r\n]");
   private static final List<String> HEADER = List.of("Numéro", "Date", "Heure", "Catégorie", "Service", "Contribuable", "NIN", "Agent", "Montant", "Statut", "Mode de paiement");
   private static final int TAILLE_LOT_EXPORT = 2000;
@@ -45,10 +46,10 @@ public class TransactionService {
   private final CategoryLabels labels;
   private final NumeroSequence numeros;
   private final AuditTrail auditTrail;
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
 
   public TransactionService(TransactionRepository tickets, TaxCatalog catalog, CategoryLabels labels, NumeroSequence numeros, AuditTrail auditTrail,
-      CaisseService caisse) {
+      CaisseOuverte caisse) {
     this.tickets = tickets;
     this.catalog = catalog;
     this.labels = labels;
@@ -172,10 +173,6 @@ public class TransactionService {
     return sb.append("\r\n").toString();
   }
 
-  private static String person(Object prenom, Object nom) {
-    return ((prenom == null ? "" : prenom) + " " + (nom == null ? "" : nom)).strip();
-  }
-
   /** Export par lots de 2 000 (curseur createdAt, id), écrit au fil de l'eau. */
   public void export(TransactionCriteria input, Writer out) throws IOException {
     UnaryOperator<String> label = labels.labeler();
@@ -190,8 +187,8 @@ public class TransactionService {
       for (TransactionRepository.LigneExport row : batch) {
         String iso = JacksonConfig.iso(row.date());
         chunk.append(line(List.of(row.numero(), iso.substring(0, 10), iso.substring(11, 16), label.apply(row.categorie()), row.service(),
-            person(row.contribuablePrenom(), row.contribuableNom()), row.contribuableNin() == null ? "" : row.contribuableNin(),
-            person(row.agentPrenom(), row.agentNom()), row.montant(), row.statut(), row.modePaiement())));
+            nomComplet(row.contribuablePrenom(), row.contribuableNom()), row.contribuableNin() == null ? "" : row.contribuableNin(),
+            nomComplet(row.agentPrenom(), row.agentNom()), row.montant(), row.statut(), row.modePaiement())));
       }
       out.write(chunk.toString());
       out.flush();
@@ -208,9 +205,6 @@ public class TransactionService {
   private TransactionVues.Ticket ticketEcrit(String id) {
     return TransactionVues.ticketEcrit(tickets.ligne(id));
   }
-
-  public record CreateInput(String contribuableId, String agentId, String categorie, String type, String service, Integer quantite,
-      Double montant, String modePaiement, String statut, String date) {}
 
   private static String firstNonEmpty(String... values) {
     for (String value : values) {
@@ -240,11 +234,12 @@ public class TransactionService {
    * Montant d'une ligne du catalogue : tarif × quantité, ou, pour un droit en pourcentage (15 % des recettes
    * d'une manifestation à entrée payante, arrêté du 8 mai 2024), taux × recettes déclarées, arrondi au franc.
    */
-  static double montantDuService(double tarif, int quantite, Object calcul) {
+  static double montantDuService(double tarif, int quantite, String calcul) {
     if ("pourcentage".equals(calcul)) return Math.round(tarif * quantite / 100.0);
     return tarif * quantite;
   }
 
+  @Override
   @Transactional
   public TransactionVues.Ticket create(Actor actor, CreateInput input) {
     int year = Year.now().getValue();

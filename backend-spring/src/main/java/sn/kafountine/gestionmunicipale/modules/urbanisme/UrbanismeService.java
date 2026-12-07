@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -48,10 +48,10 @@ public class UrbanismeService {
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
 
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
 
   public UrbanismeService(UrbanismeRepository dossiers, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros,
-      CaisseService caisse) {
+      CaisseOuverte caisse) {
     this.caisse = caisse;
     this.dossiers = dossiers;
     this.contribuables = contribuables;
@@ -90,10 +90,6 @@ public class UrbanismeService {
     return type.unite().equals("m²") ? type.tarif() * Math.max(1, surface == null || surface == 0 ? 1 : surface) : type.tarif();
   }
 
-  private static boolean superAdmin(Actor actor) {
-    return actor != null && "SUPER_ADMIN".equalsIgnoreCase(actor.role());
-  }
-
   /** Valider ou rejeter un dossier : régisseur ou super administrateur. */
   private static boolean peutTrancher(Actor actor) {
     return actor != null && ("SUPER_ADMIN".equalsIgnoreCase(actor.role()) || "REGISSEUR".equalsIgnoreCase(actor.role()));
@@ -122,7 +118,7 @@ public class UrbanismeService {
     if (surface != null && surface < 0) throw AppException.validation("La surface du dossier d'urbanisme est invalide.");
     double tarifOfficiel = montantOfficiel(urbanismeType, surface);
     // Le montant suit le tarif officiel : seul le super administrateur peut en saisir un autre (reprise, correction).
-    double montant = input.montant() != null && superAdmin(actor) ? input.montant() : tarifOfficiel;
+    double montant = input.montant() != null && (actor != null && actor.estSuperAdmin()) ? input.montant() : tarifOfficiel;
     if (montant < 0) throw AppException.validation("Le montant du dossier d'urbanisme est invalide.");
     int year = Year.now().getValue();
     String role = actor.role() == null ? "" : actor.role().strip().toUpperCase(Locale.ROOT);
@@ -164,7 +160,7 @@ public class UrbanismeService {
     if (!peutTrancher(actor) && !"EN_ATTENTE".equals(existing.statut())) {
       throw AppException.forbidden("Ce dossier a déjà été tranché : seul le régisseur peut le modifier.");
     }
-    if (!superAdmin(actor) && (input.montant() != null || input.type() != null || input.surface() != null)) {
+    if (!(actor != null && actor.estSuperAdmin()) && (input.montant() != null || input.type() != null || input.surface() != null)) {
       // Hors super administrateur, le montant est recalculé au tarif officiel du type et de la surface.
       Type typeFinal = resolveType(input.type() != null && !input.type().isEmpty() ? input.type() : existing.type());
       montant = montantOfficiel(typeFinal, surface);

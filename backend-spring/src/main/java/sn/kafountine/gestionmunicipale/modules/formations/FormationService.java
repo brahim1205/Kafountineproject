@@ -1,5 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.formations;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouVide;
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import java.time.Instant;
 import java.time.Year;
 import java.time.ZoneId;
@@ -28,12 +30,9 @@ public class FormationService {
     this.auditTrail = auditTrail;
   }
 
-  private static boolean truthy(String value) {
-    return value != null && !value.isEmpty();
-  }
-
+  /** Texte saisi sans espaces autour, "" s'il est absent. */
   private static String nz(String value) {
-    return value == null ? "" : value.strip();
+    return ouVide(value).strip();
   }
 
   static String normalizeStatus(String status) {
@@ -64,7 +63,7 @@ public class FormationService {
     double budget = input.budget() == null ? 0 : input.budget();
     Instant dateDebut = Js.parseDate(input.dateDebut());
     Instant dateFin = Js.parseDate(input.dateFin());
-    String statut = normalizeStatus(truthy(input.statut()) ? input.statut() : "PLANIFIEE");
+    String statut = normalizeStatus(rempli(input.statut()) ? input.statut() : "PLANIFIEE");
     if (nom.isEmpty() || domaine.isEmpty() || duree.isEmpty() || responsable.isEmpty() || dateDebut == null || dateFin == null) {
       throw AppException.validation("Les informations de formation sont incomplètes.");
     }
@@ -75,25 +74,19 @@ public class FormationService {
     return FormationVues.formation(created);
   }
 
-  private static Instant date(String value) {
-    Instant instant = Js.parseDate(value);
-    if (instant == null) throw new IllegalArgumentException("Invalid Date");
-    return instant;
-  }
-
   @Transactional
   public FormationVues.Formation updateFormation(Actor actor, String id, FormationInput input) {
     FormationRepository.Formation existing = findProgram(id);
     if (existing == null) throw AppException.notFound("Formation introuvable.");
     FormationRepository.Formation updated = formations.modifierFormation(id, new FormationRepository.Programme(
-        truthy(input.nom()) ? input.nom().strip() : existing.nom(),
-        truthy(input.domaine()) ? input.domaine().strip() : existing.domaine(),
-        truthy(input.duree()) ? input.duree().strip() : existing.duree(),
-        truthy(input.responsable()) ? input.responsable().strip() : existing.responsable(),
+        rempli(input.nom()) ? input.nom().strip() : existing.nom(),
+        rempli(input.domaine()) ? input.domaine().strip() : existing.domaine(),
+        rempli(input.duree()) ? input.duree().strip() : existing.duree(),
+        rempli(input.responsable()) ? input.responsable().strip() : existing.responsable(),
         input.budget() == null ? existing.budget() : input.budget(),
-        truthy(input.dateDebut()) ? date(input.dateDebut()) : existing.dateDebut(),
-        truthy(input.dateFin()) ? date(input.dateFin()) : existing.dateFin(),
-        truthy(input.statut()) ? normalizeStatus(input.statut()) : existing.statut(),
+        rempli(input.dateDebut()) ? Js.dateExigee(input.dateDebut()) : existing.dateDebut(),
+        rempli(input.dateFin()) ? Js.dateExigee(input.dateFin()) : existing.dateFin(),
+        rempli(input.statut()) ? normalizeStatus(input.statut()) : existing.statut(),
         input.year() != null && input.year() != 0 ? input.year() : existing.year()));
     auditTrail.record(actor, "Mise à jour formation", "Formations", "Formation " + updated.nom() + " mise à jour");
     return FormationVues.formation(updated);
@@ -160,12 +153,12 @@ public class FormationService {
   public FormationVues.Jeune createJeune(Actor actor, YouthInput input) {
     String cni = nz(input.cni());
     String telephone = nz(input.telephone());
-    if (!truthy(input.nom()) || !truthy(input.prenom()) || cni.isEmpty() || telephone.isEmpty()) throw AppException.validation("Les informations du jeune sont incomplètes.");
+    if (!rempli(input.nom()) || !rempli(input.prenom()) || cni.isEmpty() || telephone.isEmpty()) throw AppException.validation("Les informations du jeune sont incomplètes.");
     if (formations.jeuneExiste(cni, telephone)) {
       throw AppException.conflict("Un jeune avec ce CNI ou ce téléphone existe déjà.");
     }
     FormationRepository.Jeune created = formations.insererJeune(Db.uuid(), new FormationRepository.Profil(input.nom().strip(), input.prenom().strip(),
-        cni, telephone, nz(input.adresse()), nz(input.niveauEtude()), nz(input.sexe()), date(input.dateNaiss()), truthy(input.photo()) ? input.photo() : null,
+        cni, telephone, nz(input.adresse()), nz(input.niveauEtude()), nz(input.sexe()), Js.dateExigee(input.dateNaiss()), rempli(input.photo()) ? input.photo() : null,
         input.year() != null && input.year() != 0 ? input.year() : Year.now().getValue()));
     auditTrail.record(actor, "Création profil jeune", "Formations", "Jeune " + created.prenom() + " " + created.nom() + " créé");
     return FormationVues.jeune(created);

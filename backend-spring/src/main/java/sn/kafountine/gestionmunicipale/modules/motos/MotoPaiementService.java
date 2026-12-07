@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import sn.kafountine.gestionmunicipale.modules.caisse.CaisseService;
+import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
@@ -26,9 +26,9 @@ public class MotoPaiementService {
   private final MotoRepository motos;
   private final AuditTrail auditTrail;
   private final NumeroSequence numeros;
-  private final CaisseService caisse;
+  private final CaisseOuverte caisse;
 
-  public MotoPaiementService(MotoRepository motos, AuditTrail auditTrail, NumeroSequence numeros, CaisseService caisse) {
+  public MotoPaiementService(MotoRepository motos, AuditTrail auditTrail, NumeroSequence numeros, CaisseOuverte caisse) {
     this.motos = motos;
     this.auditTrail = auditTrail;
     this.numeros = numeros;

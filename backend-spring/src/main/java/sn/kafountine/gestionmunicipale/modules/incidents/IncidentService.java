@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
+import sn.kafountine.gestionmunicipale.shared.errors.JournalIncidents;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /**
@@ -22,7 +23,7 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Db;
  * super admin (nouveau, en cours, traité). Un incident traité qui se reproduit redevient nouveau.
  */
 @Service
-public class IncidentService {
+public class IncidentService implements JournalIncidents {
   private static final Logger LOG = LoggerFactory.getLogger(IncidentService.class);
   public static final Set<String> SOURCES = Set.of("serveur", "navigateur");
   public static final Set<String> STATUTS = Set.of("nouveau", "en_cours", "traite");
@@ -61,6 +62,7 @@ public class IncidentService {
    * Enregistre une occurrence. Ne lève jamais d'exception : un incident non enregistré (base
    * indisponible, par exemple) ne doit pas masquer l'erreur d'origine, qui reste dans les logs.
    */
+  @Override
   public void enregistrer(String source, String lieu, String message, String requestId, String userId, String role) {
     try {
       String lieuBorne = borne(lieu == null || lieu.isBlank() ? "?" : lieu, 500);

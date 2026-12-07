@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.recouvrement;
 
+import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +16,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
 /** Ce que doivent les contribuables, et la situation complète de chacun. */
 @Service
-public class RecouvrementService {
+public class RecouvrementService implements SuiviImpayes {
   private static final Set<String> VOIT_ETAT_CIVIL = Set.of("SUPER_ADMIN", "ETAT_CIVIL");
   private final RecouvrementRepository recouvrement;
 
@@ -24,7 +25,7 @@ public class RecouvrementService {
   }
 
   private static String nom(String prenom, String nom) {
-    String complet = ((prenom == null ? "" : prenom) + " " + (nom == null ? "" : nom)).strip();
+    String complet = nomComplet(prenom, nom);
     return complet.isEmpty() ? "Non attribuée" : complet;
   }
 
@@ -45,6 +46,7 @@ public class RecouvrementService {
     return lignes;
   }
 
+  @Override
   public RecouvrementVues.Impayes impayes(int limit) {
     List<RecouvrementVues.Impaye> lignes = lignes(null, limit);
     double motos = 0;

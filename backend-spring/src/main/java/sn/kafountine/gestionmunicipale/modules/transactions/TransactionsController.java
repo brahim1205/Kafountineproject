@@ -119,7 +119,7 @@ public class TransactionsController {
     if ("QUAI_PECHE".equalsIgnoreCase(RequestContext.user().role()) && !droitQuai(categorie, serviceName)) {
       throw AppException.forbidden("Le quai de pêche n'enregistre que ses droits : pêcheurs saisonniers, moto chargeant du poisson, poissonnerie.");
     }
-    return Api.created(service.create(RequestContext.actor(), new TransactionService.CreateInput(contribuableId, RequestContext.user().userId(),
+    return Api.created(service.create(RequestContext.actor(), new EnregistrementTicket.CreateInput(contribuableId, RequestContext.user().userId(),
         categorie, type, serviceName, quantite, montant, mode == null ? "ESPECE" : mode, statut == null ? "PAYE" : statut, date)));
   }
 

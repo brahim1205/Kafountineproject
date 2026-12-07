@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-import sn.kafountine.gestionmunicipale.modules.incidents.IncidentService;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
@@ -22,9 +21,9 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 @RestControllerAdvice
 public class ErrorHandling {
   private static final ObjectMapper JSON = new ObjectMapper();
-  private final IncidentService incidents;
+  private final JournalIncidents incidents;
 
-  public ErrorHandling(IncidentService incidents) {
+  public ErrorHandling(JournalIncidents incidents) {
     this.incidents = incidents;
   }
 

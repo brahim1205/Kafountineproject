@@ -7,8 +7,8 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 public final class IncidentVues {
   private IncidentVues() {}
 
-  public record Incident(Object id, Object source, Object lieu, Object message, Object requestId, Object userName, Object role, Object statut,
-      Object note, Object traitePar, long occurrences, String premiereFois, String derniereFois, String traiteLe) {}
+  public record Incident(String id, String source, String lieu, String message, String requestId, String userName, String role, String statut,
+      String note, String traitePar, long occurrences, String premiereFois, String derniereFois, String traiteLe) {}
 
   public record Statistiques(long nouveau, long enCours, long traite, long occurrences24h) {}
 

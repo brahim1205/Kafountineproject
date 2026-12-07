@@ -4,5 +4,5 @@ package sn.kafountine.gestionmunicipale.modules.verification;
 public final class VerificationVues {
   private VerificationVues() {}
 
-  public record Recu(Object numero, Object service, String objet, double montant, String date, Object etat) {}
+  public record Recu(String numero, String service, String objet, double montant, String date, String etat) {}
 }

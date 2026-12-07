@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import sn.kafountine.gestionmunicipale.modules.auth.SessionStore;
+import sn.kafountine.gestionmunicipale.modules.auth.RevocationSessions;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
@@ -24,9 +24,9 @@ public class UtilisateurService {
 
   private final UtilisateurRepository comptes;
   private final AuditTrail auditTrail;
-  private final SessionStore sessions;
+  private final RevocationSessions sessions;
 
-  public UtilisateurService(UtilisateurRepository comptes, AuditTrail auditTrail, SessionStore sessions) {
+  public UtilisateurService(UtilisateurRepository comptes, AuditTrail auditTrail, RevocationSessions sessions) {
     this.sessions = sessions;
     this.comptes = comptes;
     this.auditTrail = auditTrail;

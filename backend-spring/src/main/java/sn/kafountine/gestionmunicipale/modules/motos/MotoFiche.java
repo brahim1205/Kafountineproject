@@ -40,15 +40,11 @@ public record MotoFiche(String id, String matricule, String marque, String model
   /** Fiche lue dans une ligne de "MotoRegistration" (et ses jointures) ; null si la ligne est absente. */
   public static MotoFiche depuis(Map<String, Object> row) {
     if (row == null) return null;
-    return new MotoFiche(Db.str(row, "id"), Db.str(row, "matricule"), Db.str(row, "marque"), Db.str(row, "modele"), entier(row.get("annee")),
+    return new MotoFiche(Db.str(row, "id"), Db.str(row, "matricule"), Db.str(row, "marque"), Db.str(row, "modele"), Db.entier(row, "annee"),
         Db.str(row, "couleur"), Db.str(row, "proprietaireId"), Db.str(row, "conducteurId"), Db.str(row, "permis"), Db.str(row, "statut"),
         Db.str(row, "photo"), Boolean.TRUE.equals(row.get("enRetard")), row.get("montantPenalite") == null ? null : Db.num(row, "montantPenalite"),
         Db.date(row, "prochainPaiement"), Db.date(row, "dernierPaiement"),
-        entier(row.get("year")), Titulaires.depuis(row));
-  }
-
-  static Integer entier(Object value) {
-    return value instanceof Number n ? n.intValue() : null;
+        Db.entier(row, "year"), Titulaires.depuis(row));
   }
 
   public MotoFiche avecTitulaires(Titulaires t) {

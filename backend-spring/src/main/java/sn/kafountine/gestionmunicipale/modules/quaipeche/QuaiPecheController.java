@@ -21,6 +21,8 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.validation.Num;
+import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/quai-peche (quai-peche.routes.ts côté Node). */
@@ -144,7 +146,7 @@ public class QuaiPecheController {
 
     /** trimmedString requis à la création, optionnel (.partial()) en mise à jour. */
     Fields required(String key, int min, int max, String message, boolean partialAllowed) {
-      Input.Str str = input.str(key).trimmed(min, max, message);
+      Str str = input.str(key).trimmed(min, max, message);
       put(key, create || !partialAllowed ? str.required() : str.optionalPlain());
       return this;
     }
@@ -156,12 +158,12 @@ public class QuaiPecheController {
     }
 
     Fields uuid(String key, boolean required) {
-      Input.Str str = input.str(key).noTrim().uuid("Identifiant invalide");
+      Str str = input.str(key).noTrim().uuid("Identifiant invalide");
       put(key, required ? str.required() : str.optionalPlain());
       return this;
     }
 
-    Fields number(String key, Input.Num num, boolean required) {
+    Fields number(String key, Num num, boolean required) {
       put(key, required ? num.required() : num.optional());
       return this;
     }

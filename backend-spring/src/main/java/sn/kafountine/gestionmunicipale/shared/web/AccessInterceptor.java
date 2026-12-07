@@ -13,8 +13,6 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import sn.kafountine.gestionmunicipale.modules.auth.AuthService;
-import sn.kafountine.gestionmunicipale.modules.auth.SessionStore;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Cookies;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
@@ -22,6 +20,7 @@ import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
+import sn.kafountine.gestionmunicipale.shared.security.SessionsRevoquees;
 
 /**
  * Contrôles d'accès par route, dans l'ordre des routes Node : authenticate (dont la règle de consultation
@@ -41,9 +40,9 @@ public class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
 
   private final JwtTokenService tokens;
   private final RateLimiter rateLimiter;
-  private final SessionStore sessions;
+  private final SessionsRevoquees sessions;
 
-  public AccessInterceptor(JwtTokenService tokens, RateLimiter rateLimiter, SessionStore sessions) {
+  public AccessInterceptor(JwtTokenService tokens, RateLimiter rateLimiter, SessionsRevoquees sessions) {
     this.sessions = sessions;
     this.tokens = tokens;
     this.rateLimiter = rateLimiter;
@@ -72,8 +71,7 @@ public class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
     String token = Cookies.accessToken(request);
     if (token == null) throw AppException.unauthorized("Token requis");
     Map<String, Object> payload = tokens.verifyAccessToken(token);
-    String sessionId = payload.get("sessionId") == null ? null : payload.get("sessionId").toString();
-    if (AuthService.tokenGeneration(payload) < sessions.generation(String.valueOf(payload.get("userId"))) || sessions.isLoggedOut(sessionId)) {
+    if (sessions.estRevoquee(payload)) {
       throw AppException.unauthorized("Session expirée");
     }
     String role = payload.get("role") == null ? null : payload.get("role").toString();

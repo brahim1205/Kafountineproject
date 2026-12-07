@@ -3,7 +3,7 @@ package sn.kafountine.gestionmunicipale.modules.quaipeche;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
-import sn.kafountine.gestionmunicipale.modules.transactions.TransactionService;
+import sn.kafountine.gestionmunicipale.modules.transactions.EnregistrementTicket;
 import sn.kafountine.gestionmunicipale.modules.transactions.TransactionVues;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
@@ -18,10 +18,10 @@ public class TaxePassageService {
 
   private final QuaiPecheRepository quai;
   private final TaxCatalog catalog;
-  private final TransactionService transactions;
+  private final EnregistrementTicket transactions;
   private final AuditTrail auditTrail;
 
-  public TaxePassageService(QuaiPecheRepository quai, TaxCatalog catalog, TransactionService transactions, AuditTrail auditTrail) {
+  public TaxePassageService(QuaiPecheRepository quai, TaxCatalog catalog, EnregistrementTicket transactions, AuditTrail auditTrail) {
     this.quai = quai;
     this.catalog = catalog;
     this.transactions = transactions;
@@ -75,7 +75,7 @@ public class TaxePassageService {
         .mapToDouble(TaxCatalog.Service::tarif)
         .findFirst()
         .orElseThrow(() -> AppException.validation("Tarif introuvable dans le catalogue : « " + service + " ». Vérifiez les tarifs dans les paramètres."));
-    TransactionVues.Ticket ticket = transactions.create(actor, new TransactionService.CreateInput(contribuableId, actor.userId(), CATEGORIE_CAMIONS,
+    TransactionVues.Ticket ticket = transactions.create(actor, new EnregistrementTicket.CreateInput(contribuableId, actor.userId(), CATEGORIE_CAMIONS,
         CATEGORIE_CAMIONS, service, 1, tarif, modePaiement, "PAYE", null));
     quai.lierTicket(expeditionId, ticket.id());
     auditTrail.record(actor, "Taxe de passage camion", "Quai de pêche", "Expédition " + expedition.numero() + " : ticket " + ticket.numero()

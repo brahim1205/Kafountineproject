@@ -23,7 +23,7 @@ public final class Js {
   }
 
   /** Decimal Prisma sérialisé en JSON (chaîne « 8000 », « 1500.5 »). */
-  public static Object decimal(Object value) {
+  public static String decimal(Object value) {
     if (value == null) return null;
     if (value instanceof Number number) return num(number.doubleValue());
     return value.toString();
@@ -78,6 +78,13 @@ public final class Js {
 
   private static int intOr(String value, int fallback) {
     return value == null ? fallback : Integer.parseInt(value);
+  }
+
+  /** Date lue comme {@link #parseDate}, exigée : une date invalide lève IllegalArgumentException (« Invalid Date »). */
+  public static Instant dateExigee(String value) {
+    Instant instant = parseDate(value);
+    if (instant == null) throw new IllegalArgumentException("Invalid Date");
+    return instant;
   }
 
   /**

@@ -28,6 +28,20 @@ function toApiError(error: unknown): Error {
   );
 }
 
+/** Une erreur sur un téléchargement porte son corps en Blob : on le lit pour retrouver le message du serveur. */
+async function avecCorpsLu(error: unknown): Promise<unknown> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return error;
+  return new HttpErrorResponse({ error: jsonOuNull(await error.error.text()), status: error.status, statusText: error.statusText });
+}
+
+function jsonOuNull(texte: string): unknown {
+  try {
+    return JSON.parse(texte);
+  } catch {
+    return null;
+  }
+}
+
 /** Ouvre l'enveloppe `{ success, data, meta }` et convertit l'erreur HTTP en message lisible. */
 function deballer<T, R>(lire: (envelope: ApiEnvelope<T>) => R): OperatorFunction<ApiEnvelope<T>, R> {
   return pipe(
@@ -62,11 +76,11 @@ export class ApiService {
   }
 
   /** Contenu texte d'un export du serveur (CSV), converti ensuite en PDF ou en Excel. */
-  async text(path: string): Promise<string> {
-    return (await this.blob(path)).text();
+  async text(path: string, options: RequestOptions = {}): Promise<string> {
+    return (await this.blob(path, options)).text();
   }
 
-  /** Télécharge un fichier produit par l'API (export CSV…). */
+  /** Télécharge un fichier produit par l'API (export CSV, sauvegarde…). */
   async download(path: string, filename: string): Promise<void> {
     const url = URL.createObjectURL(await this.blob(path));
     const link = document.createElement('a');
@@ -76,10 +90,13 @@ export class ApiService {
     URL.revokeObjectURL(url);
   }
 
-  private blob(path: string): Promise<Blob> {
-    return firstValueFrom(
-      this.http.get(`${API_BASE_URL}${path}`, { responseType: 'blob' }).pipe(catchError((error) => throwError(() => toApiError(error)))),
-    );
+  private async blob(path: string, options: RequestOptions = {}): Promise<Blob> {
+    const { method = 'GET', body } = options;
+    try {
+      return await firstValueFrom(this.http.request(method, `${API_BASE_URL}${path}`, { body, responseType: 'blob' }));
+    } catch (error) {
+      throw toApiError(await avecCorpsLu(error));
+    }
   }
 
   get<T>(path: string, query?: QueryParams): Observable<T> {

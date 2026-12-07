@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
+import { avecQuery } from '../shared/utils/query';
 
 export type StatutIncident = 'nouveau' | 'en_cours' | 'traite';
 export type SourceIncident = 'serveur' | 'navigateur';
@@ -47,12 +48,8 @@ export class IncidentsApi {
   private readonly api = inject(ApiService);
 
   list(filtre: IncidentsFiltre): Promise<IncidentsResponse> {
-    const query = new URLSearchParams();
-    for (const [cle, valeur] of Object.entries(filtre)) {
-      if (valeur !== undefined && valeur !== '' && valeur !== 'all') query.set(cle, String(valeur));
-    }
-    const suffixe = query.toString() ? `?${query}` : '';
-    return this.api.request<IncidentsResponse>(`/incidents${suffixe}`);
+    const params = Object.fromEntries(Object.entries(filtre).filter(([, valeur]) => valeur !== 'all'));
+    return this.api.request<IncidentsResponse>(avecQuery('/incidents', params));
   }
 
   stats(): Promise<IncidentStats> {

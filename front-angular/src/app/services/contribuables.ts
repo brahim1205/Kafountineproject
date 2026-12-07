@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { enListe, ResultatListe } from '../core/api/liste';
 import { ApiService } from '../core/api/api.service';
+import { avecQuery } from '../shared/utils/query';
 
 
 const MAX_CONTRIBUABLES_LIMIT = 100;
@@ -38,14 +39,10 @@ export class ContribuablesApi {
 
 
   async listContribuables(params: { page?: number; limit?: number; search?: string; year?: number } = {}): Promise<Contribuable[]> {
-  const query = new URLSearchParams();
-  const limit = clampContribuablesLimit(params.limit);
-  if (params.page) query.set('page', String(params.page));
-  if (limit) query.set('limit', String(limit));
-  if (params.search) query.set('search', String(params.search));
-  if (params.year) query.set('year', String(params.year));
-  const suffix = query.toString() ? `?${query.toString()}` : '';
-  const result = await this.api.request<ResultatListe<Contribuable>>(`/contribuables${suffix}`);
+  const { page, limit, search, year } = params;
+  const result = await this.api.request<ResultatListe<Contribuable>>(
+    avecQuery('/contribuables', { page: page || undefined, limit: clampContribuablesLimit(limit), search, year: year || undefined }),
+  );
   return enListe(result);
 }
 
@@ -55,16 +52,16 @@ export class ContribuablesApi {
   search?: string;
   statut?: 'actif' | 'inactif';
 }): Promise<{ items: Contribuable[]; total: number }> {
-  const query = new URLSearchParams({ page: String(params.page), limit: String(clampContribuablesLimit(params.limit) || 20) });
-  if (params.search) query.set('search', params.search);
-  if (params.statut) query.set('statut', params.statut);
-  const { data, meta } = await this.api.requestWithMeta<ResultatListe<Contribuable>>(`/contribuables?${query.toString()}`);
+  const { page, limit, search, statut } = params;
+  const { data, meta } = await this.api.requestWithMeta<ResultatListe<Contribuable>>(
+    avecQuery('/contribuables', { page, limit: clampContribuablesLimit(limit) || 20, search, statut }),
+  );
   const items = enListe(data);
   return { items, total: meta?.total ?? items.length };
 }
 
   async findContribuableByNin(nin: string): Promise<Contribuable | null> {
-  const result = await this.api.request<ResultatListe<Contribuable>>(`/contribuables?search=${encodeURIComponent(nin)}&limit=20`);
+  const result = await this.api.request<ResultatListe<Contribuable>>(avecQuery('/contribuables', { search: nin, limit: 20 }));
   const items = enListe(result);
   const match = items.find((c) => String(c.nin) === String(nin));
   return match || null;

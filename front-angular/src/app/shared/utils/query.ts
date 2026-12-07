@@ -6,3 +6,9 @@ export function pageQuery(params: Record<string, string | number | undefined>): 
   });
   return query.toString();
 }
+
+/** Le chemin suivi de ses paramètres de requête, sans `?` quand il n'y en a aucun. */
+export function avecQuery(chemin: string, params: Record<string, string | number | undefined> = {}): string {
+  const query = pageQuery(params);
+  return query ? `${chemin}?${query}` : chemin;
+}

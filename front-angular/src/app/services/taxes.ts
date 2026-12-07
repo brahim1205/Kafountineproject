@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
+import { pageQuery } from '../shared/utils/query';
 import { PageMeta } from '../core/api/api.models';
 
 const MAX_TRANSACTIONS_LIMIT = 300;
@@ -87,15 +88,9 @@ export type TransactionQuery = {
 };
 
 function transactionQuery(params: TransactionQuery & { page?: number; limit?: number }) {
-  const query = new URLSearchParams();
-  const limit = clampTransactionsLimit(params.limit);
-  if (params.page) query.set('page', String(params.page));
-  if (limit) query.set('limit', String(limit));
-  for (const key of ['search', 'startDate', 'endDate', 'categorie', 'statut', 'agentId'] as const) {
-    if (params[key]) query.set(key, String(params[key]));
-  }
-  if (params.year) query.set('year', String(params.year));
-  return query.toString() ? `?${query.toString()}` : '';
+  const { page, limit, year, search, startDate, endDate, categorie, statut, agentId } = params;
+  const query = pageQuery({ page: page || undefined, limit: clampTransactionsLimit(limit), search, startDate, endDate, categorie, statut, agentId, year: year || undefined });
+  return query ? `?${query}` : '';
 }
 
 export type UsedCategory = { valeur: string; libelle: string; nombre: number };

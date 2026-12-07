@@ -79,22 +79,7 @@ export class SettingsApi {
   });
 }
 
-  async downloadBackup(filename: string): Promise<void> {
-  const response = await fetch(`/api/v1/settings/backups/${encodeURIComponent(filename)}/download`, {
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    const json = await response.json().catch(() => null);
-    throw new Error(json?.message || 'Erreur lors du téléchargement de la sauvegarde');
+  downloadBackup(filename: string): Promise<void> {
+    return this.api.download(`/settings/backups/${encodeURIComponent(filename)}/download`, filename);
   }
-
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 }

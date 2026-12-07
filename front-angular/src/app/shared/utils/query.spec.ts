@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageQuery } from './query';
+import { avecQuery, pageQuery } from './query';
 
 describe('pageQuery', () => {
   it('omet les valeurs absentes ou vides', () => {
@@ -12,5 +12,16 @@ describe('pageQuery', () => {
 
   it('garde le zéro, qui est une vraie valeur', () => {
     expect(pageQuery({ page: 0 })).toBe('page=0');
+  });
+});
+
+describe('avecQuery', () => {
+  it('ajoute les paramètres présents au chemin', () => {
+    expect(avecQuery('/caisse/journal', { date: '2026-12-07', agentId: undefined })).toBe('/caisse/journal?date=2026-12-07');
+  });
+
+  it('laisse le chemin nu sans paramètre', () => {
+    expect(avecQuery('/incidents', { statut: '' })).toBe('/incidents');
+    expect(avecQuery('/incidents')).toBe('/incidents');
   });
 });

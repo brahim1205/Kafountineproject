@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
+import { avecQuery } from '../shared/utils/query';
 
 
 export interface DossierUrbanisme {
@@ -26,10 +27,6 @@ export interface DossierUrbanisme {
     adresse: string;
   };
 }
-
-type DossiersUrbanismeApiResult =
-  | DossierUrbanisme[]
-  | { data?: DossierUrbanisme[]; meta?: { page: number; limit: number; total: number } };
 
 export interface UrbanismeStats {
   total: number;
@@ -60,26 +57,11 @@ export class UrbanismeApi {
   type?: string;
   year?: number;
 }): Promise<{ data: DossierUrbanisme[]; meta: { page: number; limit: number; total: number } }> {
-  const query = new URLSearchParams();
-  if (params?.page) query.set('page', String(params.page));
-  if (params?.limit) query.set('limit', String(params.limit));
-  if (params?.statut) query.set('statut', params.statut);
-  if (params?.type) query.set('type', params.type);
-  if (params?.year) query.set('year', String(params.year));
-  const suffix = query.toString() ? `?${query.toString()}` : '';
-
-  const result = await this.api.request<DossiersUrbanismeApiResult>(`/urbanisme${suffix}`);
-
-  // this.api.request unwraps { success, data, meta } → returns data
-  // If result is an array, wrap it
-  if (Array.isArray(result)) {
-    return { data: result, meta: { page: 1, limit: result.length, total: result.length } };
-  }
-  // If result has data property (was already wrapped)
-  if (result?.data) {
-    return { data: result.data, meta: result.meta || { page: 1, limit: 20, total: result.data.length } };
-  }
-  return { data: [], meta: { page: 1, limit: 20, total: 0 } };
+  const { data, meta } = await this.api.requestWithMeta<DossierUrbanisme[]>(
+    avecQuery('/urbanisme', { page: params?.page || undefined, limit: params?.limit || undefined, statut: params?.statut, type: params?.type, year: params?.year || undefined }),
+  );
+  const dossiers = Array.isArray(data) ? data : [];
+  return { data: dossiers, meta: meta ?? { page: 1, limit: dossiers.length, total: dossiers.length } };
 }
 
   async getDossierById(id: string): Promise<DossierUrbanisme> {

@@ -62,8 +62,8 @@ export class Audit {
 
   protected async handleExport(format: FormatExport) {
     try {
-    const blob = await this.auditApi.exportAuditLogs(this.selectedYear());
-    exporter(format, tableauDepuisCsv(await blob.text(), `Journal d'audit ${this.selectedYear()}`, `journal-audit-${this.selectedYear()}`));
+    const csv = await this.auditApi.exportAuditLogs(this.selectedYear());
+    exporter(format, tableauDepuisCsv(csv, `Journal d'audit ${this.selectedYear()}`, `journal-audit-${this.selectedYear()}`));
     this.showSuccessMessage.set(true);
     setTimeout(() => this.showSuccessMessage.set(false), 3000);
     }

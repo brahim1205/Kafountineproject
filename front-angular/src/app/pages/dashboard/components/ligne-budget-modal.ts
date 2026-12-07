@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { clearFieldValidationError } from '../../../utils/form-validation';
+import { clearFieldValidationError } from '../../../shared/utils/form-validation';
 
 type Ligne = { code: string; libelle: string; prevu: number };
 

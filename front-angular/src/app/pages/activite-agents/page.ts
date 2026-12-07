@@ -3,8 +3,8 @@ import { UiRole } from '../../core/auth/auth.models';
 import { roleLabels } from '../../layout/menu';
 import { ActiviteAgents, CaisseApi, PeriodeActivite } from '../../services/caisse';
 import { getErrorMessage } from '../../shared/utils/form-validation';
+import { aujourdhuiIso } from '../../shared/utils/format';
 
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
 
 const PERIODES: { id: PeriodeActivite; label: string }[] = [
   { id: 'jour', label: 'Jour' },
@@ -26,9 +26,9 @@ export class ActiviteAgentsPage {
   private readonly api = inject(CaisseApi);
 
   protected readonly periodes = PERIODES;
-  protected readonly maxDate = aujourdhui();
+  protected readonly maxDate = aujourdhuiIso();
   protected readonly periode = signal<PeriodeActivite>('jour');
-  protected readonly date = signal(aujourdhui());
+  protected readonly date = signal(aujourdhuiIso());
   protected readonly activite = signal<ActiviteAgents | null>(null);
   protected readonly loading = signal(true);
   protected readonly erreur = signal('');

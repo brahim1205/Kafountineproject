@@ -6,10 +6,10 @@ import { CaisseApi, Cloture, JournalCaisse, SyntheseCaisse } from '../../service
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { AnnulationModal } from '../../shared/ui/annulation-modal/annulation-modal';
 import { libelleMode } from '../../shared/ui/mode-paiement/mode-paiement';
-import { getErrorMessage } from '../../utils/form-validation';
+import { getErrorMessage } from '../../shared/utils/form-validation';
+import { aujourdhuiIso } from '../../shared/utils/format';
 
 const SUPERVISEURS = new Set<string>(['admin', 'super_admin', 'regisseur', 'service_finances']);
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
 
 @Component({
   selector: 'app-caisse',
@@ -24,7 +24,7 @@ export class Caisse {
   private readonly toast = inject(ToastService);
 
   protected readonly libelleMode = libelleMode;
-  protected readonly maxDate = aujourdhui();
+  protected readonly maxDate = aujourdhuiIso();
   protected readonly superviseur = computed(() => SUPERVISEURS.has(this.auth.role() ?? ''));
   protected readonly peutEcrire = computed(() => this.auth.canWriteRole());
 
@@ -39,7 +39,7 @@ export class Caisse {
   /** La journée suit l'adresse (?date=), pour la garder entre la liste et le détail. */
   protected readonly date = computed(() => {
     const value = this.query().get('date');
-    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : aujourdhui();
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : aujourdhuiIso();
   });
   protected readonly monId = computed(() => this.auth.userId());
   protected readonly journal = signal<JournalCaisse | null>(null);

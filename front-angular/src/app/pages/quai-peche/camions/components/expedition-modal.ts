@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { CamionFrigorifique } from '../../../../services/quai-peche';
-import { clearFieldValidationError, validateFormElement } from '../../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../../shared/utils/form-validation';
 import { INPUT_CLASS } from './statuts';
 import { Modal } from '../../../../components/feature/modal';
 import { Field } from '../../../../components/feature/field';

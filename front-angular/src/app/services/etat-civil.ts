@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
 import { PageMeta } from '../core/api/api.models';
 import { Contribuable } from './contribuables';
+import { pageQuery } from '../shared/utils/query';
 
 export type EtatCivilDemande = {
   id: string;
@@ -28,14 +29,6 @@ export type EtatCivilStats = {
   demandesRejetees?: number;
   parType?: EtatCivilTypeStats[];
 };
-
-function pageQuery(params: Record<string, string | number | undefined>) {
-  const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') query.set(key, String(value));
-  });
-  return query.toString();
-}
 
 export type EtatCivilDocumentType = { id: string; nom: string; tarif: number; unite: string };
 

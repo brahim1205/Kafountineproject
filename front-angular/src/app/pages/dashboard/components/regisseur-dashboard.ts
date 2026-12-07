@@ -4,6 +4,7 @@ import { YearService } from '../../../core/year/year.service';
 import { ActiviteAgents, CaisseApi, Cloture, SyntheseAgent, SyntheseCaisse } from '../../../services/caisse';
 import { MotoStats, MotosApi } from '../../../services/motos';
 import { UserItem, UsersApi } from '../../../services/users';
+import { aujourdhuiIso } from '../../../shared/utils/format';
 
 const EQUIPES = [
   { role: 'AGENT', singulier: 'agent de terrain', pluriel: 'agents de terrain' },
@@ -12,10 +13,6 @@ const EQUIPES = [
 ] as const;
 
 /** Date du jour au format AAAA-MM-JJ, en heure locale. */
-function aujourdhui(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** Tableau de bord du régisseur : la journée de la régie, les caisses à valider et les motos en retard. */
 @Component({
@@ -33,7 +30,7 @@ export class RegisseurDashboard {
 
   protected readonly selectedYear = this.yearService.selectedYear;
   protected readonly isCurrentYear = computed(() => this.selectedYear() === new Date().getFullYear());
-  protected readonly date = aujourdhui();
+  protected readonly date = aujourdhuiIso();
   protected readonly dateLisible = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   protected readonly loading = signal(true);

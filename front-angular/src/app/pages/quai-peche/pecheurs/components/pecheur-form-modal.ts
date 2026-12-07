@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { clearFieldValidationError } from '../../../../utils/form-validation';
+import { clearFieldValidationError } from '../../../../shared/utils/form-validation';
 
 export type PecheurFormData = { nom: string; prenom: string; telephone: string; nin: string; adresse: string };
 

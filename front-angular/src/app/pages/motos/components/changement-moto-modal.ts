@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
-import { clearFieldValidationError, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../shared/utils/form-validation';
 import { UiMoto } from '../types';
 import { Field, INPUT_CLASS } from './field';
 import { FormError } from './form-error';

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
 import { PageMeta } from '../core/api/api.models';
+import { pageQuery } from '../shared/utils/query';
 
 export type PlaceMarche = {
   id: string;
@@ -66,14 +67,6 @@ export type CreatePaiementMarchePayload = {
   reference: string;
   modePaiement?: string;
 };
-
-function pageQuery(params: Record<string, string | number | undefined>) {
-  const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') query.set(key, String(value));
-  });
-  return query.toString();
-}
 
 export type MarcheDetails = {
   topCommercants: Array<{ nom: string; activite: string; place: string; paiements: number; montant: number }>;

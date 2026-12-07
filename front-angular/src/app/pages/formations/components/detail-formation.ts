@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output, signal, computed } from '@angular/core';
 import { FormationType, JeuneType } from '../page';
+import { nombreFr } from '../../../shared/utils/format';
 
 @Component({
   selector: 'app-detail-formation',
@@ -53,14 +54,7 @@ export class DetailFormation {
     }
     }
 
-  protected formatMontant(montant: number) {
-    try {
-    return new Intl.NumberFormat('fr-FR').format(montant);
-    }
-    catch {
-    return String(montant);
-    }
-    }
+  protected readonly formatMontant = nombreFr;
 
   protected readonly filteredJeunes = computed(() => this.jeunes().filter((j) => j.nom.toLowerCase().includes(this.searchJeune().toLowerCase()) ||
     j.prenom.toLowerCase().includes(this.searchJeune().toLowerCase()) ||

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { getErrorMessage } from '../../../utils/form-validation';
+import { getErrorMessage } from '../../../shared/utils/form-validation';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { ProfileApi } from '../../../services/profile';
 

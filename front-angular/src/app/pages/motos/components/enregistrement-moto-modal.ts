@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { MotoPayment } from '../../../services/motos';
-import { clearFieldValidationError, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../shared/utils/form-validation';
 import { Field, INPUT_CLASS } from './field';
 import { FormError } from './form-error';
 import { MotosApi } from '../../../services/motos';

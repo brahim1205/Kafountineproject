@@ -4,7 +4,7 @@ import { fetchAllPages } from '../../../shared/utils/server-list';
 import { PecheurFormModal } from './components/pecheur-form-modal';
 import { PecheurDetailModal } from './components/pecheur-detail-modal';
 import { Pecheur } from '../../../services/quai-peche';
-import { validateFormElement } from '../../../utils/form-validation';
+import { validateFormElement } from '../../../shared/utils/form-validation';
 import { dateDuJour, exporterLignes, FormatExport } from '../../../utils/export';
 import { ExportMenu } from '../../../shared/ui/export-menu/export-menu';
 import { YearService } from '../../../core/year/year.service';

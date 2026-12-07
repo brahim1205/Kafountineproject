@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal, comp
 import { Modal } from '../../../components/feature/modal';
 import { Field } from '../../../components/feature/field';
 import { ContribuableSelect, requireSelectedContribuable } from '../../../components/feature/contribuable-select';
-import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, getErrorMessage, validateFormElement } from '../../../shared/utils/form-validation';
 import { INPUT_CLASS, RecetteRow } from '../types';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { TaxesApi } from '../../../services/taxes';

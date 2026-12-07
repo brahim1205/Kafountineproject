@@ -4,6 +4,7 @@ import { YearService } from '../../../core/year/year.service';
 import { MarcheApi } from '../../../services/marche';
 import { Cellule, dateDuJour, exporter, FormatExport } from '../../../utils/export';
 import { ExportMenu } from '../../../shared/ui/export-menu/export-menu';
+import { nombreFr } from '../../../shared/utils/format';
 
 type ExtendedMarcheStats = MarcheStats & {
   nouveauxCommercants?: number;
@@ -143,9 +144,7 @@ export class StatistiquesMarche {
     }, 3000);
     }
 
-  protected formatMontant(montant: number) {
-    return new Intl.NumberFormat('fr-FR').format(montant);
-    }
+  protected readonly formatMontant = nombreFr;
 
   constructor() {
     effect(() => {

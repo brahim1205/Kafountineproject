@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal, computed } from '@angular/core';
 import { DossierUrbanisme } from '../../../../services/urbanisme';
 import { TaxService } from '../../../../services/taxes';
-import { clearFieldValidationError, validateFormElement } from '../../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../../shared/utils/form-validation';
 import { NATURES, montantPermis } from './dossiers';
 import { ContribuablesApi } from '../../../../services/contribuables';
 import { UrbanismeApi } from '../../../../services/urbanisme';

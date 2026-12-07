@@ -2,7 +2,7 @@ import { ModePaiement } from '../../../shared/ui/mode-paiement/mode-paiement';
 import { ChangeDetectionStrategy, Component, inject, output, signal, computed, effect, untracked } from '@angular/core';
 import { RecuPDF } from '../../../components/feature/recu-pdf';
 import { TaxService } from '../../../services/taxes';
-import { clearFieldValidationError, validateFormElement } from '../../../utils/form-validation';
+import { clearFieldValidationError, validateFormElement } from '../../../shared/utils/form-validation';
 import { YearService } from '../../../core/year/year.service';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { AuthService } from '../../../core/auth/auth.service';

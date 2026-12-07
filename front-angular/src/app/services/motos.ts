@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
 import { PageMeta } from '../core/api/api.models';
+import { pageQuery } from '../shared/utils/query';
 
 /** Un changement de propriétaire ou de conducteur, tel qu'il a été déclaré. */
 export type ChangementMoto = {
@@ -110,14 +111,6 @@ function normalizeListResult<T>(result: ApiListResult<T>): T[] {
   }
 
   return [];
-}
-
-function pageQuery(params: Record<string, string | number | undefined>) {
-  const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') query.set(key, String(value));
-  });
-  return query.toString();
 }
 
 @Injectable({ providedIn: 'root' })

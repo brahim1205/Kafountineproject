@@ -72,9 +72,9 @@ export class CamionsPage {
     return item as CamionFrigorifique & Expedition;
   }
 
-  protected readonly camionsList = serverList<CamionFrigorifique>((query) => this.quaiPecheApi.pageCamions({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
+  protected readonly camionsList = serverList<CamionFrigorifique>((query) => this.quaiPecheApi.camions.page({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
 
-  protected readonly expeditionsList = serverList<Expedition>((query) => this.quaiPecheApi.pageExpeditions({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
+  protected readonly expeditionsList = serverList<Expedition>((query) => this.quaiPecheApi.expeditions.page({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
 
   protected readonly list = computed(() => this.activeTab() === 'camions' ? this.camionsList : this.expeditionsList);
 
@@ -125,7 +125,7 @@ export class CamionsPage {
     return;
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.deleteCamion(camion.id);
+    await this.quaiPecheApi.camions.supprimer(camion.id);
     await this.loadData();
     }
     catch (error) {
@@ -136,14 +136,14 @@ export class CamionsPage {
   protected async exporter(format: FormatExport) {
     const query = { year: this.selectedYear(), search: this.list().appliedSearch(), statut: this.list().statutValue() };
     if (this.activeTab() === 'camions') {
-    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.pageCamions({ ...query, page, limit }));
+    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.camions.page({ ...query, page, limit }));
     exporterLignes(format, 'Camions frigorifiques', `camions_${dateDuJour()}`, [
     ['Immatriculation', 'Marque', 'Modèle', 'Capacité (kg)', 'Chauffeur', 'Téléphone', 'Statut'],
     ...rows.map((c) => [c.immatriculation, c.marque, c.modele, c.capacite, c.chauffeur, c.telephone, STATUTS_CAMION[c.statut]?.label || c.statut]),
     ]);
     }
     else {
-    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.pageExpeditions({ ...query, page, limit }));
+    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.expeditions.page({ ...query, page, limit }));
     exporterLignes(format, 'Expéditions des camions frigorifiques', `expeditions_${dateDuJour()}`, [
     ['Numéro', 'Camion', 'Poids (kg)', 'Destination', 'Ticket taxe de passage', 'Taxe (FCFA)', 'Date', 'Statut'],
     ...rows.map((e) => [
@@ -175,7 +175,7 @@ export class CamionsPage {
       const cleanup = untracked(() => (() => {
     if (this.modal()?.type !== 'expedition')
     return;
-    this.quaiPecheApi.listCamions({ year: this.selectedYear() }).then((rows) => this.camionsActifs.set(rows.filter((c) => c.statut === 'ACTIF')))
+    this.quaiPecheApi.camions.liste({ year: this.selectedYear() }).then((rows) => this.camionsActifs.set(rows.filter((c) => c.statut === 'ACTIF')))
     .catch(() => this.actionError.set('Impossible de charger les camions.'));
     })());
       if (typeof cleanup === 'function') onCleanup(cleanup);

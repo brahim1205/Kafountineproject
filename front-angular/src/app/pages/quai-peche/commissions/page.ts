@@ -31,7 +31,7 @@ export class CommissionsPage {
 
   protected readonly actionError = signal('');
 
-  protected readonly list = serverList<Commission>((query) => this.quaiPecheApi.pageCommissions({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
+  protected readonly list = serverList<Commission>((query) => this.quaiPecheApi.commissions.page({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
 
   protected readonly errorMsg = computed(() => this.actionError() || this.list.error());
 
@@ -78,7 +78,7 @@ export class CommissionsPage {
     }
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.createCommission({
+    await this.quaiPecheApi.commissions.creer({
     pecheurId: this.formData().pecheurId,
     poids: parseFloat(this.formData().poids),
     typePoisson: this.formData().typePoisson,
@@ -95,7 +95,7 @@ export class CommissionsPage {
     }
 
   protected async handleExport(format: FormatExport) {
-    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.pageCommissions({ year: this.selectedYear(), page, limit, search: this.list.appliedSearch(), statut: this.list.statutValue() }));
+    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.commissions.page({ year: this.selectedYear(), page, limit, search: this.list.appliedSearch(), statut: this.list.statutValue() }));
     const data = [
     ['Numéro', 'Pêcheur', 'Poids (kg)', 'Type', 'Température', 'Date', 'Statut'],
     ...rows.map(c => [
@@ -120,7 +120,7 @@ export class CommissionsPage {
       this.showModal(); this.selectedYear(); void this.pecheurs().length;
       untracked(() => {
     if ((this.showModal()) && this.pecheurs().length === 0) {
-    this.quaiPecheApi.listPecheurs({ year: this.selectedYear() }).then(value => this.pecheurs.set(value)).catch(() => this.actionError.set('Impossible de charger les pêcheurs.'));
+    this.quaiPecheApi.pecheurs.liste({ year: this.selectedYear() }).then(value => this.pecheurs.set(value)).catch(() => this.actionError.set('Impossible de charger les pêcheurs.'));
     }
       });
     });

@@ -98,14 +98,14 @@ export class UrbanismeApi {
 }): Promise<DossierUrbanisme> {
   return this.api.request<DossierUrbanisme>('/urbanisme', {
     method: 'POST',
-    body: JSON.stringify(data),
+    body: data,
   });
 }
 
   async updateDossierUrbanisme(id: string, data: Partial<DossierUrbanisme>): Promise<DossierUrbanisme> {
   return this.api.request<DossierUrbanisme>(`/urbanisme/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(data),
+    body: data,
   });
 }
 

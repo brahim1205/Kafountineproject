@@ -34,7 +34,7 @@ export class CamionModal {
     this.submitting.set(true);
     this.error.set('');
     try {
-    await this.quaiPecheApi.createCamion({
+    await this.quaiPecheApi.camions.creer({
     immatriculation: field('immatriculation') as string,
     marque: field('marque') as string,
     modele: field('modele'),

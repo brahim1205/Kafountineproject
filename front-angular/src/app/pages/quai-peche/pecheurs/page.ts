@@ -29,7 +29,7 @@ export class PecheursPage {
 
   protected readonly actionError = signal('');
 
-  protected readonly list = serverList<Pecheur>((query) => this.quaiPecheApi.pagePecheurs({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
+  protected readonly list = serverList<Pecheur>((query) => this.quaiPecheApi.pecheurs.page({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
 
   protected readonly errorMsg = computed(() => this.actionError() || this.list.error());
 
@@ -77,7 +77,7 @@ export class PecheursPage {
     }
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.createPecheur(this.formData());
+    await this.quaiPecheApi.pecheurs.creer(this.formData());
     this.showModal.set(false);
     this.formData.set({ nom: '', prenom: '', telephone: '', nin: '', adresse: '' });
     this.list.reload();
@@ -96,7 +96,7 @@ export class PecheursPage {
     }
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.updatePecheur(this.selectedPecheur()!.id, this.formData());
+    await this.quaiPecheApi.pecheurs.modifier(this.selectedPecheur()!.id, this.formData());
     this.showEditModal.set(false);
     this.list.reload();
     }
@@ -110,7 +110,7 @@ export class PecheursPage {
     return;
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.deletePecheur(id);
+    await this.quaiPecheApi.pecheurs.supprimer(id);
     this.list.reload();
     }
     catch {
@@ -119,7 +119,7 @@ export class PecheursPage {
     }
 
   protected async handleExport(format: FormatExport) {
-    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.pagePecheurs({ year: this.selectedYear(), page, limit, search: this.list.appliedSearch(), statut: this.list.statutValue() }));
+    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.pecheurs.page({ year: this.selectedYear(), page, limit, search: this.list.appliedSearch(), statut: this.list.statutValue() }));
     const data = [
     ['Nom', 'Prénom', 'Téléphone', 'NIN', 'Adresse', 'Statut'],
     ...rows.map(p => [

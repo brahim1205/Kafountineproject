@@ -100,31 +100,27 @@ export class MarcheApi {
   async createPlaceMarche(payload: CreatePlaceMarchePayload): Promise<PlaceMarche> {
   return this.api.request<PlaceMarche>('/marche/places', {
     method: 'POST',
-    headers: {
-      'idempotency-key': crypto.randomUUID(),
-    },
-    body: JSON.stringify(payload),
+    idempotent: true,
+    body: payload,
   });
 }
 
   async updatePlaceMarche(id: string, payload: UpdatePlaceMarchePayload): Promise<PlaceMarche> {
   return this.api.request<PlaceMarche>(`/marche/places/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
   async annulerPaiementMarche(id: string, motif: string): Promise<unknown> {
-  return this.api.request(`/marche/paiements/${id}/annuler`, { method: 'POST', body: JSON.stringify({ motif }) });
+  return this.api.request(`/marche/paiements/${id}/annuler`, { method: 'POST', body: { motif } });
 }
 
   async createPaiementMarche(payload: CreatePaiementMarchePayload): Promise<PaiementMarche> {
   return this.api.request<PaiementMarche>('/marche/paiements', {
     method: 'POST',
-    headers: {
-      'idempotency-key': crypto.randomUUID(),
-    },
-    body: JSON.stringify(payload),
+    idempotent: true,
+    body: payload,
   });
 }
 }

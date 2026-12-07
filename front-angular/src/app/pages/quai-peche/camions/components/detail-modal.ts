@@ -61,7 +61,7 @@ export class DetailModal {
     this.saving.set(true);
     this.error.set('');
     try {
-    await this.quaiPecheApi.updateExpedition(this.item().id, { statut: this.statut() });
+    await this.quaiPecheApi.expeditions.modifier(this.item().id, { statut: this.statut() });
     await this.changed.emit();
     }
     catch (err) {

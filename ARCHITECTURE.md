@@ -58,6 +58,15 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
   restantes sont voulues : colonnes d'une mise à jour partielle, enveloppe des réponses
   (`Api`), claims JWT, contenu générique d'une sauvegarde.
 - Les services renvoient des DTO typés : la forme de chaque réponse est écrite dans le code.
+
+## Couches du front
+
+| Élément | Rôle |
+|---|---|
+| `core/api/api.service.ts` | Seul accès HTTP : ouvre l'enveloppe `{ success, data, meta }`, convertit les erreurs, ajoute la clé d'idempotence (`idempotent: true`) |
+| `core/api/collection-api.ts` | CRUD d'une collection REST (liste paginée, création idempotente, modification, suppression) |
+| `services/*.ts` | Un service par domaine, construit sur `ApiService` ; le corps des requêtes est passé en objet, jamais sérialisé à la main |
+| `shared/utils/` | Formats (montants, dates), paramètres de liste, validation des formulaires |
   Un champ facultatif porte `@JsonInclude(NON_NULL)`. Les règles de calcul sans dépendance
   (`MotoReglement`) sont isolées pour être testées seules.
 - Un service se teste sans base en simulant son repository et ses ports (`TransactionServiceTest`,

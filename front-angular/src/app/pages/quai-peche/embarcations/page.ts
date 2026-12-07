@@ -31,7 +31,7 @@ export class EmbarcationsPage {
 
   protected readonly actionError = signal('');
 
-  protected readonly list = serverList<Embarcation>((query) => this.quaiPecheApi.pageEmbarcations({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
+  protected readonly list = serverList<Embarcation>((query) => this.quaiPecheApi.embarcations.page({ year: this.selectedYear(), ...query }), computed(() => [this.selectedYear()]));
 
   protected readonly errorMsg = computed(() => this.actionError() || this.list.error());
 
@@ -81,7 +81,7 @@ export class EmbarcationsPage {
     }
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.createEmbarcation({
+    await this.quaiPecheApi.embarcations.creer({
     ...this.formData(),
     taille: this.formData().taille ? parseFloat(this.formData().taille) : undefined
     });
@@ -103,7 +103,7 @@ export class EmbarcationsPage {
     }
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.updateEmbarcation(this.selectedEmbarcation()!.id, {
+    await this.quaiPecheApi.embarcations.modifier(this.selectedEmbarcation()!.id, {
     ...this.formData(),
     taille: this.formData().taille ? parseFloat(this.formData().taille) : undefined
     });
@@ -120,7 +120,7 @@ export class EmbarcationsPage {
     return;
     try {
     this.actionError.set('');
-    await this.quaiPecheApi.deleteEmbarcation(id);
+    await this.quaiPecheApi.embarcations.supprimer(id);
     this.list.reload();
     }
     catch {
@@ -129,7 +129,7 @@ export class EmbarcationsPage {
     }
 
   protected async handleExport(format: FormatExport) {
-    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.pageEmbarcations({ year: this.selectedYear(), page, limit, search: this.list.appliedSearch(), statut: this.list.statutValue() }));
+    const rows = await fetchAllPages((page, limit) => this.quaiPecheApi.embarcations.page({ year: this.selectedYear(), page, limit, search: this.list.appliedSearch(), statut: this.list.statutValue() }));
     const data = [
     ['Nom', 'Immatriculation', 'Type', 'Taille (m)', 'Moteur', 'Propriétaire', 'Statut'],
     ...rows.map(e => [
@@ -148,7 +148,7 @@ export class EmbarcationsPage {
       this.showModal(); this.showEditModal(); this.selectedYear(); void this.pecheurs().length;
       untracked(() => {
     if ((this.showModal() || this.showEditModal()) && this.pecheurs().length === 0) {
-    this.quaiPecheApi.listPecheurs({ year: this.selectedYear() }).then(value => this.pecheurs.set(value)).catch(() => this.actionError.set('Impossible de charger les pêcheurs.'));
+    this.quaiPecheApi.pecheurs.liste({ year: this.selectedYear() }).then(value => this.pecheurs.set(value)).catch(() => this.actionError.set('Impossible de charger les pêcheurs.'));
     }
       });
     });

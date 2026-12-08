@@ -5,7 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Rôles autorisés (middleware authorize côté Node) ; implique l'authentification. */
+/** Rôles autorisés ; implique l'authentification. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.METHOD})
 public @interface Roles {

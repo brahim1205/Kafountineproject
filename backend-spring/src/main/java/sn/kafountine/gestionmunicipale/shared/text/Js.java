@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.shared.text;
 
+import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.Instant;
@@ -9,27 +10,27 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Conversions qui reproduisent celles de JavaScript côté Node (affichage des nombres, Decimal Prisma, dates). */
+/** Conversions de format partagées : affichage des nombres, Decimal en chaîne, dates, slugs. */
 public final class Js {
   private Js() {}
 
   private static final Pattern DAY = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})$");
 
-  /** String(nombre) en JavaScript : 100, 100.5, 12345678.5. */
+  /** Nombre affiché sans « .0 » superflu : 100, 100.5, 12345678.5. */
   public static String num(double value) {
     if (Double.isNaN(value)) return "NaN";
     if (value == Math.rint(value) && Math.abs(value) < 1e21) return Long.toString((long) value);
     return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
   }
 
-  /** Decimal Prisma sérialisé en JSON (chaîne « 8000 », « 1500.5 »). */
+  /** Decimal sérialisé en JSON (chaîne « 8000 », « 1500.5 »). */
   public static String decimal(Object value) {
     if (value == null) return null;
     if (value instanceof Number number) return num(number.doubleValue());
     return value.toString();
   }
 
-  /** slugify de municipalTariffs.ts : minuscules, sans accents, tirets. */
+  /** Slug : minuscules, sans accents, tirets. */
   public static String slugify(String value) {
     String text = Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFD).replaceAll("[\\u0300-\\u036f]", "");
     return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
@@ -80,17 +81,16 @@ public final class Js {
     return value == null ? fallback : Integer.parseInt(value);
   }
 
-  /** Date lue comme {@link #parseDate}, exigée : une date invalide lève IllegalArgumentException (« Invalid Date »). */
+  /** Date lue comme {@link #parseDate}, exigée : une date invalide est refusée (400 « Date invalide. »). */
   public static Instant dateExigee(String value) {
     Instant instant = parseDate(value);
-    if (instant == null) throw new IllegalArgumentException("Invalid Date");
+    if (instant == null) throw AppException.validation("Date invalide.");
     return instant;
   }
 
   /**
-   * new Date(chaîne) / Date.parse de JavaScript pour les formats rencontrés : ISO (date seule en UTC,
-   * date et heure sans fuseau en heure locale), « MM/JJ/AAAA », « AAAA/MM/JJ », « March 4, 2026 », « 4 March 2026 ».
-   * null quand JavaScript donnerait une date invalide.
+   * Date saisie, dans les formats envoyés par le front : ISO (date seule en UTC, date et heure sans fuseau
+   * en heure locale), « MM/JJ/AAAA », « AAAA/MM/JJ », « March 4, 2026 », « 4 March 2026 ». null si invalide.
    */
   public static Instant parseDate(String value) {
     if (value == null) return null;
@@ -149,7 +149,7 @@ public final class Js {
     return (negative ? "-" : "") + grouped + (fraction.isEmpty() ? "" : "," + fraction);
   }
 
-  /** encodeURIComponent de JavaScript. */
+  /** Encodage d'un composant d'URL (espaces en %20). */
   public static String encodeURIComponent(String value) {
     StringBuilder out = new StringBuilder();
     for (byte b : value.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {

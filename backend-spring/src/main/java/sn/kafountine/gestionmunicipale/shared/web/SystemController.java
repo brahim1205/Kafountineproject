@@ -17,7 +17,7 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.persistence.Kv;
 
-/** Santé, disponibilité et métriques, identiques à app.ts côté Node. */
+/** Santé, disponibilité, métriques et spécification OpenAPI. */
 @RestController
 public class SystemController {
   private final Db db;

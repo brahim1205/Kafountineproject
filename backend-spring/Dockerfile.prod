@@ -10,7 +10,7 @@ ENV NODE_ENV=production
 # Serveur partagé : mémoire de la JVM bornée ; arrêt franc en cas d'épuisement (Docker redémarre le service).
 ENV JAVA_TOOL_OPTIONS="-Xms128m -Xmx512m -XX:+ExitOnOutOfMemoryError -Duser.timezone=UTC"
 WORKDIR /app
-# Même uid numérique (1000, déjà défini dans l'image de base) que l'image Node : le volume uploads existant reste accessible.
+# uid 1000 (déjà défini dans l'image de base), propriétaire du volume uploads.
 RUN mkdir -p /app/uploads && chown -R 1000:1000 /app
 COPY --chown=1000:1000 --from=build /workspace/target/gestion-municipale-spring-1.0.0.jar app.jar
 USER 1000:1000

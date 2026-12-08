@@ -13,7 +13,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
-/** Lignes et demandes budgétaires (BudgetService et PrismaBudgetRepository côté Node). */
+/** Lignes et demandes budgétaires. */
 @Service
 public class BudgetService {
   /** Séparation des tâches : seul le super administrateur approuve ou rejette (l'administrateur est en consultation). */

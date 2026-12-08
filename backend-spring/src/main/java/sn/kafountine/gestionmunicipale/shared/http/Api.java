@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 
-/** Enveloppes de réponse identiques à shared/http/response.ts côté Node. */
+/** Enveloppes de réponse : { success, data, meta } ou { success, message }. */
 public final class Api {
   private Api() {}
 
@@ -42,7 +42,7 @@ public final class Api {
     return ResponseEntity.status(status).body(body);
   }
 
-  /** Petite aide pour construire les objets de réponse dans l'ordre des champs du backend Node. */
+  /** Petite aide pour construire les objets de réponse, champs dans l'ordre donné. */
   public static Map<String, Object> map(Object... keyValues) {
     Map<String, Object> map = new LinkedHashMap<>();
     for (int i = 0; i + 1 < keyValues.length; i += 2) {

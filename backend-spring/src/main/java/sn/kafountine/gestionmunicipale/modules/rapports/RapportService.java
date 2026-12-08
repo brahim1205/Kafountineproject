@@ -21,7 +21,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.pdf.SimplePdf;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
-/** Reçus et rapport annuel en PDF, journal consolidé (RapportService et PrismaLedgerSource côté Node). */
+/** Reçus et rapport annuel en PDF, journal consolidé. */
 @Service
 public class RapportService {
   public record Entry(String id, Instant date, String person, String type, double amount, String description, String module) {}
@@ -124,7 +124,7 @@ public class RapportService {
     return text.isEmpty() ? "-" : text;
   }
 
-  /** ascii() de RapportService.ts : décomposition puis suppression de tout caractère hors ASCII imprimable. */
+  /** Texte ASCII pour le PDF : décomposition puis suppression de tout caractère hors ASCII imprimable. */
   private static String ascii(String value) {
     return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD).replaceAll("[^\\x20-\\x7E]", "");
   }

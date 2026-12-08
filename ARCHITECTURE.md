@@ -51,7 +51,7 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 - `shared/` ne dépend d'aucun module : ce qu'il demande à un module passe par un port déclaré
   dans `shared/`.
 - Les règles communes sont écrites une seule fois : texte (`Texte`), fragments SQL (`Sql`),
-  lecture d'une ligne (`Db`), dates et nombres façon JavaScript (`Js`), validation des entrées
+  lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Js`), validation des entrées
   (`Input`, avec un fichier par type de champ : `Str`, `Num`, `Bool`).
 - Les repositories renvoient des objets typés (`record`) : une ligne lue en base devient un
   objet métier dans sa méthode `depuis(row)`, seul endroit où une ligne `Map` est lue. Les `Map`
@@ -76,6 +76,14 @@ Le contrôle d'accès est écrit dans le projet (sans Spring Security), dans `sh
   `RoutesAccesTest` échoue si une route ne déclare pas son accès ou si la matrice change : toute
   ouverture de droits apparaît dans le diff de ce fichier et se relit avant fusion. Mise à jour :
   `mvn test -Dtest=RoutesAccesTest -Dsecurite.ecrire=true`.
+- **Erreurs** : réponse `{ success: false, message, requestId }`. Une erreur du client reçoit son code
+  (400 saisie ou JSON invalide, 401, 403, 404, 405, 409, 413 trop volumineux, 415, 429) et un message clair ;
+  une erreur inattendue reçoit 500 et un message générique, sans détail interne, et laisse une trace
+  (journal et incident) retrouvable par le `requestId`.
+- **Limites de débit** (fenêtre fixe, compteurs dans Redis, 429 avec `Retry-After`) : globale sur `/api`
+  (`API_RATE_LIMIT_MAX` par minute, par utilisateur sinon par IP) ; connexion par IP, par IP et compte,
+  et par compte seul (4 × `LOGIN_RATE_LIMIT_MAX`) ; rafraîchissement, mot de passe oublié ou changé ;
+  vérification publique d'un reçu ; PDF et exports ; sauvegarde et restauration.
 
 ## Couches du front
 

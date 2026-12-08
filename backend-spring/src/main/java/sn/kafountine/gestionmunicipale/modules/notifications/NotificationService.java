@@ -27,9 +27,8 @@ public class NotificationService {
     notifications.insererDepart(year, Instant.now(), "L’année " + year + " est disponible pour la saisie et la consultation.");
   }
 
-  public List<NotificationVues.Notification> list(Object year, Object limit, String userId) {
-    // Paramètres non validés côté Node : une valeur non numérique échoue en base.
-    ensureSeedLoose(year);
+  public List<NotificationVues.Notification> list(int year, int limit, String userId) {
+    ensureSeed(year);
     List<NotificationVues.Notification> result = new ArrayList<>();
     for (NotificationRepository.Notification row : notifications.visibles(year, limit, userId)) {
       result.add(NotificationVues.notification(row));
@@ -37,13 +36,6 @@ public class NotificationService {
     return result;
   }
 
-  private void ensureSeedLoose(Object year) {
-    if (year instanceof Integer y) {
-      ensureSeed(y);
-    } else {
-      throw new IllegalArgumentException("Année invalide : " + year);
-    }
-  }
 
   @Transactional
   public void markRead(String id, String userId) {

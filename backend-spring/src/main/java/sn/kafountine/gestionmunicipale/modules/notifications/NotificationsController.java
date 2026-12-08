@@ -1,8 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.notifications;
 
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Year;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +15,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/notifications et /api/v1/years (municipal.routes.ts côté Node). */
+/** Routes /api/v1/notifications et /api/v1/years. */
 @RestController
 public class NotificationsController {
   private final NotificationService service;
@@ -26,26 +24,15 @@ public class NotificationsController {
     this.service = service;
   }
 
-  /** Number(valeur) de JavaScript, entier rendu en Integer/Long, sinon Double (NaN compris). */
-  private static Object jsNumber(String value) {
-    double number = Input.jsNumber(JsonNodeFactory.instance.textNode(value));
-    if (!Double.isNaN(number) && number == Math.rint(number) && Math.abs(number) < Integer.MAX_VALUE) return (int) number;
-    return number;
-  }
-
-  /** Route sans schéma côté Node : year et limit sont lus tels quels (yearFrom, Number). */
+  /** Notifications de l'année (par défaut l'année en cours), 50 au plus par défaut. */
   @GetMapping("/api/v1/notifications")
   @Authenticated
   public ResponseEntity<Map<String, Object>> list(HttpServletRequest request) {
-    String[] years = request.getParameterMap().get("year");
-    String[] limits = request.getParameterMap().get("limit");
-    String yearText = years == null || years.length == 0 ? null : years[years.length - 1];
-    String limitText = limits == null || limits.length == 0 ? null : limits[limits.length - 1];
-    Object year = yearText == null || yearText.isEmpty() ? (Object) Year.now().getValue() : jsNumber(yearText);
-    Object limit = limitText == null || limitText.isEmpty() ? (Object) 50 : jsNumber(limitText);
-    // Prisma transmet NaN comme null : « LIMIT NULL » ne limite rien.
-    if (limit instanceof Double d && d.isNaN()) limit = null;
-    return Api.ok(service.list(year, limit, RequestContext.user().userId()));
+    Input query = Input.query(request.getParameterMap());
+    Integer year = Common.year(query);
+    int limit = query.num("limit").integer().min(1).max(500).optionalInt(50);
+    query.check();
+    return Api.ok(service.list(Common.yearOrCurrent(year == null || year == 0 ? null : year), limit, RequestContext.user().userId()));
   }
 
   @PatchMapping("/api/v1/notifications/{id}/read")

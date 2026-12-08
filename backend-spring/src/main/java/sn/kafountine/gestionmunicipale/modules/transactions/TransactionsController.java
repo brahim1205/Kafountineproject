@@ -20,12 +20,14 @@ import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
+import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
+import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/transactions (transactions.routes.ts côté Node). */
+/** Routes /api/v1/transactions. */
 @RestController
 @RequestMapping("/api/v1/transactions")
 public class TransactionsController {
@@ -131,6 +133,7 @@ public class TransactionsController {
 
   @GetMapping("/export")
   @Roles({"ADMIN", "SUPER_ADMIN", "SERVICE_FINANCES", "REGISSEUR"})
+  @RateLimit(prefix = "export-transactions", windowMs = 60 * 1000, max = 10, key = RateLimiter.KeyKind.USER_OR_IP)
   public void export(HttpServletRequest request, HttpServletResponse response) throws IOException {
     Input query = Input.query(request.getParameterMap());
     TransactionCriteria parsed = criteria(query);

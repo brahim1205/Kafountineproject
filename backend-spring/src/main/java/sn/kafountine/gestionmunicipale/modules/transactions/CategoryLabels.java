@@ -11,7 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Libellés des catégories de recettes (categoryLabels.ts) : « etat-civil », « ETAT_CIVIL »,
+ * Libellés des catégories de recettes : « etat-civil », « ETAT_CIVIL »,
  * « Etat civil » ou « État civil » sont ramenés au même libellé.
  */
 @Component

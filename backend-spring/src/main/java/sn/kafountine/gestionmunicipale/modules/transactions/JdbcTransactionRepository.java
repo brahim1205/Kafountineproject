@@ -42,7 +42,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
       if (word.isEmpty() || i >= 5) continue;
       String name = "w" + i++;
       // Le NIN est comparé en respectant la casse.
-      // Filtres sur la relation écrits comme Prisma (sous-requêtes IN), pour un plan et un ordre identiques.
+      // Filtres sur la relation en sous-requêtes IN : plan et ordre de lecture stables.
       String sub = "t.\"contribuableId\" IN (SELECT c.\"id\" FROM \"Contribuable\" c WHERE c.";
       clauses.add("(t.\"numero\" ILIKE :" + name + " OR t.\"service\" ILIKE :" + name + " OR t.\"categorie\" ILIKE :" + name
           + " OR " + sub + "\"nom\" ILIKE :" + name + ") OR " + sub + "\"prenom\" ILIKE :" + name + ") OR " + sub + "\"nin\" LIKE :" + name + "))");

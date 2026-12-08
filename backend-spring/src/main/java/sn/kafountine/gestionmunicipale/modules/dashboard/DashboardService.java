@@ -46,7 +46,7 @@ public class DashboardService {
     return LocalDate.now(ZoneId.systemDefault()).atStartOfDay(ZoneId.systemDefault()).toInstant();
   }
 
-  /** Même forme de requête que Prisma (liste puis relations), pour le même ordre entre tickets de même date. */
+  /** Liste puis relations, pour un ordre stable entre tickets de même date. */
   private List<DashboardVues.TicketRecent> recentTransactions(int year) {
     List<DashboardRepository.Ticket> rows = tableau.derniersTickets(year);
     Map<String, DashboardRepository.Identite> contribuables = tableau.contribuablesParId(

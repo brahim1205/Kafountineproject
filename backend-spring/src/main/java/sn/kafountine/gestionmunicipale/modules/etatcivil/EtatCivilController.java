@@ -20,7 +20,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/etat-civil (municipal.routes.ts côté Node). */
+/** Routes /api/v1/etat-civil. */
 @RestController
 @RequestMapping("/api/v1/etat-civil")
 public class EtatCivilController {

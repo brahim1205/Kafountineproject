@@ -22,7 +22,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/auth (auth.routes.ts côté Node). */
+/** Routes /api/v1/auth. */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -34,13 +34,15 @@ public class AuthController {
     this.rateLimiter = rateLimiter;
   }
 
-  /** Limite par IP (plafond large), puis par compte visé et IP ; ensuite la validation (même ordre que Node). */
+  /** Limites par IP (plafond large), par compte visé et IP, puis par compte seul ; ensuite la validation. */
   @PostMapping("/login")
   @Public
   public ResponseEntity<Map<String, Object>> login(@Body JsonNode body, HttpServletRequest request, HttpServletResponse response) {
     rateLimiter.check(request, response, "auth-login-ip", Env.LOGIN_RATE_LIMIT_WINDOW_MS, Env.LOGIN_RATE_LIMIT_MAX * 10, RateLimiter.KeyKind.IP, null);
     String rawEmail = body != null && body.has("email") && body.get("email").isTextual() ? body.get("email").asText() : "";
     rateLimiter.check(request, response, "auth-login", Env.LOGIN_RATE_LIMIT_WINDOW_MS, Env.LOGIN_RATE_LIMIT_MAX, RateLimiter.KeyKind.LOGIN_ATTEMPT, rawEmail);
+    // Plafond par compte, toutes IP confondues : changer d'adresse ne permet pas d'essayer sans fin les mots de passe d'un compte.
+    rateLimiter.check(request, response, "auth-login-compte", Env.LOGIN_RATE_LIMIT_WINDOW_MS, Env.LOGIN_RATE_LIMIT_MAX * 4, RateLimiter.KeyKind.ACCOUNT, rawEmail);
     Input input = Input.body(body);
     String email = input.str("email").trimmed(5, 254, "Email invalide").email("Email invalide").lower().required();
     String password = input.str("password").trimmed(8, 128, "Mot de passe invalide").required();

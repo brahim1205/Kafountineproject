@@ -12,7 +12,7 @@ public interface Kv {
 
   void delete(String key);
 
-  /** INCR + expiration posée au premier incrément (fenêtre fixe), comme rateLimit côté Node. */
+  /** INCR + expiration posée au premier incrément (fenêtre fixe). */
   long incrementInWindow(String key, long windowMs);
 
   /** Temps restant en millisecondes (≤ 0 si la clé n'expire pas ou n'existe pas). */

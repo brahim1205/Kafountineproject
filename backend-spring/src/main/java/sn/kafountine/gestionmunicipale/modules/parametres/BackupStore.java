@@ -6,8 +6,8 @@ import java.util.Map;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /**
- * Sauvegardes applicatives (PrismaBackupStore côté Node) : instantané JSON des tables métier dans
- * « BackupRecord ». Le format est celui de Node (Decimal en chaîne, dates ISO), si bien qu'une
+ * Sauvegardes applicatives : instantané JSON des tables métier dans
+ * « BackupRecord ». Format : Decimal en chaîne, dates ISO, si bien qu'une
  * sauvegarde faite par l'un se restaure avec l'autre.
  */
 public interface BackupStore {

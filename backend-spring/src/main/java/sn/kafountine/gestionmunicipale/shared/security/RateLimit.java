@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 
-/** Limitation propre à une route, appliquée après l'authentification (comme dans les routes Node). */
+/** Limitation propre à une route, appliquée après l'authentification et le contrôle des rôles. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.METHOD})
 public @interface RateLimit {

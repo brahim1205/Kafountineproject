@@ -32,7 +32,7 @@ public class JdbcNotificationRepository implements NotificationRepository {
   }
 
   @Override
-  public List<Notification> visibles(Object year, Object limit, String userId) {
+  public List<Notification> visibles(int year, int limit, String userId) {
     return db.list("SELECT * FROM \"AppNotification\" WHERE \"year\" = :year AND (\"userId\" IS NULL OR \"userId\" = :userId) ORDER BY \"createdAt\" DESC LIMIT :limit",
         Db.params("year", year, "limit", limit, "userId", userId)).stream()
         .map(r -> new Notification(Db.str(r, "id"), Db.str(r, "userId"), Db.str(r, "type"), Db.str(r, "titre"), Db.str(r, "message"),

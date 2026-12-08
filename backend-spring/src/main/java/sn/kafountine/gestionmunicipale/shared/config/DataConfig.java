@@ -65,7 +65,7 @@ public class DataConfig {
   }
 
   /**
-   * Limites des transactions : 20 s d'exécution (comme Node : aux heures d'affluence, les tickets d'une même
+   * Limites des transactions : 20 s d'exécution (aux heures d'affluence, les tickets d'une même
    * série attendent le verrou de leur compteur).
    */
   @Bean

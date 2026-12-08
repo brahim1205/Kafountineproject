@@ -14,7 +14,7 @@ import sn.kafountine.gestionmunicipale.shared.domain.Compte;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
 
-/** Gestion des comptes agents (UtilisateurService + PrismaUtilisateurRepository côté Node). */
+/** Gestion des comptes agents. */
 @Service
 public class UtilisateurService {
   public record UserInput(String email, String nom, String prenom, String role, String telephone, boolean telephoneProvided,

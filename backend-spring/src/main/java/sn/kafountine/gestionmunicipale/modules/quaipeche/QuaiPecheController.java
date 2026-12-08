@@ -25,7 +25,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Num;
 import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/quai-peche (quai-peche.routes.ts côté Node). */
+/** Routes /api/v1/quai-peche. */
 @RestController
 @RequestMapping("/api/v1/quai-peche")
 public class QuaiPecheController {

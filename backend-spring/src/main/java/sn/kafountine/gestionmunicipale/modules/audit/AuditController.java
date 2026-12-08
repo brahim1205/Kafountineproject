@@ -12,11 +12,13 @@ import sn.kafountine.gestionmunicipale.shared.web.Body;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
+import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
+import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 
-/** Routes /api/v1/audit (municipal.routes.ts côté Node). */
+/** Routes /api/v1/audit. */
 @RestController
 @RequestMapping("/api/v1/audit")
 public class AuditController {
@@ -43,6 +45,7 @@ public class AuditController {
 
   @PostMapping("/export")
   @Roles({"ADMIN", "SUPER_ADMIN"})
+  @RateLimit(prefix = "export-audit", windowMs = 60 * 1000, max = 10, key = RateLimiter.KeyKind.USER_OR_IP)
   public ResponseEntity<byte[]> export(@Body JsonNode body) {
     Input input = Input.body(body);
     Integer year = Common.year(input);

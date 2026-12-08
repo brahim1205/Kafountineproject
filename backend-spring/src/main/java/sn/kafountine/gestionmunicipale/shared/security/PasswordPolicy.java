@@ -3,9 +3,9 @@ package sn.kafountine.gestionmunicipale.shared.security;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
-/** Politique de mot de passe fort et hachage bcrypt, identiques au backend Node (passwordPolicy.ts, bcryptjs). */
+/** Politique de mot de passe fort et hachage bcrypt. */
 public final class PasswordPolicy {
-  /** Même coût que bcryptjs.hash(password, 10) côté Node. */
+  /** Coût bcrypt 10. */
   private static final BCryptPasswordEncoder ENCODER = new BCryptPasswordEncoder(10);
 
   private PasswordPolicy() {}

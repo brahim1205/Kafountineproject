@@ -18,8 +18,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Accès SQL au schéma PostgreSQL créé par Prisma (colonnes en camelCase entre guillemets).
- * Les lignes sont rendues comme Prisma : dates en Instant (UTC), Decimal et numériques en nombre.
- * Dans une méthode @Transactional, les requêtes rejoignent la transaction en cours (comme db() côté Node).
+ * Les lignes sont rendues avec dates en Instant (UTC), Decimal et numériques en nombre.
+ * Dans une méthode @Transactional, les requêtes rejoignent la transaction en cours.
  */
 @Component
 public class Db {

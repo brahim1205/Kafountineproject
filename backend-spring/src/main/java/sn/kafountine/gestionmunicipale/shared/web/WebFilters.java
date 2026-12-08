@@ -6,13 +6,10 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +17,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.errors.ErrorHandling;
-import sn.kafountine.gestionmunicipale.shared.http.Cookies;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 
 /**
@@ -30,23 +26,7 @@ import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 @Configuration
 public class WebFilters {
   private static final ObjectMapper JSON = new ObjectMapper();
-  private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
   private static final Pattern REQUEST_ID_FORMAT = Pattern.compile("^[A-Za-z0-9._-]{1,128}$");
-
-  private static String normalizeOrigin(String value) {
-    try {
-      URI uri = URI.create(value);
-      if (uri.getScheme() == null || uri.getHost() == null) return value.replaceAll("/+$", "");
-      return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : "");
-    } catch (IllegalArgumentException e) {
-      return value.replaceAll("/+$", "");
-    }
-  }
-
-  private static final Set<String> ALLOWED_ORIGINS = Env.CORS_ORIGIN.stream()
-      .filter(value -> value != null && !value.isBlank())
-      .map(WebFilters::normalizeOrigin)
-      .collect(Collectors.toSet());
 
   /** En-têtes de sécurité (équivalent de helmet) et CORS avec cookies pour les origines autorisées. */
   @Bean
@@ -130,26 +110,16 @@ public class WebFilters {
     return query.replaceAll("(?i)((?:token|code|otp|password|secret|refreshToken)=)[^&]*", "$1[REDACTED]");
   }
 
-  /** Protection CSRF par origine, identique à csrfProtection.ts. */
+  /** Protection CSRF par origine : voir {@link CsrfOrigine}. */
   @Bean
   public FilterRegistrationBean<OncePerRequestFilter> csrfFilter() {
+    CsrfOrigine csrf = new CsrfOrigine(Env.CORS_ORIGIN);
     OncePerRequestFilter filter = new OncePerRequestFilter() {
       @Override
       protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        if (!SAFE_METHODS.contains(request.getMethod().toUpperCase())) {
-          String authorization = request.getHeader("authorization");
-          boolean bearer = authorization != null && authorization.startsWith("Bearer ");
-          boolean hasSessionCookie = Cookies.read(request, Cookies.AUTH_TOKEN) != null
-              || Cookies.read(request, Cookies.REFRESH_TOKEN) != null;
-          if (!bearer && hasSessionCookie) {
-            String origin = request.getHeader("origin");
-            String referer = request.getHeader("referer");
-            String requestOrigin = origin != null ? normalizeOrigin(origin) : referer != null ? normalizeOrigin(referer) : null;
-            if (requestOrigin == null || !ALLOWED_ORIGINS.contains(requestOrigin)) {
-              ErrorHandling.write(response, request, AppException.forbidden("Origine de requête non autorisée"));
-              return;
-            }
-          }
+        if (csrf.refuse(request)) {
+          ErrorHandling.write(response, request, AppException.forbidden("Origine de requête non autorisée"));
+          return;
         }
         chain.doFilter(request, response);
       }

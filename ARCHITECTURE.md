@@ -59,6 +59,23 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
   (`Api`), claims JWT, contenu générique d'une sauvegarde.
 - Les services renvoient des DTO typés : la forme de chaque réponse est écrite dans le code.
 
+## Contrôle d'accès
+
+Le contrôle d'accès est écrit dans le projet (sans Spring Security), dans `shared/security` et `shared/web` :
+
+- **Fermé par défaut** : `AccessInterceptor` exige une session valide sur toute route de l'application,
+  sauf celles marquées `@Public` (connexion, rafraîchissement, mot de passe oublié, vérification d'un
+  reçu, santé, documentation, métriques). `@Roles` restreint ensuite aux rôles listés ; l'administrateur
+  (`ADMIN`) reste en consultation seule.
+- **Jetons** : `JwtHs256` (HS256, comparaison en temps constant, `alg`, `exp` et type vérifiés) ; une
+  session révoquée est refusée (`SessionsRevoquees`).
+- **CSRF** : `CsrfOrigine` refuse une écriture portée par un cookie de session si son origine n'est pas
+  dans `CORS_ORIGIN`.
+- **Matrice des accès** : `src/test/resources/securite/routes-acces.txt` liste chaque route et ses rôles.
+  `RoutesAccesTest` échoue si une route ne déclare pas son accès ou si la matrice change : toute
+  ouverture de droits apparaît dans le diff de ce fichier et se relit avant fusion. Mise à jour :
+  `mvn test -Dtest=RoutesAccesTest -Dsecurite.ecrire=true`.
+
 ## Couches du front
 
 | Élément | Rôle |

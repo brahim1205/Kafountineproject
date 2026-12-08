@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.verification;
 
+import sn.kafountine.gestionmunicipale.shared.security.Public;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +21,7 @@ public class VerificationController {
 
   @GetMapping("/api/v1/public/recus/{numero}")
   @RateLimit(prefix = "public-recu", windowMs = 60 * 1000, max = 20)
+  @Public
   public ResponseEntity<Map<String, Object>> verifier(@PathVariable String numero) {
     Input params = Input.params(Map.of("numero", numero));
     String valeur = params.str("numero").trimmed(3, 40, "Numéro de reçu invalide").required();

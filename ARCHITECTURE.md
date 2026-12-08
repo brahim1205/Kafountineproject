@@ -67,8 +67,9 @@ Le contrôle d'accès est écrit dans le projet (sans Spring Security), dans `sh
   sauf celles marquées `@Public` (connexion, rafraîchissement, mot de passe oublié, vérification d'un
   reçu, santé, documentation, métriques). `@Roles` restreint ensuite aux rôles listés ; l'administrateur
   (`ADMIN`) reste en consultation seule.
-- **Jetons** : `JwtHs256` (HS256, comparaison en temps constant, `alg`, `exp` et type vérifiés) ; une
-  session révoquée est refusée (`SessionsRevoquees`).
+- **Jetons** : `JwtHs256` signe et vérifie avec Nimbus JOSE (bibliothèque de Spring Security) : HS256
+  seulement, clés d'au moins 32 octets, `exp` et type vérifiés ; une session révoquée est refusée
+  (`SessionsRevoquees`).
 - **CSRF** : `CsrfOrigine` refuse une écriture portée par un cookie de session si son origine n'est pas
   dans `CORS_ORIGIN`.
 - **Matrice des accès** : `src/test/resources/securite/routes-acces.txt` liste chaque route et ses rôles.

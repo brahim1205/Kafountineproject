@@ -1,35 +1,52 @@
 package sn.kafountine.gestionmunicipale.shared.security;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.KeyLengthException;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jose.crypto.MACVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.Base64;
+import java.text.ParseException;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
 /**
- * Jetons JWT HS256 identiques à ceux de jsonwebtoken côté Node (mêmes secrets, mêmes champs userId, sessionId,
- * role, type, iat, exp) : un jeton émis par l'un des deux backends est accepté par l'autre.
+ * Jetons JWT HS256 signés et vérifiés par Nimbus JOSE (la bibliothèque de Spring Security). Le format est
+ * resté celui d'origine (champs userId, sessionId, role, type, gen, iat, exp) : les sessions ouvertes restent
+ * valides. Un jeton n'est accepté que signé en HS256 par la bonne clé, non expiré et du type attendu.
  */
 @Component
 public class JwtHs256 implements JwtTokenService {
-  private static final ObjectMapper JSON = new ObjectMapper();
-  private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
-  private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
-  private static final String HEADER = ENCODER.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
-  private final String accessSecret;
-  private final String refreshSecret;
+  private static final JWSHeader HEADER = new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build();
+  private final Cle acces;
+  private final Cle refresh;
   private final long accessTtlSeconds;
   private final long refreshTtlSeconds;
 
-  /** Secrets et durées lus dans l'environnement. */
+  /** Une clé HMAC : signature et vérification. Nimbus exige au moins 256 bits. */
+  private record Cle(MACSigner signer, MACVerifier verifier) {
+    static Cle depuis(String secret, String nom) {
+      byte[] octets = secret.getBytes(StandardCharsets.UTF_8);
+      try {
+        return new Cle(new MACSigner(octets), new MACVerifier(octets));
+      } catch (KeyLengthException e) {
+        throw new IllegalStateException(nom + " doit contenir au moins 32 octets.", e);
+      } catch (JOSEException e) {
+        throw new IllegalStateException(nom + " inutilisable.", e);
+      }
+    }
+  }
+
+  /** Clés et durées lues dans l'environnement. */
   @Autowired
   public JwtHs256() {
     this(Env.JWT_SECRET, Env.JWT_REFRESH_SECRET,
@@ -37,31 +54,31 @@ public class JwtHs256 implements JwtTokenService {
   }
 
   JwtHs256(String accessSecret, String refreshSecret, long accessTtlSeconds, long refreshTtlSeconds) {
-    this.accessSecret = accessSecret;
-    this.refreshSecret = refreshSecret;
+    this.acces = Cle.depuis(accessSecret, "JWT_SECRET");
+    this.refresh = Cle.depuis(refreshSecret, "JWT_REFRESH_SECRET");
     this.accessTtlSeconds = accessTtlSeconds;
     this.refreshTtlSeconds = refreshTtlSeconds;
   }
 
   @Override
   public String signAccessToken(String userId, String sessionId, String role, long generation) {
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("userId", userId);
-    payload.put("sessionId", sessionId);
-    payload.put("role", role);
-    payload.put("type", "access");
-    payload.put("gen", generation);
-    return sign(payload, accessSecret, accessTtlSeconds);
+    Map<String, Object> claims = new LinkedHashMap<>();
+    claims.put("userId", userId);
+    claims.put("sessionId", sessionId);
+    claims.put("role", role);
+    claims.put("type", "access");
+    claims.put("gen", generation);
+    return sign(claims, acces, accessTtlSeconds);
   }
 
   @Override
   public String signRefreshToken(String userId, String sessionId, long generation) {
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("userId", userId);
-    payload.put("sessionId", sessionId);
-    payload.put("type", "refresh");
-    payload.put("gen", generation);
-    return sign(payload, refreshSecret, refreshTtlSeconds);
+    Map<String, Object> claims = new LinkedHashMap<>();
+    claims.put("userId", userId);
+    claims.put("sessionId", sessionId);
+    claims.put("type", "refresh");
+    claims.put("gen", generation);
+    return sign(claims, refresh, refreshTtlSeconds);
   }
 
   @Override
@@ -71,51 +88,46 @@ public class JwtHs256 implements JwtTokenService {
 
   @Override
   public Map<String, Object> verifyAccessToken(String token) {
-    return verify(token, accessSecret, "access", "Token invalide");
+    return verify(token, acces, "access", "Token invalide");
   }
 
   @Override
   public Map<String, Object> verifyRefreshToken(String token) {
-    return verify(token, refreshSecret, "refresh", "Refresh token invalide");
+    return verify(token, refresh, "refresh", "Refresh token invalide");
   }
 
-  private String sign(Map<String, Object> payload, String secret, long ttlSeconds) {
+  private static String sign(Map<String, Object> claims, Cle cle, long ttlSeconds) {
     long now = System.currentTimeMillis() / 1000;
-    payload.put("iat", now);
-    payload.put("exp", now + ttlSeconds);
+    JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder();
+    claims.forEach(builder::claim);
+    builder.issueTime(new Date(now * 1000)).expirationTime(new Date((now + ttlSeconds) * 1000));
+    SignedJWT jwt = new SignedJWT(HEADER, builder.build());
     try {
-      String body = ENCODER.encodeToString(JSON.writeValueAsBytes(payload));
-      String signingInput = HEADER + "." + body;
-      return signingInput + "." + ENCODER.encodeToString(hmac(signingInput, secret));
-    } catch (Exception e) {
+      jwt.sign(cle.signer());
+    } catch (JOSEException e) {
       throw new IllegalStateException("Signature du jeton impossible", e);
     }
+    return jwt.serialize();
   }
 
-  private Map<String, Object> verify(String token, String secret, String type, String errorMessage) {
+  /** Les dates (iat, exp) sont rendues en secondes, comme dans le jeton. */
+  private static Map<String, Object> verify(String token, Cle cle, String type, String errorMessage) {
     try {
-      String[] parts = token.split("\\.");
-      if (parts.length != 3) throw AppException.unauthorized(errorMessage);
-      Map<String, Object> header = JSON.readValue(DECODER.decode(parts[0]), new TypeReference<>() {});
-      if (!"HS256".equals(header.get("alg"))) throw AppException.unauthorized(errorMessage);
-      byte[] expected = hmac(parts[0] + "." + parts[1], secret);
-      if (!MessageDigest.isEqual(expected, DECODER.decode(parts[2]))) throw AppException.unauthorized(errorMessage);
-      Map<String, Object> payload = JSON.readValue(DECODER.decode(parts[1]), new TypeReference<>() {});
-      Object exp = payload.get("exp");
-      if (!(exp instanceof Number number) || number.longValue() <= System.currentTimeMillis() / 1000 || !type.equals(payload.get("type"))) {
+      SignedJWT jwt = SignedJWT.parse(token);
+      if (!JWSAlgorithm.HS256.equals(jwt.getHeader().getAlgorithm()) || !jwt.verify(cle.verifier())) {
         throw AppException.unauthorized(errorMessage);
       }
-      return payload;
+      JWTClaimsSet claims = jwt.getJWTClaimsSet();
+      Date exp = claims.getExpirationTime();
+      if (exp == null || exp.getTime() / 1000 <= System.currentTimeMillis() / 1000 || !type.equals(claims.getClaim("type"))) {
+        throw AppException.unauthorized(errorMessage);
+      }
+      return new LinkedHashMap<>(claims.toJSONObject());
     } catch (AppException e) {
       throw e;
-    } catch (Exception e) {
+    } catch (ParseException | JOSEException | RuntimeException e) {
+      // Jeton illisible ou forgé, quelle qu'en soit la forme : refus, jamais d'erreur 500.
       throw AppException.unauthorized(errorMessage);
     }
-  }
-
-  private static byte[] hmac(String input, String secret) throws Exception {
-    Mac mac = Mac.getInstance("HmacSHA256");
-    mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-    return mac.doFinal(input.getBytes(StandardCharsets.UTF_8));
   }
 }

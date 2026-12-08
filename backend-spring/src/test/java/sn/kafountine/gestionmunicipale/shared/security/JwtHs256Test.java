@@ -75,4 +75,40 @@ class JwtHs256Test {
     refuse(() -> jwt.verifyAccessToken("pas-un-jeton"));
     refuse(() -> jwt.verifyAccessToken("a.b.c"));
   }
+
+  @Test
+  void unJetonAuFormatDOrigineResteValide() {
+    // Format des jetons émis avant Nimbus (en-tête et champs écrits à la main) : les sessions ouvertes survivent.
+    String cle = CLE_ACCES;
+    long exp = System.currentTimeMillis() / 1000 + 600;
+    String entete = b64("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
+    String corps = b64("{\"userId\":\"u1\",\"sessionId\":\"s1\",\"role\":\"AGENT\",\"type\":\"access\",\"gen\":3,\"iat\":1,\"exp\":" + exp + "}");
+    String jeton = entete + "." + corps + "." + hmac(entete + "." + corps, cle);
+    Map<String, Object> payload = jwt.verifyAccessToken(jeton);
+    assertEquals("AGENT", payload.get("role"));
+    assertEquals(3L, ((Number) payload.get("gen")).longValue());
+    assertEquals(exp, ((Number) payload.get("exp")).longValue());
+  }
+
+  @Test
+  void uneCleTropCourteEstRefuseeAuDemarrage() {
+    assertThrows(IllegalStateException.class, () -> new JwtHs256("courte", CLE_REFRESH, 900, 3600));
+  }
+
+  @Test
+  void unJetonVideOuNulEstRefuseSansErreurServeur() {
+    refuse(() -> jwt.verifyAccessToken(""));
+    refuse(() -> jwt.verifyAccessToken(null));
+    refuse(() -> jwt.verifyAccessToken("@@@.###.$$$"));
+  }
+
+  private static String hmac(String entree, String cle) {
+    try {
+      javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+      mac.init(new javax.crypto.spec.SecretKeySpec(cle.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+      return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(entree.getBytes(StandardCharsets.UTF_8)));
+    } catch (java.security.GeneralSecurityException e) {
+      throw new IllegalStateException(e);
+    }
+  }
 }

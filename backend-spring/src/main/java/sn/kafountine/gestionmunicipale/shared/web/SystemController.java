@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.shared.web;
 
+import sn.kafountine.gestionmunicipale.shared.security.Public;
 import jakarta.servlet.http.HttpServletRequest;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +29,7 @@ public class SystemController {
   }
 
   @GetMapping("/health")
+  @Public
   public Map<String, Object> health() {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("status", "OK");
@@ -37,6 +39,7 @@ public class SystemController {
   }
 
   @GetMapping("/ready")
+  @Public
   public ResponseEntity<Map<String, Object>> ready() {
     boolean database = db.ping();
     boolean redis = kv.ping();
@@ -51,6 +54,7 @@ public class SystemController {
 
   /** Spécification OpenAPI de l'API, identique à celle publiée par Node sur /api-docs. */
   @GetMapping("/api-docs/openapi.json")
+  @Public
   public ResponseEntity<?> openApi() throws java.io.IOException {
     if (!Env.ENABLE_API_DOCS) {
       Map<String, Object> body = new LinkedHashMap<>();
@@ -64,6 +68,7 @@ public class SystemController {
   }
 
   @GetMapping("/metrics")
+  @Public
   public ResponseEntity<?> metrics(HttpServletRequest request) {
     if (!Env.ENABLE_METRICS) {
       Map<String, Object> body = new LinkedHashMap<>();

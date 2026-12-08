@@ -16,7 +16,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Cookies;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
-import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
+import sn.kafountine.gestionmunicipale.shared.security.Public;
 import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
@@ -38,6 +38,7 @@ public class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
       Pattern.compile("^/exports/(report|receipt)\\.pdf$"),
       Pattern.compile("^/audit/export$"));
 
+  private static final String PACKAGE_APPLICATION = "sn.kafountine.gestionmunicipale";
   private final JwtTokenService tokens;
   private final RateLimiter rateLimiter;
   private final SessionsRevoquees sessions;
@@ -57,13 +58,20 @@ public class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
     if (!(handler instanceof HandlerMethod method)) return true;
     Roles roles = method.getMethodAnnotation(Roles.class);
-    boolean authenticated = roles != null || method.hasMethodAnnotation(Authenticated.class)
-        || method.getBeanType().isAnnotationPresent(Authenticated.class);
-    if (authenticated) authenticate(request);
+    if (!estPublique(method)) authenticate(request);
     if (roles != null) authorize(request, roles.value());
     RateLimit limit = method.getMethodAnnotation(RateLimit.class);
     if (limit != null) rateLimiter.check(request, response, limit.prefix(), limit.windowMs(), limit.max(), limit.key(), null);
     return true;
+  }
+
+  /**
+   * Fermé par défaut : une route de l'application n'est ouverte que si elle porte {@link Public}.
+   * Les routes des bibliothèques (documentation générée) gardent leur propre réglage.
+   */
+  static boolean estPublique(HandlerMethod method) {
+    if (!method.getBeanType().getPackageName().startsWith(PACKAGE_APPLICATION)) return true;
+    return method.hasMethodAnnotation(Public.class) || method.getBeanType().isAnnotationPresent(Public.class);
   }
 
   /** authenticate.ts : jeton d'accès (Bearer ou cookie) vérifié, puis règle de consultation seule. */

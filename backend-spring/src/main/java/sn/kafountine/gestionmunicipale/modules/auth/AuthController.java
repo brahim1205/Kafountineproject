@@ -1,5 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.auth;
 
+import sn.kafountine.gestionmunicipale.shared.security.Public;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -35,6 +36,7 @@ public class AuthController {
 
   /** Limite par IP (plafond large), puis par compte visé et IP ; ensuite la validation (même ordre que Node). */
   @PostMapping("/login")
+  @Public
   public ResponseEntity<Map<String, Object>> login(@Body JsonNode body, HttpServletRequest request, HttpServletResponse response) {
     rateLimiter.check(request, response, "auth-login-ip", Env.LOGIN_RATE_LIMIT_WINDOW_MS, Env.LOGIN_RATE_LIMIT_MAX * 10, RateLimiter.KeyKind.IP, null);
     String rawEmail = body != null && body.has("email") && body.get("email").isTextual() ? body.get("email").asText() : "";
@@ -79,6 +81,7 @@ public class AuthController {
 
   @PostMapping("/refresh")
   @RateLimit(prefix = "auth-refresh", windowMs = 5 * 60 * 1000, max = 20)
+  @Public
   public ResponseEntity<Map<String, Object>> refresh(@Body JsonNode body, HttpServletRequest request, HttpServletResponse response) {
     Input input = Input.body(body);
     String fromBody = input.str("refreshToken").max(2048).optional();
@@ -92,6 +95,7 @@ public class AuthController {
 
   @PostMapping("/forgot-password")
   @RateLimit(prefix = "auth-forgot-password", windowMs = 15 * 60 * 1000, max = 5)
+  @Public
   public ResponseEntity<Map<String, Object>> forgotPassword(@Body JsonNode body) {
     Input input = Input.body(body);
     String email = input.str("email").trimmed(5, 254, "Email invalide").email("Email invalide").lower().required();

@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
@@ -23,6 +24,24 @@ public class JwtHs256 implements JwtTokenService {
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
   private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
   private static final String HEADER = ENCODER.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+  private final String accessSecret;
+  private final String refreshSecret;
+  private final long accessTtlSeconds;
+  private final long refreshTtlSeconds;
+
+  /** Secrets et durées lus dans l'environnement. */
+  @Autowired
+  public JwtHs256() {
+    this(Env.JWT_SECRET, Env.JWT_REFRESH_SECRET,
+        Env.durationSeconds(Env.JWT_EXPIRES_IN, 900), Env.durationSeconds(Env.JWT_REFRESH_EXPIRES_IN, 7L * 24 * 3600));
+  }
+
+  JwtHs256(String accessSecret, String refreshSecret, long accessTtlSeconds, long refreshTtlSeconds) {
+    this.accessSecret = accessSecret;
+    this.refreshSecret = refreshSecret;
+    this.accessTtlSeconds = accessTtlSeconds;
+    this.refreshTtlSeconds = refreshTtlSeconds;
+  }
 
   @Override
   public String signAccessToken(String userId, String sessionId, String role, long generation) {
@@ -32,7 +51,7 @@ public class JwtHs256 implements JwtTokenService {
     payload.put("role", role);
     payload.put("type", "access");
     payload.put("gen", generation);
-    return sign(payload, Env.JWT_SECRET, Env.durationSeconds(Env.JWT_EXPIRES_IN, 900));
+    return sign(payload, accessSecret, accessTtlSeconds);
   }
 
   @Override
@@ -42,22 +61,22 @@ public class JwtHs256 implements JwtTokenService {
     payload.put("sessionId", sessionId);
     payload.put("type", "refresh");
     payload.put("gen", generation);
-    return sign(payload, Env.JWT_REFRESH_SECRET, refreshTtlSeconds());
+    return sign(payload, refreshSecret, refreshTtlSeconds);
   }
 
   @Override
   public long refreshTtlSeconds() {
-    return Env.durationSeconds(Env.JWT_REFRESH_EXPIRES_IN, 7L * 24 * 3600);
+    return refreshTtlSeconds;
   }
 
   @Override
   public Map<String, Object> verifyAccessToken(String token) {
-    return verify(token, Env.JWT_SECRET, "access", "Token invalide");
+    return verify(token, accessSecret, "access", "Token invalide");
   }
 
   @Override
   public Map<String, Object> verifyRefreshToken(String token) {
-    return verify(token, Env.JWT_REFRESH_SECRET, "refresh", "Refresh token invalide");
+    return verify(token, refreshSecret, "refresh", "Refresh token invalide");
   }
 
   private String sign(Map<String, Object> payload, String secret, long ttlSeconds) {

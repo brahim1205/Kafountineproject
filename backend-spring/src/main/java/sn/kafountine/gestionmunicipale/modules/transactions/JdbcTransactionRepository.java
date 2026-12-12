@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /** Implémentation JDBC de {@link TransactionRepository}. */
 @Repository
@@ -70,8 +70,8 @@ public class JdbcTransactionRepository implements TransactionRepository {
       clauses.add("t.\"agentId\" = :agentId");
       params.addValue("agentId", criteria.agentId());
     }
-    Instant from = Js.utcDay(criteria.startDate());
-    Instant until = Js.utcDay(criteria.endDate());
+    Instant from = Formats.utcDay(criteria.startDate());
+    Instant until = Formats.utcDay(criteria.endDate());
     if (from != null) {
       clauses.add("t.\"date\" >= :from");
       params.addValue("from", Timestamp.from(from));

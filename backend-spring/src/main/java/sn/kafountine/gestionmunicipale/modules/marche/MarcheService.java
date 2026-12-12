@@ -23,7 +23,7 @@ import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /** Règles métier des places et paiements du marché ; SQL dans {@link MarcheRepository}. */
 @Service
@@ -199,7 +199,7 @@ public class MarcheService {
     String statut = rempli(input.statut()) ? input.statut() : "PAYE";
     boolean encaisse = statut.equals("PAYE");
     // La date d'un encaissement est celle du serveur : elle ne se choisit pas.
-    Instant datePaiement = encaisse || !rempli(input.datePaiement()) ? Instant.now() : Js.parseDate(input.datePaiement());
+    Instant datePaiement = encaisse || !rempli(input.datePaiement()) ? Instant.now() : Formats.parseDate(input.datePaiement());
     if (datePaiement == null) throw AppException.validation("Date invalide.");
     if (encaisse) caisse.assertOuverte(actor.userId(), datePaiement);
     String numeroRecu = encaisse ? numeros.next(NumeroSequence.Series.RECU_MARCHE, year) : null;
@@ -215,7 +215,7 @@ public class MarcheService {
     MarcheRepository.Encaissement encaissement = new MarcheRepository.Encaissement(montant, reference, datePaiement, numeroRecu, modePaiement, agentId);
     PaiementMarche created = due != null ? marche.encaisserDu(due.id(), encaissement)
         : marche.insererPaiement(Db.uuid(), placeId, periode, statut, year, encaissement);
-    auditTrail.record(actor, "Paiement marché", "Marché", "Paiement enregistré pour la place " + place.numeroPlace() + " (" + Js.num(montant) + " FCFA)");
+    auditTrail.record(actor, "Paiement marché", "Marché", "Paiement enregistré pour la place " + place.numeroPlace() + " (" + Formats.num(montant) + " FCFA)");
     return MarcheVues.paiement(PaiementMarche.depuisLigne(created, place));
   }
 
@@ -227,7 +227,7 @@ public class MarcheService {
     Common.assertRecordYearOpen(payment.year() == null ? 0 : payment.year());
     caisse.assertOuverte(payment.agentId(), payment.datePaiement());
     marche.annulerPaiement(id);
-    auditTrail.record(actor, "Annulation paiement marché", "Marché", "Paiement " + payment.periode() + " annulé (" + Js.num(payment.montant()) + " FCFA) : " + motif, "warning");
+    auditTrail.record(actor, "Annulation paiement marché", "Marché", "Paiement " + payment.periode() + " annulé (" + Formats.num(payment.montant()) + " FCFA) : " + motif, "warning");
   }
 
   public MarcheVues.Statistiques stats(int year) {

@@ -51,7 +51,7 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 - `shared/` ne dépend d'aucun module : ce qu'il demande à un module passe par un port déclaré
   dans `shared/`.
 - Les règles communes sont écrites une seule fois : texte (`Texte`), fragments SQL (`Sql`),
-  lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Js`), validation des entrées
+  lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Formats`), validation des entrées
   (`Input`, avec un fichier par type de champ : `Str`, `Num`, `Bool`).
 - Les repositories renvoient des objets typés (`record`) : une ligne lue en base devient un
   objet métier dans sa méthode `depuis(row)`, seul endroit où une ligne `Map` est lue. Les `Map`

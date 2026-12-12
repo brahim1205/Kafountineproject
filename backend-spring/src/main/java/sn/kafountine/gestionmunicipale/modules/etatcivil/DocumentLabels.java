@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /**
  * Libellés des documents d'état civil : l'identifiant du catalogue
@@ -47,14 +47,14 @@ public final class DocumentLabels {
 
   static {
     for (String[] entry : LABELS) {
-      for (String key : List.of(Js.slugify(entry[0]), "etat-civil-" + Js.slugify(entry[0]), Js.slugify(entry[1]))) BY_KEY.put(key, entry[1]);
+      for (String key : List.of(Formats.slugify(entry[0]), "etat-civil-" + Formats.slugify(entry[0]), Formats.slugify(entry[1]))) BY_KEY.put(key, entry[1]);
     }
   }
 
   public static String label(String raw) {
     String value = raw == null ? "" : raw.strip();
     if (value.isEmpty()) return value;
-    String label = BY_KEY.get(Js.slugify(value));
+    String label = BY_KEY.get(Formats.slugify(value));
     if (label != null) return label;
     String withoutPrefix = NAME_PREFIX.matcher(ID_PREFIX.matcher(value).replaceFirst("")).replaceFirst("");
     String text = withoutPrefix.matches("^[a-z0-9-]+$") ? withoutPrefix.replace("-", " ") : withoutPrefix;

@@ -8,7 +8,7 @@ import sn.kafountine.gestionmunicipale.modules.transactions.TransactionVues;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /** Taxe de passage des camions frigorifiques (arrêté du 8 mai 2024, section VI), payée par ticket. */
 @Service
@@ -79,7 +79,7 @@ public class TaxePassageService {
         CATEGORIE_CAMIONS, service, 1, tarif, modePaiement, "PAYE", null));
     quai.lierTicket(expeditionId, ticket.id());
     auditTrail.record(actor, "Taxe de passage camion", "Quai de pêche", "Expédition " + expedition.numero() + " : ticket " + ticket.numero()
-        + " (" + service + ", " + Js.num(tarif) + " FCFA)", "success");
+        + " (" + service + ", " + Formats.num(tarif) + " FCFA)", "success");
     return QuaiPecheVues.expedition(expedition(expeditionId));
   }
 }

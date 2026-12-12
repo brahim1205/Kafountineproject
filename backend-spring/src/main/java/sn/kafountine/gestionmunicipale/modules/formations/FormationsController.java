@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.Body;
@@ -31,7 +31,7 @@ public class FormationsController {
   }
 
   private static boolean validDate(String value) {
-    return Js.parseDate(value) != null;
+    return Formats.parseDate(value) != null;
   }
 
   private static String requiredDate(Input input, String key) {

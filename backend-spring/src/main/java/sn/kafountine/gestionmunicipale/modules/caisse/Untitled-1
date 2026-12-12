@@ -41,7 +41,7 @@ backend-spring/
     │   │       ├── persistence/    Db, Kv, Sql
     │   │       ├── security/       AuthUser, Authenticated, JwtTokenService,
     │   │       │                   PasswordPolicy, RateLimit, Roles
-    │   │       ├── text/           Js
+    │   │       ├── text/           Formats
     │   │       ├── validation/     Common, Input
     │   │       └── web/            AccessInterceptor, Body, BodyParsing, IdempotencyFilter,
     │   │                           RateLimiter, RequestContext, SystemController, WebFilters

@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.text.Texte;
 
 /** Implémentation JDBC de {@link TaxCatalog}. */
@@ -78,7 +78,7 @@ public class JdbcTaxCatalog implements TaxCatalog {
   }
 
   private static Service service(String categoryId, String nom, double tarif, String unite, String calcul) {
-    return new Service(categoryId + "-" + Js.slugify(nom), nom, tarif, unite, calcul != null && !calcul.isEmpty() ? calcul : null);
+    return new Service(categoryId + "-" + Formats.slugify(nom), nom, tarif, unite, calcul != null && !calcul.isEmpty() ? calcul : null);
   }
 
   private List<Map<String, Object>> rows(String categoryId) {

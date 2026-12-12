@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.validation.Str;
@@ -123,7 +123,7 @@ public class MarcheController {
     String reference = input.str("reference").max(120).optional();
     String periode = input.str("periode").trimmed(1, 80, "Période requise").required();
     String statut = input.str("statut").oneOf(PAYMENT_STATUTS).optional();
-    String datePaiement = input.str("datePaiement").max(50).refine(v -> Js.parseDate(v) != null, "Date invalide").optional();
+    String datePaiement = input.str("datePaiement").max(50).refine(v -> Formats.parseDate(v) != null, "Date invalide").optional();
     String mode = input.str("modePaiement").oneOf(Common.MODES_PAIEMENT).optional();
     Integer year = Common.year(input);
     input.check();

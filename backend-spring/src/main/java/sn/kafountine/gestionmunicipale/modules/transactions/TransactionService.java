@@ -30,7 +30,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 
@@ -160,7 +160,7 @@ public class TransactionService implements EnregistrementTicket {
   // --- Export CSV --------------------------------------------------------------------------------
 
   private static String cell(Object value) {
-    String text = value == null ? "" : value instanceof Double d ? Js.num(d) : value.toString();
+    String text = value == null ? "" : value instanceof Double d ? Formats.num(d) : value.toString();
     return CSV_SPECIAL.matcher(text).find() ? "\"" + text.replace("\"", "\"\"") + "\"" : text;
   }
 
@@ -273,7 +273,7 @@ public class TransactionService implements EnregistrementTicket {
     tickets.inserer(new TransactionRepository.Nouveau(id, numero, input.contribuableId(), input.agentId(), categorie, service, quantite, montant,
         firstNonEmpty(input.modePaiement(), "ESPECE"), firstNonEmpty(input.statut(), "PAYE"), date, year, Instant.now()));
     TransactionVues.Ticket created = ticketEcrit(id);
-    auditTrail.record(actor, "Encaissement", "Recettes", "Transaction " + numero + " enregistrée : " + service + " (" + Js.num(montant) + " FCFA)");
+    auditTrail.record(actor, "Encaissement", "Recettes", "Transaction " + numero + " enregistrée : " + service + " (" + Formats.num(montant) + " FCFA)");
     return created;
   }
 
@@ -340,7 +340,7 @@ public class TransactionService implements EnregistrementTicket {
     }
     TransactionVues.Ticket updated = ticketEcrit(id);
     String montant = montantFinal == null || montantFinal == before.montant() ? ""
-        : " ; montant " + Js.num(before.montant()) + " → " + Js.num(montantFinal) + " FCFA";
+        : " ; montant " + Formats.num(before.montant()) + " → " + Formats.num(montantFinal) + " FCFA";
     auditTrail.record(actor, "Modification transaction", "Recettes", "Transaction " + before.numero() + " modifiée" + montant, "warning");
     return updated;
   }
@@ -354,6 +354,6 @@ public class TransactionService implements EnregistrementTicket {
       throw AppException.conflict("Cette recette est déjà annulée.");
     }
     auditTrail.record(actor, "Annulation transaction", "Recettes",
-        "Transaction " + existing.numero() + " annulée : " + existing.service() + " (" + Js.num(existing.montant()) + " FCFA)", "warning");
+        "Transaction " + existing.numero() + " annulée : " + existing.service() + " (" + Formats.num(existing.montant()) + " FCFA)", "warning");
   }
 }

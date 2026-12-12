@@ -22,7 +22,7 @@ import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 
 /**
@@ -172,7 +172,7 @@ public class MotoService {
         MotoReglement.libelleMois(paiementDate.atZone(ZoneOffset.UTC).toLocalDate()), numeros.next(NumeroSequence.Series.RECU_MOTO, motoYear),
         auditTrail.displayName(actor.userId()), motoYear, fiche.prochainPaiement(), actor.userId(), null);
     auditTrail.record(actor, "Paiement moto", "Motos", "Droit d'adhésion encaissé pour la moto " + fiche.matricule() + " ("
-        + Js.num(MotoReglement.DROIT_ADHESION) + " FCFA)");
+        + Formats.num(MotoReglement.DROIT_ADHESION) + " FCFA)");
     Instant now = Instant.now();
     return MotoVues.moto(fiche, now).avecAdhesion(MotoVues.paiement(adhesion, now));
   }
@@ -222,8 +222,8 @@ public class MotoService {
     String nextProprietaireId = input.proprietaireId() == null ? existing.proprietaireId() : input.proprietaireId().strip();
     String nextConducteurId = !input.conducteurProvided() ? existing.conducteurId() : ouNull(ouVide(input.conducteurId()).strip());
     MotoFiche.Titulaires personnes = titulaires(nextProprietaireId, nextConducteurId);
-    Instant prochain = input.prochainPaiement() == null ? existing.prochainPaiement() : Js.dateExigee(input.prochainPaiement());
-    Instant dernier = input.dernierPaiement() == null ? existing.dernierPaiement() : Js.dateExigee(input.dernierPaiement());
+    Instant prochain = input.prochainPaiement() == null ? existing.prochainPaiement() : Formats.dateExigee(input.prochainPaiement());
+    Instant dernier = input.dernierPaiement() == null ? existing.dernierPaiement() : Formats.dateExigee(input.dernierPaiement());
     MotoFiche fiche = motos.modifier(motoId, new MotoRepository.Fiche(nextMatricule,
         rempli(input.marque()) ? input.marque().strip() : existing.marque(),
         rempli(input.modele()) ? input.modele().strip() : existing.modele(),

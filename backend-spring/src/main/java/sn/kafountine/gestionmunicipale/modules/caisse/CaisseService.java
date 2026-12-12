@@ -17,7 +17,7 @@ import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /** Journal d'encaissement de chaque agent, et clôture de sa caisse par jour ; SQL dans {@link CaisseRepository}. */
 @Service
@@ -201,8 +201,8 @@ public class CaisseService implements CaisseOuverte {
     } catch (org.springframework.dao.DuplicateKeyException duplicate) {
       throw AppException.conflict("Cette caisse est déjà clôturée pour le " + date + ".");
     }
-    auditTrail.record(actor, "Clôture de caisse", "Caisse", "Caisse de " + journal.agent() + " du " + date + " : attendu " + Js.num(attendu)
-        + " FCFA, compté " + Js.num(montantCompte) + " FCFA, écart " + Js.num(ecart) + " FCFA", ecart == 0 ? "success" : "warning");
+    auditTrail.record(actor, "Clôture de caisse", "Caisse", "Caisse de " + journal.agent() + " du " + date + " : attendu " + Formats.num(attendu)
+        + " FCFA, compté " + Formats.num(montantCompte) + " FCFA, écart " + Formats.num(ecart) + " FCFA", ecart == 0 ? "success" : "warning");
     return CaisseVues.cloture(caisses.cloture(cible, date));
   }
 
@@ -230,6 +230,6 @@ public class CaisseService implements CaisseOuverte {
     if (actor.userId().equals(row.agentId())) throw AppException.forbidden("Votre propre caisse doit être rouverte par une autre personne.");
     caisses.supprimer(id);
     auditTrail.record(actor, "Réouverture de caisse", "Caisse", "Clôture du " + row.jour() + " rouverte : " + motif.strip()
-        + " (attendu " + Js.num(row.montantAttendu()) + " FCFA, compté " + Js.num(row.montantCompte()) + " FCFA)", "warning");
+        + " (attendu " + Formats.num(row.montantAttendu()) + " FCFA, compté " + Formats.num(row.montantCompte()) + " FCFA)", "warning");
   }
 }

@@ -11,7 +11,7 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /** Lignes et demandes budgétaires. */
 @Service
@@ -127,7 +127,7 @@ public class BudgetService {
     if (service.isEmpty() || description.isEmpty()) throw AppException.validation("Le service et la description sont requis.");
     if (montant <= 0) throw AppException.validation("Le montant demandé doit être supérieur à zéro.");
     BudgetVues.Demande request = budget.insererDemande(Db.uuid(), service, description, montant, year, actor.userId());
-    auditTrail.record(actor, "Création demande budgétaire", "Budget", "Demande " + request.id() + " créée pour " + service + " (" + Js.num(montant) + " FCFA)");
+    auditTrail.record(actor, "Création demande budgétaire", "Budget", "Demande " + request.id() + " créée pour " + service + " (" + Formats.num(montant) + " FCFA)");
     return request;
   }
 

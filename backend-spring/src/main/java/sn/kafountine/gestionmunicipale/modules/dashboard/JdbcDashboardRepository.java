@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Repository;
-import sn.kafountine.gestionmunicipale.modules.motos.JdbcMotoRepository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
 /** Implémentation JDBC de {@link DashboardRepository}. */
@@ -147,13 +146,6 @@ public class JdbcDashboardRepository implements DashboardRepository {
   @Override
   public long nombreFormations(int year) {
     return db.count("SELECT COUNT(*) FROM \"TrainingProgram\" WHERE \"year\" = :year", Db.params("year", year));
-  }
-
-  @Override
-  public List<EcheanceMoto> motos(int year) {
-    return db.list("SELECT \"enRetard\", \"prochainPaiement\" FROM \"MotoRegistration\" m WHERE \"year\" = :year AND " + JdbcMotoRepository.VISIBLE,
-        Db.params("year", year)).stream()
-        .map(r -> new EcheanceMoto(Boolean.TRUE.equals(r.get("enRetard")), Db.date(r, "prochainPaiement"))).toList();
   }
 
   /** Statut de chaque élément de l'année d'une table (places, demandes, dossiers, commissions…). */

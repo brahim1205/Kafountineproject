@@ -11,8 +11,8 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
 /** Implémentation JDBC de {@link MotoRepository}. */
 @Repository
 public class JdbcMotoRepository implements MotoRepository {
-  /** Filtre SQL (alias m) qui écarte les motos retirées ; repris par le tableau de bord. */
-  public static final String VISIBLE = "m.\"statut\" <> '" + STATUT_SUPPRIMEE + "'";
+  /** Filtre SQL (alias m) qui écarte les motos retirées. */
+  private static final String VISIBLE = "m.\"statut\" <> '" + STATUT_SUPPRIMEE + "'";
 
   private static final String SELECT_MOTO = """
       SELECT m.*, p."nom" AS "proprietaireNom", p."prenom" AS "proprietairePrenom", p."nin" AS "proprietaireNin", p."telephone" AS "proprietaireTelephone",
@@ -165,7 +165,7 @@ public class JdbcMotoRepository implements MotoRepository {
 
   @Override
   public List<Echeance> fichesPourStatistiques(int year) {
-    return db.list("SELECT \"enRetard\", \"statut\", \"prochainPaiement\" FROM \"MotoRegistration\" m WHERE \"year\" = :year AND " + VISIBLE, Db.params("year", year))
+    return db.list("SELECT \"enRetard\", \"prochainPaiement\" FROM \"MotoRegistration\" m WHERE \"year\" = :year AND " + VISIBLE, Db.params("year", year))
         .stream().map(r -> new Echeance(Boolean.TRUE.equals(r.get("enRetard")), Db.date(r, "prochainPaiement"))).toList();
   }
 

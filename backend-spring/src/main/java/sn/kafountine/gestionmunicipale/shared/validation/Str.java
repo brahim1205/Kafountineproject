@@ -12,14 +12,14 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Chaîne Zod (z.string().trim() puis contrôles). Les contrôles sont évalués à la fin, tous ensemble
- * comme Zod v4 (un « x » donne à la fois l'erreur de longueur et celle de format) ; une erreur de
+ * Chaîne saisie (rognée puis contrôlée). Les contrôles sont évalués à la fin, tous ensemble
+ * (un « x » donne à la fois l'erreur de longueur et celle de format) ; une erreur de
  * type arrête l'évaluation. Terminaisons :
  * <ul>
- *   <li>{@link #required()} : champ obligatoire (z.string()…) ;</li>
+ *   <li>{@link #required()} : champ obligatoire ;</li>
  *   <li>{@link #optional()} : optionalTrimmedString (union, « » conservé, null refusé « Entrée invalide ») ;</li>
  *   <li>{@link #optionalPlain()} : trimmedString(…).optional() (erreur de type détaillée) ;</li>
- *   <li>{@link #optionalOrEmpty()} : union avec z.literal('') transformé en absent.</li>
+ *   <li>{@link #optionalOrEmpty()} : « » est traité comme absent.</li>
  * </ul>
  */
 public final class Str {
@@ -31,7 +31,7 @@ public final class Str {
   private final String key;
   private final JsonNode raw;
   private final List<Rule> rules = new ArrayList<>();
-  /** Contrôles de longueur, que Zod applique aussi à un tableau reçu à la place d'une chaîne. */
+  /** Contrôles de longueur, appliqués aussi à un tableau reçu à la place d'une chaîne. */
   private final List<java.util.function.IntFunction<String>> lengthRules = new ArrayList<>();
   private boolean nullable;
   private boolean lower;
@@ -49,7 +49,7 @@ public final class Str {
     nullValue = raw != null && raw.isNull();
   }
 
-  /** Accepte null (z.string().nullable()). */
+  /** Accepte null. */
   public Str nullable() {
     nullable = true;
     return this;
@@ -88,7 +88,7 @@ public final class Str {
     return max(max, null);
   }
 
-  /** trimmedString(min, max, message) de sanitizers.ts. */
+  /** Texte rogné, longueur entre min et max, sinon le message donné. */
   public Str trimmed(int min, int max, String message) {
     return min(min, message).max(max, message + " (max " + max + ")");
   }
@@ -109,13 +109,13 @@ public final class Str {
     return this;
   }
 
-  /** .refine(prédicat, message) : évalué après les autres contrôles, comme Zod. */
+  /** Contrôle libre (prédicat, message), évalué après les autres contrôles. */
   public Str refine(java.util.function.Predicate<String> ok, String message) {
     rules.add(v -> ok.test(v) ? null : message);
     return this;
   }
 
-  /** z.enum([...]) : toute autre valeur, même absente ou d'un autre type, donne « Option invalide ». */
+  /** Liste de valeurs permises : toute autre valeur, même absente ou d'un autre type, donne « Option invalide ». */
   public Str oneOf(String... values) {
     allowed = values;
     return this;
@@ -183,21 +183,21 @@ public final class Str {
     return evaluate(false);
   }
 
-  /** optionalTrimmedString (ou z.enum(...).optional()) : absent donne null, « » reste « ». */
+  /** Facultatif : absent donne null, « » reste « ». */
   public String optional() {
     if (!present) return null;
     if (nullValue && nullable) return null;
     return evaluate(allowed == null);
   }
 
-  /** trimmedString(...).optional() / z.string().optional() : erreurs de type détaillées. */
+  /** Facultatif, avec erreurs de type détaillées. */
   public String optionalPlain() {
     if (!present) return null;
     if (nullValue && nullable) return null;
     return evaluate(false);
   }
 
-  /** z.union([chaîne contrôlée, z.literal('').transform(() => undefined)]).optional(). */
+  /** Facultatif : « » est traité comme absent, toute autre valeur est contrôlée. */
   public String optionalOrEmpty() {
     if (!present) return null;
     if (raw.isTextual() && raw.asText().isEmpty()) return null;

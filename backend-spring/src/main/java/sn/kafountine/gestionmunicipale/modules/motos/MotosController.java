@@ -23,7 +23,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Num;
 import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/motos (municipal.routes.ts côté Node). */
+/** Routes /api/v1/motos. */
 @RestController
 @RequestMapping("/api/v1/motos")
 public class MotosController {

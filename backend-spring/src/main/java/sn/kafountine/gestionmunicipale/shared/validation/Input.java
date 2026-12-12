@@ -15,14 +15,13 @@ import java.util.regex.Pattern;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
 /**
- * Validation des entrées, équivalente aux schémas Zod « .strict() » du backend Node : clés inconnues
- * refusées, chaînes nettoyées, nombres convertis (z.coerce), erreurs regroupées dans « details »
+ * Validation des entrées : clés inconnues refusées, chaînes nettoyées, nombres convertis, erreurs regroupées dans « details »
  * ({ field, message }) sous le message « Données invalides ».
  */
 public final class Input {
-  /** Regex « email » de Zod v4 (core/regexes.js). */
+  /** Format d'adresse email accepté. */
   static final Pattern EMAIL = Pattern.compile("^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$");
-  /** Regex « uuid » de Zod v4 : version 1 à 8, variante RFC, ou UUID nul / max. */
+  /** UUID : version 1 à 8, variante RFC, ou UUID nul / max. */
   static final Pattern UUID = Pattern.compile("^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$");
 
   private final ObjectNode node;
@@ -31,9 +30,9 @@ public final class Input {
   /** Chemin d'un objet imbriqué (« modules.1 »), vide à la racine. */
   private final String prefix;
   private final Input parent;
-  /** Corps non-objet : Zod s'arrête à l'erreur racine. */
+  /** Corps non-objet : la validation s'arrête à l'erreur racine. */
   private boolean rootFailed;
-  /** Erreur de type (non « continuable ») : les .refine() de l'objet ne s'exécutent pas. */
+  /** Erreur de type : les contrôles globaux de l'objet ne s'exécutent pas. */
   private boolean aborted;
   private final List<Object[]> refinements = new ArrayList<>();
 
@@ -53,7 +52,7 @@ public final class Input {
   }
 
   /**
-   * z.array(z.object({...}).strict()).max(max) : un tableau trop long ne donne que l'erreur de taille ;
+   * Tableau d'objets (clés inconnues refusées), max éléments : un tableau trop long ne donne que l'erreur de taille ;
    * sinon chaque élément est validé par {@code element} (chemins « clé.indice.champ »).
    */
   public <T> List<T> array(String key, int max, java.util.function.Function<Input, T> element) {
@@ -82,7 +81,7 @@ public final class Input {
     return result;
   }
 
-  /** Corps JSON d'une requête (absent ou non-objet : objet vide, comme express.json). */
+  /** Corps JSON d'une requête (absent ou non-objet : objet vide). */
   public static Input body(JsonNode body) {
     if (body == null || body.isNull() || body.isMissingNode()) return new Input(JsonNodeFactory.instance.objectNode());
     if (!body.isObject()) {
@@ -94,7 +93,7 @@ public final class Input {
     return new Input((ObjectNode) body);
   }
 
-  /** Paramètres de requête (chaînes) : les nombres et booléens sont convertis comme z.coerce. */
+  /** Paramètres de requête (chaînes) : les nombres et booléens sont convertis. */
   public static Input query(Map<String, String[]> parameters) {
     ObjectNode node = JsonNodeFactory.instance.objectNode();
     parameters.forEach((key, values) -> {
@@ -102,7 +101,7 @@ public final class Input {
       if (values.length == 1) {
         node.put(key, values[0]);
       } else {
-        // ?a=1&a=2 donne un tableau côté Express (qs).
+        // ?a=1&a=2 donne un tableau.
         com.fasterxml.jackson.databind.node.ArrayNode array = node.putArray(key);
         for (String value : values) array.add(value);
       }
@@ -116,7 +115,7 @@ public final class Input {
     return new Input(node);
   }
 
-  /** Erreur de type, d'énumération ou d'union : elle interrompt les .refine() de l'objet. */
+  /** Erreur de type, d'énumération ou d'union : elle interrompt les contrôles globaux de l'objet. */
   void abortingIssue(String field, String message) {
     aborted = true;
     if (parent != null) parent.aborted = true;
@@ -146,7 +145,7 @@ public final class Input {
     return value == null || value.isMissingNode() ? null : value;
   }
 
-  /** .refine() de l'objet (évalué par check()). */
+  /** Contrôle global de l'objet (évalué par check()). */
   public Input refine(java.util.function.BooleanSupplier ok, String field, String message) {
     refinements.add(new Object[] {ok, field, message});
     return this;
@@ -177,7 +176,7 @@ public final class Input {
   /** Termine la validation : clés inconnues refusées (strict) puis erreurs regroupées. */
   public void check() {
     unknownKeys();
-    // .refine() de l'objet : après les champs et les clés inconnues, sauf erreur de type.
+    // Contrôles globaux de l'objet : après les champs et les clés inconnues, sauf erreur de type.
     if (!aborted) {
       for (Object[] refinement : refinements) {
         if (!((java.util.function.BooleanSupplier) refinement[0]).getAsBoolean()) issue((String) refinement[1], (String) refinement[2]);
@@ -226,7 +225,7 @@ public final class Input {
 
   // --- Champs -----------------------------------------------------------------------------------
 
-  /** Nom du type reçu, comme util.parsedType + TypeDictionary du locale fr de Zod. */
+  /** Nom du type reçu, en français, pour les messages d'erreur de type. */
   static String received(JsonNode raw) {
     if (raw == null || raw.isMissingNode()) return "indéfini";
     if (raw.isNull()) return "null";
@@ -237,19 +236,19 @@ public final class Input {
     return "objet";
   }
 
-  /** Nombre affiché comme en JavaScript (100, 0.5). */
+  /** Nombre affiché sans « .0 » superflu (100, 0.5). */
   static String js(double v) {
     return v == Math.rint(v) && !Double.isInfinite(v) ? Long.toString((long) v) : Double.toString(v);
   }
 
-  /** Number(valeur) de JavaScript. */
+  /** Conversion en nombre (voir Num). */
   public static double jsNumber(JsonNode raw) {
     return Num.coerce(raw);
   }
 
   // --- Aides de conversion ----------------------------------------------------------------------
 
-  /** new Date(chaîne) de JavaScript (voir Js.parseDate) ; null si la date est invalide. */
+  /** Date saisie (voir Js.parseDate) ; null si la date est invalide. */
   public static Instant parseDate(String value) {
     return sn.kafountine.gestionmunicipale.shared.text.Js.parseDate(value);
   }

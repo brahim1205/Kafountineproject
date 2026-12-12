@@ -20,7 +20,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.Body;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/formations et /api/v1/jeunes (formations.routes.ts côté Node). */
+/** Routes /api/v1/formations et /api/v1/jeunes. */
 @RestController
 public class FormationsController {
   private static final String[] STATUTS = {"PLANIFIEE", "EN_COURS", "TERMINEE", "ANNULEE"};

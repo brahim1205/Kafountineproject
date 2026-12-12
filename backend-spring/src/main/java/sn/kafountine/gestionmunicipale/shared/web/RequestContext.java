@@ -11,7 +11,7 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 
-/** Informations de la requête en cours (identifiant, utilisateur, adresse du client), comme AuthRequest côté Node. */
+/** Informations de la requête en cours : identifiant, utilisateur, adresse du client. */
 public final class RequestContext {
   public static final String REQUEST_ID = "kafountine.requestId";
   public static final String USER = "kafountine.user";
@@ -38,7 +38,7 @@ public final class RequestContext {
     return user(current());
   }
 
-  /** Acteur des écritures (journal d'audit), comme actorFrom côté Node. */
+  /** Acteur des écritures (journal d'audit). */
   public static Actor actor() {
     HttpServletRequest request = current();
     AuthUser user = user(request);
@@ -46,12 +46,17 @@ public final class RequestContext {
   }
 
   /**
-   * Adresse du client, même règle que req.ip d'Express avec « trust proxy » : sans confiance, l'adresse de
+   * Adresse du client selon TRUST_PROXY : sans confiance, l'adresse de
    * la connexion ; sinon, en remontant X-Forwarded-For depuis la droite, la première adresse non fiable.
    */
   public static String clientIp(HttpServletRequest request) {
+    return clientIp(request, Env.TRUST_PROXY);
+  }
+
+  /** Même règle, avec le réglage TRUST_PROXY donné. */
+  static String clientIp(HttpServletRequest request, String trustProxy) {
     String remote = normalize(request.getRemoteAddr());
-    String trust = Env.TRUST_PROXY.toLowerCase(Locale.ROOT);
+    String trust = trustProxy.toLowerCase(Locale.ROOT);
     if (trust.isBlank() || trust.equals("false")) return remote;
     String forwarded = request.getHeader("x-forwarded-for");
     if (forwarded == null || forwarded.isBlank()) return remote;
@@ -72,7 +77,11 @@ public final class RequestContext {
     return address.startsWith("::ffff:") ? address.substring(7) : address;
   }
 
+  /** Adresse IP littérale (IPv4 ou IPv6) : un nom d'hôte n'est jamais résolu. */
+  private static final java.util.regex.Pattern IP_LITTERALE = java.util.regex.Pattern.compile("^[0-9A-Fa-f.:]+$");
+
   private static boolean isTrusted(String address, String trust) {
+    if (!IP_LITTERALE.matcher(address).matches()) return false;
     try {
       InetAddress inet = InetAddress.getByName(address);
       if (trust.contains("loopback") && inet.isLoopbackAddress()) return true;

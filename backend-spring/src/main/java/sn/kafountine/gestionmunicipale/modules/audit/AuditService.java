@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
-/** Journal d'audit (AuditService et PrismaAuditLogRepository côté Node). */
+/** Journal d'audit. */
 @Service
 public class AuditService {
 
@@ -44,7 +44,7 @@ public class AuditService {
     return body.append(String.join("\n", lines)).append('\n').toString();
   }
 
-  /** String(valeur) en JavaScript : null devient « null ». */
+  /** Valeur en texte : null devient « null ». */
   private static String str(Object value) {
     return value == null ? "null" : value.toString();
   }

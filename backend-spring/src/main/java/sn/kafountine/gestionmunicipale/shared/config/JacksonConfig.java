@@ -16,8 +16,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Sérialisation JSON identique au backend Node : dates en ISO 8601 UTC avec millisecondes
- * (« 2026-11-04T10:00:00.000Z », comme Date.toJSON) et nombres sans « .0 » superflu (comme JavaScript).
+ * Sérialisation JSON : dates en ISO 8601 UTC avec millisecondes
+ * (« 2026-11-04T10:00:00.000Z ») et nombres sans « .0 » superflu, formats attendus par le front.
  */
 @Configuration
 public class JacksonConfig {

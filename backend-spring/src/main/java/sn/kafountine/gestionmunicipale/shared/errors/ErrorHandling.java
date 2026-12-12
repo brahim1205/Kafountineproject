@@ -9,6 +9,12 @@ import java.util.Map;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -17,7 +23,11 @@ import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Réponses d'erreur identiques à errorHandler.ts côté Node. */
+/**
+ * Réponses d'erreur : { success: false, message, requestId }. Une erreur du client reçoit son code (400 à 415)
+ * et un message clair ; une erreur inattendue reçoit 500 et un message générique, sans détail interne,
+ * et laisse une trace (journal et incident) retrouvable par son requestId.
+ */
 @RestControllerAdvice
 public class ErrorHandling {
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -48,12 +58,31 @@ public class ErrorHandling {
     return ResponseEntity.status(error.status()).body(body(error, request));
   }
 
-  @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class, HttpRequestMethodNotSupportedException.class})
-  public ResponseEntity<Map<String, Object>> notFound() {
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("success", false);
-    body.put("message", "Route non trouvée");
-    return ResponseEntity.status(404).body(body);
+  @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+  public ResponseEntity<Map<String, Object>> notFound(HttpServletRequest request) {
+    return app(AppException.notFound("Route non trouvée"), request);
+  }
+
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  public ResponseEntity<Map<String, Object>> methode(HttpServletRequest request) {
+    return app(new AppException(405, "Méthode non autorisée"), request);
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<Map<String, Object>> tropVolumineux(HttpServletRequest request) {
+    return app(new AppException(413, "Fichier trop volumineux."), request);
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<Map<String, Object>> typeDeContenu(HttpServletRequest request) {
+    return app(new AppException(415, "Type de contenu non pris en charge."), request);
+  }
+
+  /** Requête mal formée (paramètre manquant ou mal typé, envoi de fichier illisible) : faute du client, pas incident. */
+  @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class,
+      HttpMessageNotReadableException.class, MultipartException.class})
+  public ResponseEntity<Map<String, Object>> requeteInvalide(HttpServletRequest request) {
+    return app(AppException.validation("Requête invalide."), request);
   }
 
   @ExceptionHandler(EmptyResultDataAccessException.class)

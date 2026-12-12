@@ -15,7 +15,7 @@ public interface NotificationRepository {
   void insererDepart(int year, Instant now, String messageAnnee);
 
   /** Notifications de l'année visibles par l'utilisateur (les siennes et celles de tous), plus récentes d'abord. */
-  List<Notification> visibles(Object year, Object limit, String userId);
+  List<Notification> visibles(int year, int limit, String userId);
 
   /** Nombre de notifications marquées lues (0 si elle n'existe pas ou n'est pas visible). */
   int marquerLue(String id, String userId);

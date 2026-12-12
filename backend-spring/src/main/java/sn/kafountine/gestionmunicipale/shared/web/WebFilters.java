@@ -20,7 +20,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.ErrorHandling;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 
 /**
- * Filtres transverses, dans l'ordre d'app.ts côté Node : en-têtes de sécurité (helmet), CORS, journal
+ * Filtres transverses, dans cet ordre : en-têtes de sécurité, CORS, journal
  * d'accès et identifiant de requête, protection CSRF par origine, limitation de débit globale sur /api.
  */
 @Configuration
@@ -28,7 +28,7 @@ public class WebFilters {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final Pattern REQUEST_ID_FORMAT = Pattern.compile("^[A-Za-z0-9._-]{1,128}$");
 
-  /** En-têtes de sécurité (équivalent de helmet) et CORS avec cookies pour les origines autorisées. */
+  /** En-têtes de sécurité et CORS avec cookies pour les origines autorisées. */
   @Bean
   public FilterRegistrationBean<OncePerRequestFilter> securityHeadersFilter() {
     OncePerRequestFilter filter = new OncePerRequestFilter() {
@@ -69,7 +69,7 @@ public class WebFilters {
     return registration;
   }
 
-  /** Identifiant de requête (x-request-id) et journal d'accès JSON, comme requestLogger.ts. */
+  /** Identifiant de requête (x-request-id) et journal d'accès JSON. */
   @Bean
   public FilterRegistrationBean<OncePerRequestFilter> requestLogFilter() {
     OncePerRequestFilter filter = new OncePerRequestFilter() {
@@ -105,7 +105,7 @@ public class WebFilters {
     return registration;
   }
 
-  /** Masque les valeurs sensibles des paramètres (jetons, codes, mots de passe), comme logging/redaction.ts. */
+  /** Masque les valeurs sensibles des paramètres (jetons, codes, mots de passe). */
   static String redactQuery(String query) {
     return query.replaceAll("(?i)((?:token|code|otp|password|secret|refreshToken)=)[^&]*", "$1[REDACTED]");
   }
@@ -129,7 +129,7 @@ public class WebFilters {
     return registration;
   }
 
-  /** Limitation globale de /api, par utilisateur connecté sinon par IP (app.ts). */
+  /** Limitation globale de /api, par utilisateur connecté sinon par IP. */
   @Bean
   public FilterRegistrationBean<OncePerRequestFilter> apiRateLimitFilter(RateLimiter rateLimiter) {
     OncePerRequestFilter filter = new OncePerRequestFilter() {

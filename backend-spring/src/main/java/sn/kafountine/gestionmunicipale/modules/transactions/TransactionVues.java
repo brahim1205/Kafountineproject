@@ -7,7 +7,7 @@ import sn.kafountine.gestionmunicipale.shared.text.Js;
 
 /**
  * Réponses de l'API des tickets : DTO typés. Les colonnes sont reprises telles que la base les rend
- * (les montants d'un ticket qui vient d'être écrit sont des chaînes, comme les Decimal de Prisma).
+ * (les montants d'un ticket qui vient d'être écrit sont des chaînes).
  */
 public final class TransactionVues {
   private TransactionVues() {}
@@ -40,7 +40,7 @@ public final class TransactionVues {
 
   public record Statistiques(Periode aujourdhui, Periode mois, Periode annee, long totalTransactions, double recettesPayees, double recettesTotal) {}
 
-  /** Ticket qui vient d'être écrit : montants en Decimal (chaîne), comme Prisma les rend. */
+  /** Ticket qui vient d'être écrit : montants en Decimal (chaîne). */
   public static Ticket ticketEcrit(sn.kafountine.gestionmunicipale.modules.transactions.Ticket t) {
     return new Ticket(t.id(), t.numero(), t.contribuableId(), t.agentId(), t.categorie(), t.service(), t.quantite(), Js.decimal(t.tarifUnitaire()),
         Js.decimal(t.montant()), t.modePaiement(), t.statut(), t.date(), t.year(), t.createdAt(), t.updatedAt());

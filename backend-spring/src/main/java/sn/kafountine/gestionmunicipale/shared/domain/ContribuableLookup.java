@@ -2,7 +2,7 @@ package sn.kafountine.gestionmunicipale.shared.domain;
 
 import sn.kafountine.gestionmunicipale.shared.text.Texte;
 
-/** Fiche résumée d'un contribuable, partagée par les modules (PrismaContribuableLookup côté Node). */
+/** Fiche résumée d'un contribuable, partagée par les modules. */
 public interface ContribuableLookup {
   /** Identité et coordonnées d'un contribuable ; le NIN est facultatif. */
   record Resume(String id, String nom, String prenom, String nin, String telephone, String adresse) {

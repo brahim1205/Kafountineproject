@@ -29,9 +29,8 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.errors.ErrorHandling;
 
 /**
- * express.json({ limit: '10mb' }) puis express.urlencoded({ extended: true }) : le corps est décodé
- * avant l'authentification et la protection CSRF, comme côté Node. Un JSON invalide (ou une valeur
- * JSON qui n'est ni objet ni tableau) échoue en 500, sans gestion particulière dans errorHandler.
+ * Décode le corps JSON ou formulaire (10 Mo au plus) avant l'authentification et la protection CSRF.
+ * Un JSON invalide, ou qui n'est ni objet ni tableau, reçoit 400 ; un corps trop gros, 413.
  */
 @Configuration
 public class BodyParsing implements WebMvcConfigurer {
@@ -50,7 +49,7 @@ public class BodyParsing implements WebMvcConfigurer {
     return (semicolon < 0 ? contentType : contentType.substring(0, semicolon)).strip().toLowerCase(Locale.ROOT);
   }
 
-  /** type-is hasBody : en-tête Transfer-Encoding, ou Content-Length numérique. */
+  /** Corps présent : en-tête Transfer-Encoding, ou Content-Length numérique. */
   private static boolean hasBody(HttpServletRequest request) {
     if (request.getHeader("transfer-encoding") != null) return true;
     String length = request.getHeader("content-length");
@@ -66,20 +65,28 @@ public class BodyParsing implements WebMvcConfigurer {
   private static String read(HttpServletRequest request) throws IOException {
     try (InputStream in = request.getInputStream()) {
       byte[] bytes = in.readNBytes((int) LIMIT + 1);
-      if (bytes.length > LIMIT) throw new IllegalStateException("request entity too large");
+      if (bytes.length > LIMIT) throw new AppException(413, "Requête trop volumineuse.");
       return new String(bytes, StandardCharsets.UTF_8);
     }
   }
 
-  private JsonNode parseJson(String text) throws IOException {
-    String trimmed = text.strip();
-    if (trimmed.isEmpty()) return JsonNodeFactory.instance.objectNode();
-    // Mode strict de body-parser : seuls un objet ou un tableau sont acceptés.
-    if (trimmed.charAt(0) != '{' && trimmed.charAt(0) != '[') throw new IllegalArgumentException("Unexpected token in JSON");
-    return mapper.readTree(trimmed);
+  private static AppException jsonInvalide() {
+    return AppException.validation("Corps de requête JSON invalide.");
   }
 
-  /** qs (extended) pour les cas courants : a=1, a=1&a=2 (tableau), a[b]=1 (objet), a[]=1 (tableau). */
+  private JsonNode parseJson(String text) {
+    String trimmed = text.strip();
+    if (trimmed.isEmpty()) return JsonNodeFactory.instance.objectNode();
+    // Seuls un objet ou un tableau JSON sont acceptés.
+    if (trimmed.charAt(0) != '{' && trimmed.charAt(0) != '[') throw jsonInvalide();
+    try {
+      return mapper.readTree(trimmed);
+    } catch (IOException e) {
+      throw jsonInvalide();
+    }
+  }
+
+  /** Formulaire encodé : a=1, a=1&a=2 (tableau), a[b]=1 (objet), a[]=1 (tableau). */
   static ObjectNode parseForm(String text) {
     ObjectNode root = JsonNodeFactory.instance.objectNode();
     if (text.isEmpty()) return root;
@@ -128,8 +135,11 @@ public class BodyParsing implements WebMvcConfigurer {
           try {
             String text = read(request);
             body = type.equals("application/json") ? parseJson(text) : parseForm(text);
-          } catch (IOException | RuntimeException e) {
-            ErrorHandling.write(response, request, new AppException(500, "Erreur interne du serveur"));
+          } catch (AppException e) {
+            ErrorHandling.write(response, request, e);
+            return;
+          } catch (IOException e) {
+            ErrorHandling.write(response, request, AppException.validation("Corps de requête illisible."));
             return;
           }
         }

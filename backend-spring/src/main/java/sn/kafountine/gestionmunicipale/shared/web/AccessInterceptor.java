@@ -23,12 +23,12 @@ import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.security.SessionsRevoquees;
 
 /**
- * Contrôles d'accès par route, dans l'ordre des routes Node : authenticate (dont la règle de consultation
+ * Contrôles d'accès par route, dans cet ordre : authentification (dont la règle de consultation
  * seule de l'administrateur), authorize (rôles), puis limitation propre à la route.
  */
 @Configuration
 public class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
-  /** Rôles en consultation seule : aucune écriture (readOnlyRoles.ts). */
+  /** Rôles en consultation seule : aucune écriture. */
   public static final Set<String> READ_ONLY_ROLES = Set.of("ADMIN");
   private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
   /** Écritures permises en consultation seule : elles ne modifient aucune donnée de la commune. */
@@ -74,7 +74,7 @@ public class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
     return method.hasMethodAnnotation(Public.class) || method.getBeanType().isAnnotationPresent(Public.class);
   }
 
-  /** authenticate.ts : jeton d'accès (Bearer ou cookie) vérifié, puis règle de consultation seule. */
+  /** Jeton d'accès (Bearer ou cookie) vérifié, puis règle de consultation seule. */
   public void authenticate(HttpServletRequest request) {
     String token = Cookies.accessToken(request);
     if (token == null) throw AppException.unauthorized("Token requis");

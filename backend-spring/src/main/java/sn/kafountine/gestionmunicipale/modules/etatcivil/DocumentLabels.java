@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 import sn.kafountine.gestionmunicipale.shared.text.Js;
 
 /**
- * Libellés des documents d'état civil (documentLabels.ts) : l'identifiant du catalogue
+ * Libellés des documents d'état civil : l'identifiant du catalogue
  * (« etat-civil-deces-extrait-de-deces ») ou le nom brut (« Deces - Extrait de deces ») donnent « Extrait de décès ».
  */
 public final class DocumentLabels {

@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Catalogue des taxes (PrismaTaxCatalog côté Node) : les tarifs actifs en base, sinon la nomenclature
- * municipale embarquée (municipal-tariffs.json, générée depuis municipalTariffs.ts).
+ * Catalogue des taxes : les tarifs actifs en base, sinon la nomenclature
+ * municipale embarquée (municipal-tariffs.json).
  */
 public interface TaxCatalog {
   /** Catégorie du catalogue ; icône, couleur et description n'apparaissent que si elles sont renseignées. */

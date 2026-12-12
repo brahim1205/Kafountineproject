@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Nombre z.coerce.number() : conversion Number(…) de JavaScript, puis entier/min/max. */
+/** Nombre saisi (texte ou nombre) converti, puis contrôles entier/min/max. */
 public final class Num {
   private static final Pattern DECIMAL = Pattern.compile("^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?$");
   private final Input input;
@@ -23,7 +23,7 @@ public final class Num {
     this.raw = input.raw(key);
   }
 
-  /** Number(x) en JavaScript. */
+  /** Conversion en nombre : texte vide = 0, texte non numérique = NaN. */
   static double coerce(JsonNode raw) {
     if (raw == null || raw.isMissingNode()) return Double.NaN;
     if (raw.isNull()) return 0;

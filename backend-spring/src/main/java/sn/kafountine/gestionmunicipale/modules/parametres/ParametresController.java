@@ -12,13 +12,15 @@ import org.springframework.web.bind.annotation.PutMapping;
 import sn.kafountine.gestionmunicipale.shared.web.Body;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
+import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
+import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.validation.Num;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/settings (parametres.routes.ts côté Node). */
+/** Routes /api/v1/settings. */
 @RestController
 public class ParametresController {
   private static final String BACKUP_FILENAME = "^backup-\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}-\\d{3}\\.json$";
@@ -117,6 +119,7 @@ public class ParametresController {
 
   @PostMapping("/api/v1/settings/backups")
   @Roles({"SUPER_ADMIN"})
+  @RateLimit(prefix = "sauvegarde", windowMs = 15 * 60 * 1000, max = 5, key = RateLimiter.KeyKind.USER_OR_IP)
   public ResponseEntity<Map<String, Object>> createBackup(@Body JsonNode body) {
     Input.body(body).check();
     return Api.created(service.createBackup(RequestContext.actor()));
@@ -124,6 +127,7 @@ public class ParametresController {
 
   @PostMapping("/api/v1/settings/backups/restore")
   @Roles({"SUPER_ADMIN"})
+  @RateLimit(prefix = "restauration", windowMs = 15 * 60 * 1000, max = 3, key = RateLimiter.KeyKind.USER_OR_IP)
   public ResponseEntity<Map<String, Object>> restoreBackup(@Body JsonNode body) {
     Input input = Input.body(body);
     String filename = input.str("filename").noTrim().pattern(BACKUP_FILENAME, "Nom de fichier de sauvegarde invalide").required();

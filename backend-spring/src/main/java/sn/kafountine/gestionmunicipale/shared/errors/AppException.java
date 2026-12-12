@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.shared.errors;
 
-/** Erreur métier avec son statut HTTP (équivalent d'AppError côté Node). */
+/** Erreur métier avec son statut HTTP. */
 public class AppException extends RuntimeException {
   private final int status;
   private final transient Object details;

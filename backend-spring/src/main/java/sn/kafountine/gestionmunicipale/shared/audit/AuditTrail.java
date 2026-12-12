@@ -6,6 +6,6 @@ public interface AuditTrail {
 
   void record(Actor actor, String action, String module, String details, String status);
 
-  /** Nom affiché d'un agent (PrismaActorDirectory). */
+  /** Nom affiché d'un agent. */
   String displayName(String userId);
 }

@@ -13,8 +13,8 @@ import org.springframework.stereotype.Component;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 
 /**
- * Stockage clé-valeur partagé avec le backend Node : Redis (REDIS_URL), même clés (sessions, compteurs de
- * limitation, codes OTP…). Sans Redis, repli en mémoire, comme le backend Node.
+ * Stockage clé-valeur : Redis (REDIS_URL) pour les sessions, compteurs de
+ * limitation, codes OTP… Sans Redis, repli en mémoire (une seule instance).
  */
 @Component
 public class KvRedisOuMemoire implements Kv {
@@ -105,7 +105,7 @@ public class KvRedisOuMemoire implements Kv {
     memory.remove(key);
   }
 
-  /** INCR + expiration posée au premier incrément (fenêtre fixe), comme rateLimit côté Node. */
+  /** INCR + expiration posée au premier incrément (fenêtre fixe). */
   @Override
   public long incrementInWindow(String key, long windowMs) {
     if (redis != null) {

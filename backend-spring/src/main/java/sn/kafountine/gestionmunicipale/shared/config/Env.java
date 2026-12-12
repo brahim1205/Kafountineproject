@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Configuration de l'application, lue à partir des mêmes variables d'environnement que le backend Node
- * (backend/src/shared/config/env.ts), avec les mêmes valeurs par défaut.
+ * Configuration de l'application, lue dans les variables d'environnement,
+ * avec des valeurs par défaut sûres hors production.
  */
 public final class Env {
   private Env() {}
@@ -62,7 +62,7 @@ public final class Env {
   public static final boolean CACHE_ENABLED = !"false".equals(System.getenv("CACHE_ENABLED"));
   public static final String CLOUDINARY_URL = get("CLOUDINARY_URL", "");
 
-  /** Mêmes garde-fous de production que le backend Node. */
+  /** Garde-fous de production : refus de démarrer avec une configuration dangereuse. */
   public static void validate() {
     if (!IS_PRODUCTION) return;
     if (JWT_SECRET.length() < 32 || JWT_REFRESH_SECRET.length() < 32) {
@@ -97,7 +97,7 @@ public final class Env {
     return true;
   }
 
-  /** « 15m », « 7d »… en secondes (même règle que parseExpiresIn côté Node). */
+  /** « 15m », « 7d »… en secondes. */
   public static long durationSeconds(String value, long fallbackSeconds) {
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)([smhd])$", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(value.trim());
     if (!m.matches()) return fallbackSeconds;

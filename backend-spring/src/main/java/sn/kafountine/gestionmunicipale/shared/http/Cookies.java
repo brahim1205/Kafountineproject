@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.http.ResponseCookie;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 
-/** Cookies de session identiques à shared/http/cookies.ts (mêmes noms, mêmes attributs). */
+/** Cookies de session (auth_token, refresh_token) : HttpOnly, Secure en production, SameSite réglable. */
 public final class Cookies {
   public static final String AUTH_TOKEN = "auth_token";
   public static final String REFRESH_TOKEN = "refresh_token";
@@ -61,7 +61,7 @@ public final class Cookies {
     return null;
   }
 
-  /** Jeton d'accès : en-tête Authorization « Bearer … », sinon cookie auth_token (comme authenticate.ts). */
+  /** Jeton d'accès : en-tête Authorization « Bearer … », sinon cookie auth_token. */
   public static String accessToken(HttpServletRequest request) {
     String authorization = request.getHeader("authorization");
     if (authorization != null && authorization.startsWith("Bearer ")) return authorization.substring(7);

@@ -4,7 +4,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import java.time.Year;
 import java.util.Map;
 
-/** Schémas communs (commonSchemas.ts côté Node). */
+/** Contrôles communs : identifiant, année, pagination. */
 public final class Common {
   public static final String[] MODES_PAIEMENT = {"ESPECE", "VIREMENT", "MOBILE_MONEY", "CHEQUE"};
 
@@ -37,7 +37,7 @@ public final class Common {
     }
   }
 
-  /** yearFrom côté Node : année demandée, sinon l'année en cours. */
+  /** Année demandée, sinon l'année en cours. */
   public static int yearOrCurrent(Integer year) {
     return year == null ? Year.now().getValue() : year;
   }

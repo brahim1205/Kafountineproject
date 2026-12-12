@@ -82,10 +82,10 @@ public class ContribuableService {
     return value == null || value.isEmpty() ? null : value;
   }
 
-  /** new Date(chaîne) côté Node : une date invalide fait échouer l'écriture. */
+  /** Date saisie, exigée valide. */
   private static Instant date(String value) {
     Instant instant = Input.parseDate(value);
-    if (instant == null) throw new IllegalArgumentException("Date invalide : " + value);
+    if (instant == null) throw AppException.validation("Date invalide.");
     return instant;
   }
 

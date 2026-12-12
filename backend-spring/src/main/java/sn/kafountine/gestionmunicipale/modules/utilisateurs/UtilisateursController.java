@@ -18,7 +18,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/users (utilisateurs.routes.ts côté Node). */
+/** Routes /api/v1/users. */
 @RestController
 @RequestMapping("/api/v1/users")
 public class UtilisateursController {

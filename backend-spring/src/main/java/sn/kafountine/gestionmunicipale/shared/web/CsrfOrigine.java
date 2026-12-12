@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 import sn.kafountine.gestionmunicipale.shared.http.Cookies;
 
 /**
- * Protection CSRF par origine (csrfProtection.ts) : une écriture portée par un cookie de session doit
+ * Protection CSRF par origine : une écriture portée par un cookie de session doit
  * venir d'une origine autorisée. Un appel avec un jeton Bearer, ou sans cookie de session, n'est pas
  * concerné : un site tiers ne peut ni lire ni poser cet en-tête.
  */

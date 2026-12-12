@@ -3,23 +3,36 @@ package sn.kafountine.gestionmunicipale.shared.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
+import java.util.function.Function;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Cookies;
 import sn.kafountine.gestionmunicipale.shared.persistence.Kv;
 import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 
-/** Limitation de débit identique à rateLimit.ts / rateLimitKeys.ts (mêmes clés Redis, même fenêtre fixe). */
+/**
+ * Limitation de débit à fenêtre fixe, compteurs dans Redis (ou en mémoire sans Redis). Au-delà du plafond :
+ * 429 avec l'en-tête Retry-After.
+ */
 @Component
 public class RateLimiter {
-  public enum KeyKind { IP, USER_OR_IP, LOGIN_ATTEMPT }
+  /** IP ; utilisateur connecté sinon IP ; IP et compte visé ; compte visé seul (toutes IP confondues). */
+  public enum KeyKind { IP, USER_OR_IP, LOGIN_ATTEMPT, ACCOUNT }
 
   private final Kv kv;
   private final JwtTokenService tokens;
+  private final Function<HttpServletRequest, String> adresse;
 
+  @Autowired
   public RateLimiter(Kv kv, JwtTokenService tokens) {
+    this(kv, tokens, RequestContext::clientIp);
+  }
+
+  RateLimiter(Kv kv, JwtTokenService tokens, Function<HttpServletRequest, String> adresse) {
     this.kv = kv;
     this.tokens = tokens;
+    this.adresse = adresse;
   }
 
   public void check(HttpServletRequest request, HttpServletResponse response, String prefix, long windowMs, long max, KeyKind kind, String loginEmail) {
@@ -33,12 +46,17 @@ public class RateLimiter {
   }
 
   private String key(HttpServletRequest request, KeyKind kind, String loginEmail) {
-    String ip = RequestContext.clientIp(request);
+    String ip = adresse.apply(request);
     return switch (kind) {
       case IP -> ip;
-      case LOGIN_ATTEMPT -> ip + ":" + (loginEmail == null ? "" : loginEmail.trim().toLowerCase());
+      case LOGIN_ATTEMPT -> ip + ":" + compte(loginEmail);
+      case ACCOUNT -> compte(loginEmail);
       case USER_OR_IP -> userOrIp(request, ip);
     };
+  }
+
+  private static String compte(String email) {
+    return email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
   }
 
   /** Compteur par utilisateur connecté (jeton vérifié), sinon par IP. */

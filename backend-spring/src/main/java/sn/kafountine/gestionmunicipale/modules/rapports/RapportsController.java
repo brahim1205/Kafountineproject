@@ -13,11 +13,13 @@ import sn.kafountine.gestionmunicipale.shared.web.Body;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
+import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
+import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/exports (rapports.routes.ts côté Node). */
+/** Routes /api/v1/exports. */
 @RestController
 @RequestMapping("/api/v1/exports")
 public class RapportsController {
@@ -36,6 +38,7 @@ public class RapportsController {
 
   @PostMapping("/receipt.pdf")
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "QUAI_PECHE", "REGISSEUR"})
+  @RateLimit(prefix = "pdf-recu", windowMs = 60 * 1000, max = 60, key = RateLimiter.KeyKind.USER_OR_IP)
   public ResponseEntity<byte[]> receipt(@Body JsonNode body) {
     Input input = Input.body(body);
     RapportService.Recu recu = new RapportService.Recu(input.str("ticketNumber").trimmed(1, 120, "Numéro requis").required(),
@@ -53,6 +56,7 @@ public class RapportsController {
 
   @PostMapping("/report.pdf")
   @Roles({"ADMIN", "SUPER_ADMIN", "SERVICE_FINANCES", "REGISSEUR"})
+  @RateLimit(prefix = "pdf-rapport", windowMs = 60 * 1000, max = 10, key = RateLimiter.KeyKind.USER_OR_IP)
   public ResponseEntity<byte[]> report(@Body JsonNode body) {
     Input input = Input.body(body);
     Double year = input.num("year").integer().min(2000).max(2100).required();
@@ -74,7 +78,7 @@ public class RapportsController {
     return value == null ? 0 : value;
   }
 
-  /** Sans schéma côté Node : Number(year) || année en cours. */
+  /** Année demandée, sinon l'année en cours. */
   @GetMapping("/report-data")
   @Roles({"ADMIN", "SUPER_ADMIN", "SERVICE_FINANCES", "REGISSEUR"})
   public ResponseEntity<Map<String, Object>> reportData(HttpServletRequest request) {

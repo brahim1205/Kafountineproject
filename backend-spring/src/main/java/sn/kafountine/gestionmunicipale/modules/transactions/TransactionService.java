@@ -201,7 +201,7 @@ public class TransactionService implements EnregistrementTicket {
 
   // --- Écritures ---------------------------------------------------------------------------------
 
-  /** Ligne Transaction telle que Prisma la rend après create/update : montants Decimal en chaîne. */
+  /** Ligne Transaction après écriture : montants Decimal en chaîne. */
   private TransactionVues.Ticket ticketEcrit(String id) {
     return TransactionVues.ticketEcrit(tickets.ligne(id));
   }
@@ -264,7 +264,7 @@ public class TransactionService implements EnregistrementTicket {
     // Un ticket porte la date du jour : seule une reprise par le super administrateur peut être antidatée.
     if (superAdmin && input.date() != null && !input.date().isEmpty()) {
       date = Input.parseDate(input.date());
-      if (date == null) throw new IllegalArgumentException("Invalid value for argument `date`: Provided Date object is invalid.");
+      if (date == null) throw AppException.validation("Date invalide.");
     } else {
       date = Instant.now();
     }

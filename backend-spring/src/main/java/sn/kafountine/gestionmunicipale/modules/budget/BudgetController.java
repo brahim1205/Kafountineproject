@@ -19,7 +19,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.validation.Num;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/budget (budget.routes.ts côté Node). */
+/** Routes /api/v1/budget. */
 @RestController
 @RequestMapping("/api/v1/budget")
 public class BudgetController {

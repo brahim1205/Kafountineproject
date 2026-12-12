@@ -12,7 +12,7 @@ import sn.kafountine.gestionmunicipale.shared.domain.Compte;
 import sn.kafountine.gestionmunicipale.shared.security.JwtTokenService;
 import sn.kafountine.gestionmunicipale.shared.security.PasswordPolicy;
 
-/** Cas d'usage d'authentification (Login, Refresh, Logout, Me, ForgotPassword, ChangePassword côté Node). */
+/** Authentification : connexion, rafraîchissement, déconnexion, profil, mot de passe oublié ou changé. */
 @Service
 public class AuthService {
   public record Tokens(AuthVues.Utilisateur user, String accessToken, String refreshToken) {}

@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import sn.kafountine.gestionmunicipale.shared.persistence.Kv;
 import sn.kafountine.gestionmunicipale.shared.security.SessionsRevoquees;
 
-/** Sessions de connexion dans Redis, mêmes clés que RedisAuthSessionStore côté Node. */
+/** Sessions de connexion dans Redis. */
 @Component
 public class SessionStore implements RevocationSessions, SessionsRevoquees {
   private static final String GENERATION = "auth:generation:";

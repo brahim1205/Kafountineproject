@@ -2,7 +2,7 @@ package sn.kafountine.gestionmunicipale.shared.numbering;
 
 
 /**
- * Numéros officiels consécutifs par série et par année (PrismaNumeroSequence côté Node), sur la même
+ * Numéros officiels consécutifs par série et par année, sur la même
  * table « NumeroCounter » : les deux backends peuvent numéroter en alternance sans doublon.
  */
 public interface NumeroSequence {

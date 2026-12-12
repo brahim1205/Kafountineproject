@@ -3,7 +3,7 @@ package sn.kafountine.gestionmunicipale.shared.audit;
 import org.springframework.stereotype.Component;
 
 /**
- * Journal d'audit (PrismaAuditTrail / PrismaActorDirectory côté Node). Écrit dans la transaction en cours :
+ * Journal d'audit. Écrit dans la transaction en cours :
  * si l'écriture métier échoue, l'entrée d'audit est annulée avec elle, et inversement.
  */
 @Component
@@ -28,7 +28,7 @@ public class JournalAuditTrail implements AuditTrail {
         status == null ? "success" : status, actor.ipAddress()));
   }
 
-  /** Nom affiché d'un agent (PrismaActorDirectory). */
+  /** Nom affiché d'un agent. */
   @Override
   public String displayName(String userId) {
     if (userId == null) return "Agent municipal";

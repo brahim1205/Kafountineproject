@@ -200,7 +200,7 @@ public class MarcheService {
     boolean encaisse = statut.equals("PAYE");
     // La date d'un encaissement est celle du serveur : elle ne se choisit pas.
     Instant datePaiement = encaisse || !rempli(input.datePaiement()) ? Instant.now() : Js.parseDate(input.datePaiement());
-    if (datePaiement == null) throw new IllegalArgumentException("Invalid Date");
+    if (datePaiement == null) throw AppException.validation("Date invalide.");
     if (encaisse) caisse.assertOuverte(actor.userId(), datePaiement);
     String numeroRecu = encaisse ? numeros.next(NumeroSequence.Series.RECU_MARCHE, year) : null;
     String modePaiement = input.modePaiement() == null ? "ESPECE" : input.modePaiement();

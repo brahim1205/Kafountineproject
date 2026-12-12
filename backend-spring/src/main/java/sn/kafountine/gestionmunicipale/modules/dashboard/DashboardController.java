@@ -11,7 +11,7 @@ import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 
-/** Routes /api/v1/dashboard (dashboard.routes.ts côté Node). */
+/** Routes /api/v1/dashboard. */
 @RestController
 @RequestMapping("/api/v1/dashboard")
 public class DashboardController {

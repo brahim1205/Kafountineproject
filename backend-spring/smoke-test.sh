@@ -13,7 +13,10 @@ trap 'rm -f "$JAR"' EXIT
 API="$BASE_URL/api/v1"
 STAMP="$(date +%s)"
 
-field() { node -pe "JSON.parse(require('fs').readFileSync(0,'utf8')).$1"; }
+field() { python3 -c 'import json, sys
+valeur = json.load(sys.stdin)
+for cle in sys.argv[1].split("."): valeur = valeur[cle]
+print(valeur)' "$1"; }
 call() { # méthode chemin [corps]
   curl -fsS -b "$JAR" -c "$JAR" -X "$1" "$API$2" -H "Origin: $ORIGIN" -H 'Content-Type: application/json' ${3:+-d "$3"}
 }

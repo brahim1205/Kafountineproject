@@ -19,7 +19,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
-/** Routes /api/v1/marche (municipal.routes.ts côté Node). */
+/** Routes /api/v1/marche. */
 @RestController
 @RequestMapping("/api/v1/marche")
 public class MarcheController {
@@ -70,7 +70,7 @@ public class MarcheController {
     String numeroPlace = input.str("numeroPlace").max(50).optional();
     String type = input.str("type").max(80).optional();
     String zone = input.str("zone").max(80).optional();
-    // uuid.nullable().optional().or(z.literal('')) : null libère la place, « » laisse l'occupant inchangé.
+    // Identifiant, null ou « » : null libère la place, « » laisse l'occupant inchangé.
     Str occupant = input.str("occupantId").noTrim().uuid("Identifiant invalide").nullable();
     boolean occupantProvided;
     String occupantId = null;

@@ -1,5 +1,5 @@
-# Configuration lue à partir des MÊMES variables d'environnement que le backend Node
-# (DATABASE_URL, REDIS_URL, JWT_SECRET…) : voir shared/config/Env.java.
+# Configuration lue dans les variables d'environnement (DATABASE_URL, REDIS_URL, JWT_SECRET…) :
+# voir shared/config/Env.java.
 server:
   shutdown: graceful
   port: ${PORT:3000}
@@ -30,7 +30,7 @@ springdoc:
     path: /api-docs/generated
   swagger-ui:
     path: /api-docs
-    # Même spécification que Node (générée depuis ses annotations swagger-jsdoc).
+    # Spécification OpenAPI rédigée, servie par SystemController.
     url: /api-docs/openapi.json
 
 logging:

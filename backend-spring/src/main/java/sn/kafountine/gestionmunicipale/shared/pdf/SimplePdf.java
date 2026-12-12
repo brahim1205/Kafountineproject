@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** PDF texte minimal (Courier 9 pt, A4), octet pour octet comme shared/pdf/simplePdf.ts. */
+/** PDF texte minimal (Courier 9 pt, A4). */
 public final class SimplePdf {
   private SimplePdf() {}
 

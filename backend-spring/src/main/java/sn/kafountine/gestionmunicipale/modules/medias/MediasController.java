@@ -28,15 +28,12 @@ import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 
-/** Images : envoi, suppression et lecture de /uploads (medias.routes.ts, ImageService et express.static côté Node). */
+/** Images : envoi, suppression et lecture de /uploads. */
 @RestController
 public class MediasController {
   private static final List<String> ALLOWED = List.of("image/jpeg", "image/png", "image/webp");
   private final Path directory = Paths.get("uploads").toAbsolutePath().normalize();
 
-  private static AppException internal() {
-    return new AppException(500, "Erreur interne du serveur");
-  }
 
   private static boolean validSignature(byte[] b, String mimetype) {
     return switch (mimetype) {
@@ -47,13 +44,13 @@ public class MediasController {
     };
   }
 
-  /** multer.single('image') : un autre champ, un second fichier ou un fichier trop gros échouent en 500 ; un type refusé en 400. */
+  /** Une seule image, dans le champ « image » : type, signature et taille vérifiés. */
   private static MultipartFile singleImage(HttpServletRequest request) {
     if (!(request instanceof MultipartHttpServletRequest multipart)) return null;
     MultipartFile found = null;
     for (var entry : multipart.getMultiFileMap().entrySet()) {
       for (MultipartFile file : entry.getValue()) {
-        if (!entry.getKey().equals("image") || found != null) throw internal();
+        if (!entry.getKey().equals("image") || found != null) throw AppException.validation("Envoyez une seule image, dans le champ « image ».");
         if (!ALLOWED.contains(String.valueOf(file.getContentType()))) throw AppException.validation("Type de fichier non autorisé. Utilisez JPG, PNG ou WEBP.");
         if (file.getSize() > Env.MAX_UPLOAD_FILE_SIZE_BYTES) throw new AppException(413, "Image trop volumineuse.");
         found = file;
@@ -96,15 +93,14 @@ public class MediasController {
     return Api.message("Image supprimée");
   }
 
-  /** express.static(fallthrough: false) : toute erreur (absent, méthode, chemin refusé) finit en 500 dans errorHandler. */
   /** Photos des motos et pièces : réservées aux comptes connectés (le cookie de session suit les balises img). */
   @RequestMapping("/uploads/**")
   @Authenticated
   public ResponseEntity<Resource> serve(HttpServletRequest request) throws IOException {
-    if (!request.getMethod().equals("GET") && !request.getMethod().equals("HEAD")) throw internal();
+    if (!request.getMethod().equals("GET") && !request.getMethod().equals("HEAD")) throw new AppException(405, "Méthode non autorisée");
     String relative = java.net.URLDecoder.decode(request.getRequestURI().substring("/uploads/".length()).replace("+", "%2B"), StandardCharsets.UTF_8);
     Path file = directory.resolve(relative).normalize();
-    if (!file.startsWith(directory) || !Files.isRegularFile(file)) throw internal();
+    if (!file.startsWith(directory) || !Files.isRegularFile(file)) throw AppException.notFound("Fichier introuvable.");
     String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
     String type = name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg"
         : Files.probeContentType(file) != null ? Files.probeContentType(file) : "application/octet-stream";

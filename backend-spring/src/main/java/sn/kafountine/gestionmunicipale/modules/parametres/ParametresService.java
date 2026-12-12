@@ -13,7 +13,7 @@ import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /** Paramètres : tarifs, pénalités, permissions et sauvegardes ; SQL dans {@link ParametresRepository} et {@link BackupStore}. */
 @Service
@@ -55,7 +55,7 @@ public class ParametresService {
     String normalized = label.strip();
     String existante = parametres.idCategorieParNom(normalized);
     if (existante != null) return existante;
-    String slug = Js.slugify(normalized);
+    String slug = Formats.slugify(normalized);
     String id = slug.isEmpty() ? Db.uuid() : slug;
     if (parametres.categorieExiste(id)) return id;
     parametres.insererCategorie(id, normalized);

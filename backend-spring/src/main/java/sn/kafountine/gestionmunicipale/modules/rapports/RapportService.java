@@ -19,7 +19,7 @@ import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.pdf.SimplePdf;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /** Reçus et rapport annuel en PDF, journal consolidé. */
 @Service
@@ -151,7 +151,7 @@ public class RapportService {
     for (var entry : byMonth.entrySet()) {
       List<String> lines = new ArrayList<>(List.of(header, separator));
       for (Entry item : entry.getValue()) {
-        String amount = item.amount() == 0 ? "-" : (item.amount() > 0 ? "+" : "") + Js.localeFr(item.amount());
+        String amount = item.amount() == 0 ? "-" : (item.amount() > 0 ? "+" : "") + Formats.localeFr(item.amount());
         lines.add(DAY.format(item.date()) + " | " + pad(ascii(ouVide(item.type())), 20) + " | " + pad(ascii(ouVide(item.person())), 15) + " | "
             + pad(amount, 13) + " | " + pad(ascii(ouVide(item.description())), 20));
       }
@@ -175,7 +175,7 @@ public class RapportService {
     }
     List<String> lines = new ArrayList<>(List.of("Commune de Kafountine", "Region de Ziguinchor - Departement de Bignona", "",
         "Numero de recu: " + ticketNumber, "Date: " + display(input.date()), "Heure: " + display(input.time()),
-        "Contribuable: " + contributor, "Type de paiement: " + type, "Montant: " + Js.localeFr(amount) + " FCFA"));
+        "Contribuable: " + contributor, "Type de paiement: " + type, "Montant: " + Formats.localeFr(amount) + " FCFA"));
     String[][] details = {{"Agent collecteur", input.agent()}, {"Telephone", input.telephone()}, {"NIN", input.nin()}, {"Adresse", input.adresse()},
         {"Reference", input.reference()}, {"Categorie", input.categorie()}, {"Service", input.service()}, {"Quantite", input.quantite()},
         {"Unite", input.unite()}, {"Tarif unitaire", input.tarifUnitaire()}, {"Mode de paiement", input.modePaiement()}, {"Statut", input.statut()},
@@ -199,19 +199,19 @@ public class RapportService {
     if (year < 2000 || year > 2100) throw AppException.validation("Année de rapport invalide.");
     List<Entry> entries = new ArrayList<>(entriesForYear(year));
     entries.sort(Comparator.comparing(Entry::date));
-    Function<Module, String> module = item -> ou(item.name(), "Module") + ": " + Js.localeFr(item.amount())
-        + " FCFA | Evolution: " + Js.num(item.evolution() == null ? 0 : item.evolution()) + "%";
+    Function<Module, String> module = item -> ou(item.name(), "Module") + ": " + Formats.localeFr(item.amount())
+        + " FCFA | Evolution: " + Formats.num(item.evolution() == null ? 0 : item.evolution()) + "%";
     List<String> modules = input.modules().isEmpty() ? List.of("Aucune donnée module disponible.") : input.modules().stream().map(module).toList();
     List<String> top = new ArrayList<>();
     for (int i = 0; i < input.topContribuables().size(); i++) {
       Contribuable item = input.topContribuables().get(i);
-      top.add("#" + (i + 1) + " " + ou(item.name(), "-") + ": " + Js.localeFr(item.amount()) + " FCFA");
+      top.add("#" + (i + 1) + " " + ou(item.name(), "-") + ": " + Formats.localeFr(item.amount()) + " FCFA");
     }
     if (top.isEmpty()) top.add("Aucun contribuable à afficher.");
     List<SimplePdf.Section> sections = new ArrayList<>();
-    sections.add(new SimplePdf.Section("Synthese", List.of("Total annuel: " + Js.localeFr(input.total()) + " FCFA",
-        "Taux de recouvrement: " + Js.num(input.tauxRecouvrement()) + "%", "Transactions: " + Js.localeFr(input.totalTransactions()),
-        "Contribuables: " + Js.localeFr(input.totalContribuables()))));
+    sections.add(new SimplePdf.Section("Synthese", List.of("Total annuel: " + Formats.localeFr(input.total()) + " FCFA",
+        "Taux de recouvrement: " + Formats.num(input.tauxRecouvrement()) + "%", "Transactions: " + Formats.localeFr(input.totalTransactions()),
+        "Contribuables: " + Formats.localeFr(input.totalContribuables()))));
     sections.add(new SimplePdf.Section("Repartition par module", modules));
     sections.add(new SimplePdf.Section("Top contribuables", top));
     sections.addAll(ledgerTable(entries));

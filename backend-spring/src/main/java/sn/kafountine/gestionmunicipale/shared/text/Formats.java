@@ -11,8 +11,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Conversions de format partagées : affichage des nombres, Decimal en chaîne, dates, slugs. */
-public final class Js {
-  private Js() {}
+public final class Formats {
+  private Formats() {}
 
   private static final Pattern DAY = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})$");
 
@@ -150,7 +150,7 @@ public final class Js {
   }
 
   /** Encodage d'un composant d'URL (espaces en %20). */
-  public static String encodeURIComponent(String value) {
+  public static String composantUrl(String value) {
     StringBuilder out = new StringBuilder();
     for (byte b : value.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
       int c = b & 0xFF;

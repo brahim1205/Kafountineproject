@@ -13,7 +13,7 @@ import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 
 /** Paiements des motos : cotisations, amendes et droit d'adhésion, et leur annulation. */
@@ -76,7 +76,7 @@ public class MotoPaiementService {
         paiementDate, mois, numeroRecu, actorName, year, cotisation ? MotoReglement.limiteApres(echeance != null ? echeance : paiementDate) : echeance,
         actor.userId(), input.modePaiement());
     auditTrail.record(actor, "Paiement moto", "Motos", (cotisation ? "Paiement enregistré" : "Amende police enregistrée") + " pour la moto "
-        + moto.matricule() + " (" + Js.num(montant) + " FCFA)");
+        + moto.matricule() + " (" + Formats.num(montant) + " FCFA)");
     return MotoVues.paiement(paiement, Instant.now());
   }
 
@@ -111,6 +111,6 @@ public class MotoPaiementService {
     }
     motos.annulerPaiement(id);
     auditTrail.record(actor, "Annulation paiement moto", "Motos", "Paiement " + (payment.numeroRecu() == null ? id : payment.numeroRecu())
-        + " de la moto " + moto.matricule() + " annulé (" + Js.num(payment.montant()) + " FCFA) : " + motif, "warning");
+        + " de la moto " + moto.matricule() + " annulé (" + Formats.num(payment.montant()) + " FCFA) : " + motif, "warning");
   }
 }

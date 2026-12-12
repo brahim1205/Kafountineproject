@@ -3,7 +3,7 @@ package sn.kafountine.gestionmunicipale.modules.transactions;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 
 /**
  * Réponses de l'API des tickets : DTO typés. Les colonnes sont reprises telles que la base les rend
@@ -42,8 +42,8 @@ public final class TransactionVues {
 
   /** Ticket qui vient d'être écrit : montants en Decimal (chaîne). */
   public static Ticket ticketEcrit(sn.kafountine.gestionmunicipale.modules.transactions.Ticket t) {
-    return new Ticket(t.id(), t.numero(), t.contribuableId(), t.agentId(), t.categorie(), t.service(), t.quantite(), Js.decimal(t.tarifUnitaire()),
-        Js.decimal(t.montant()), t.modePaiement(), t.statut(), t.date(), t.year(), t.createdAt(), t.updatedAt());
+    return new Ticket(t.id(), t.numero(), t.contribuableId(), t.agentId(), t.categorie(), t.service(), t.quantite(), Formats.decimal(t.tarifUnitaire()),
+        Formats.decimal(t.montant()), t.modePaiement(), t.statut(), t.date(), t.year(), t.createdAt(), t.updatedAt());
   }
 
   public static TicketDetaille ticket(sn.kafountine.gestionmunicipale.modules.transactions.Ticket t,
@@ -55,7 +55,7 @@ public final class TransactionVues {
   private static Contribuable contribuable(sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable c) {
     if (c == null) return null;
     return new Contribuable(c.id(), c.nin(), c.nom(), c.prenom(), c.dateNaiss(), c.lieuNaiss(), c.adresse(), c.telephone(), c.email(), c.profession(),
-        c.typeContribuable(), c.zone(), Js.decimal(c.montantImpot()), c.isActive(), c.createdAt(), c.updatedAt());
+        c.typeContribuable(), c.zone(), Formats.decimal(c.montantImpot()), c.isActive(), c.createdAt(), c.updatedAt());
   }
 
   private static Agent agent(TransactionRepository.Agent a) {

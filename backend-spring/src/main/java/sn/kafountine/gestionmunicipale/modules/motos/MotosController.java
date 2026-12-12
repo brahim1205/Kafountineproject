@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
-import sn.kafountine.gestionmunicipale.shared.text.Js;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.validation.Num;
@@ -55,7 +55,7 @@ public class MotosController {
   }
 
   private static String date(Input input, String key) {
-    return input.str(key).max(50).refine(v -> Js.parseDate(v) != null, "Date invalide").optional();
+    return input.str(key).max(50).refine(v -> Formats.parseDate(v) != null, "Date invalide").optional();
   }
 
   /** createMotoSchema / updateMotoSchema (mêmes champs, obligatoires à la création). */

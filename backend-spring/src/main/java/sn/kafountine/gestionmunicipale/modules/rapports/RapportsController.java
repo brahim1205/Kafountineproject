@@ -83,7 +83,7 @@ public class RapportsController {
   @Roles({"ADMIN", "SUPER_ADMIN", "SERVICE_FINANCES", "REGISSEUR"})
   public ResponseEntity<Map<String, Object>> reportData(HttpServletRequest request) {
     String[] values = request.getParameterMap().get("year");
-    double parsed = values == null || values.length == 0 ? Double.NaN : Input.jsNumber(JsonNodeFactory.instance.textNode(values[values.length - 1]));
+    double parsed = values == null || values.length == 0 ? Double.NaN : Input.versNombre(JsonNodeFactory.instance.textNode(values[values.length - 1]));
     int year = Double.isNaN(parsed) || parsed == 0 ? Year.now().getValue() : (int) parsed;
     return Api.ok(service.reportData(year));
   }

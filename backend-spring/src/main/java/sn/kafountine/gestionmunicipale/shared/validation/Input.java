@@ -242,14 +242,14 @@ public final class Input {
   }
 
   /** Conversion en nombre (voir Num). */
-  public static double jsNumber(JsonNode raw) {
+  public static double versNombre(JsonNode raw) {
     return Num.coerce(raw);
   }
 
   // --- Aides de conversion ----------------------------------------------------------------------
 
-  /** Date saisie (voir Js.parseDate) ; null si la date est invalide. */
+  /** Date saisie (voir Formats.parseDate) ; null si la date est invalide. */
   public static Instant parseDate(String value) {
-    return sn.kafountine.gestionmunicipale.shared.text.Js.parseDate(value);
+    return sn.kafountine.gestionmunicipale.shared.text.Formats.parseDate(value);
   }
 }

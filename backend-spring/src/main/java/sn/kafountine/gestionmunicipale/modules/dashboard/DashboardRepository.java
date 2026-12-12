@@ -32,8 +32,6 @@ public interface DashboardRepository {
     }
   }
 
-  record EcheanceMoto(boolean enRetard, Instant prochainPaiement) {}
-
   // --- Recettes ----------------------------------------------------------------------------------
 
   double totalRecettes(int year);
@@ -84,9 +82,6 @@ public interface DashboardRepository {
   // --- Autres modules ----------------------------------------------------------------------------
 
   long nombreFormations(int year);
-
-  /** Retard et échéance des motos visibles de l'année. */
-  List<EcheanceMoto> motos(int year);
 
   List<String> statutsPlaces(int year);
 

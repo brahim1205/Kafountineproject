@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import sn.kafountine.gestionmunicipale.modules.motos.MotoReglement;
+import sn.kafountine.gestionmunicipale.modules.motos.MotoRepository;
 import sn.kafountine.gestionmunicipale.modules.recouvrement.SuiviImpayes;
 import sn.kafountine.gestionmunicipale.modules.transactions.CategoryLabels;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
@@ -26,11 +27,13 @@ public class DashboardService {
   private final DashboardRepository tableau;
   private final CategoryLabels labels;
   private final SuiviImpayes recouvrement;
+  private final MotoRepository motos;
 
-  public DashboardService(DashboardRepository tableau, CategoryLabels labels, SuiviImpayes recouvrement) {
+  public DashboardService(DashboardRepository tableau, CategoryLabels labels, SuiviImpayes recouvrement, MotoRepository motos) {
     this.tableau = tableau;
     this.labels = labels;
     this.recouvrement = recouvrement;
+    this.motos = motos;
   }
 
   private static <T> T orElse(Supplier<T> supplier, T fallback) {
@@ -69,10 +72,10 @@ public class DashboardService {
 
   private DashboardVues.Motos motos(int year) {
     // Même règle que la page des motos : échéance dépassée ou retard signalé.
-    List<DashboardRepository.EcheanceMoto> motos = tableau.motos(year);
+    List<MotoRepository.Echeance> fiches = motos.fichesPourStatistiques(year);
     Instant now = Instant.now();
-    long enRetard = motos.stream().filter(m -> MotoReglement.estEnRetard(m.enRetard(), m.prochainPaiement(), now)).count();
-    return new DashboardVues.Motos(motos.size(), enRetard);
+    long enRetard = fiches.stream().filter(m -> MotoReglement.estEnRetard(m.enRetard(), m.prochainPaiement(), now)).count();
+    return new DashboardVues.Motos(fiches.size(), enRetard);
   }
 
   private DashboardVues.Marche marche(int year) {

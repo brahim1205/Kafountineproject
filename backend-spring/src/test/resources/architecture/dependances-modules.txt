@@ -1,0 +1,10 @@
+# Module → modules dont il importe des classes. Généré par DependancesModulesTest.
+dashboard -> motos, recouvrement, transactions
+etatcivil -> caisse, transactions
+marche -> caisse
+motos -> caisse
+quaipeche -> transactions
+recouvrement -> motos
+transactions -> caisse, contribuables
+urbanisme -> caisse
+utilisateurs -> auth

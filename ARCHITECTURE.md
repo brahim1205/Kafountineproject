@@ -50,6 +50,12 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 
 - `shared/` ne dépend d'aucun module : ce qu'il demande à un module passe par un port déclaré
   dans `shared/`.
+- Ces règles sont vérifiées par `DependancesModulesTest`. Le test échoue si `shared/` importe un
+  module, si un module importe la classe `Jdbc*` ou le contrôleur d'un autre module, ou si les
+  modules forment un cycle. Le graphe des modules est enregistré dans
+  `src/test/resources/architecture/dependances-modules.txt`. Un nouveau lien entre deux modules
+  modifie ce fichier et apparaît donc dans le diff de la PR. Pour régénérer le fichier après relecture :
+  `mvn test -Dtest=DependancesModulesTest -Darchitecture.ecrire=true`.
 - Les règles communes sont écrites une seule fois : texte (`Texte`), fragments SQL (`Sql`),
   lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Formats`), validation des entrées
   (`Input`, avec un fichier par type de champ : `Str`, `Num`, `Bool`).

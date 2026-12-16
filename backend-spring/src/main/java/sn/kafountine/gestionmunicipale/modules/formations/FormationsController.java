@@ -113,8 +113,8 @@ public class FormationsController {
     Input input = Input.body(body);
     String nom = input.str("nom").trimmed(1, 100, "Nom requis").required();
     String prenom = input.str("prenom").trimmed(1, 100, "Prénom requis").required();
-    String cni = input.str("cni").trimmed(1, 50, "CNI requis").required();
-    String telephone = input.str("telephone").trimmed(1, 20, "Téléphone requis").required();
+    String cni = input.str("cni").trimmed(1, 50, "CNI requis").pieceIdentite().required();
+    String telephone = input.str("telephone").trimmed(1, 20, "Téléphone requis").telephone().required();
     String adresse = input.str("adresse").max(255).optional();
     String niveau = input.str("niveauEtude").max(120).optional();
     String sexe = input.str("sexe").oneOf("M", "F", "AUTRE").required();

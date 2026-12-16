@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.modules.quaipeche.QuaiPecheService.Collection;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
-import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
@@ -38,14 +36,8 @@ public class QuaiPecheController {
     this.taxes = taxes;
   }
 
-  /** Le régisseur ne voit du quai que ce qui touche aux recettes : camions et expéditions (taxe de passage). */
-  private static final Set<String> COLLECTIONS_REGISSEUR = Set.of("camions", "expeditions");
-
   private static Collection collection(String name) {
-    if ("REGISSEUR".equalsIgnoreCase(RequestContext.user().role()) && !COLLECTIONS_REGISSEUR.contains(name)) {
-      throw AppException.forbidden("Permissions insuffisantes pour cette action");
-    }
-    return Collection.valueOf(name);
+    return QuaiPecheService.collectionPermise(RequestContext.actor(), Collection.valueOf(name));
   }
 
   /** Taxe de passage d'un camion frigorifique : un ticket au tarif de l'arrêté, relié à l'expédition. */
@@ -157,6 +149,16 @@ public class QuaiPecheController {
       return this;
     }
 
+    Fields telephone() {
+      put("telephone", input.str("telephone").max(20).telephone().optional());
+      return this;
+    }
+
+    Fields pieceIdentite() {
+      put("nin", input.str("nin").max(30).pieceIdentite().optional());
+      return this;
+    }
+
     Fields uuid(String key, boolean required) {
       Str str = input.str(key).noTrim().uuid("Identifiant invalide");
       put(key, required ? str.required() : str.optionalPlain());
@@ -183,7 +185,7 @@ public class QuaiPecheController {
     Fields f = new Fields(input, create);
     switch (collection) {
       case pecheurs -> f.required("nom", 1, 100, "Nom requis", true).required("prenom", 1, 100, "Prénom requis", true)
-          .optional("telephone", 20).optional("nin", 30).optional("adresse", 255).optional("statut", 40).year();
+          .telephone().pieceIdentite().optional("adresse", 255).optional("statut", 40).year();
       case embarcations -> f.required("nom", 1, 120, "Nom requis", true).required("immatriculation", 1, 60, "Immatriculation requise", true)
           .required("type", 1, 80, "Type requis", true).number("taille", input.num("taille").min(0, "Valeur positive ou nulle requise"), false)
           .optional("moteur", 120).optional("statut", 40).uuid("pecheurId", false).year();
@@ -200,7 +202,7 @@ public class QuaiPecheController {
       }
       case camions -> f.required("immatriculation", 1, 60, "Immatriculation requise", true).required("marque", 1, 80, "Marque requise", true)
           .optional("modele", 80).number("capacite", input.num("capacite").min(0, "Valeur positive ou nulle requise"), false)
-          .optional("chauffeur", 120).optional("telephone", 20).optional("statut", 40).year();
+          .optional("chauffeur", 120).telephone().optional("statut", 40).year();
       case expeditions -> {
         if (create) f.uuid("camionId", true);
         f.number("poids", input.num("poids").min(0, "Poids positif ou nul requis (0 : camion vide)"), create).optional("destination", 120)

@@ -33,7 +33,7 @@ public class ContribuablesController {
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "ETAT_CIVIL", "REGISSEUR", "QUAI_PECHE"})
   public ResponseEntity<Map<String, Object>> checkTelephone(HttpServletRequest request) {
     Input query = Input.query(request.getParameterMap());
-    String telephone = query.str("telephone").trimmed(1, 20, "Téléphone requis").required();
+    String telephone = query.str("telephone").trimmed(1, 20, "Téléphone requis").telephone().required();
     query.check();
     return Api.ok(service.checkTelephone(telephone));
   }
@@ -70,13 +70,13 @@ public class ContribuablesController {
   public ResponseEntity<Map<String, Object>> create(@Body JsonNode body) {
     Input input = Input.body(body);
     // Facultatif : tout le monde n'a pas de CNI (un enfant qui retire un extrait, par exemple).
-    String nin = input.str("nin").max(30).optional();
+    String nin = input.str("nin").max(30).pieceIdentite().optional();
     String nom = input.str("nom").trimmed(1, 100, "Nom requis").required();
     String prenom = input.str("prenom").trimmed(1, 100, "Prénom requis").required();
     String dateNaiss = input.str("dateNaiss").trimmed(1, 50, "Date de naissance requise").required();
     String lieuNaiss = input.str("lieuNaiss").trimmed(1, 100, "Lieu de naissance requis").required();
     String adresse = input.str("adresse").trimmed(1, 255, "Adresse requise").required();
-    String telephone = input.str("telephone").trimmed(1, 20, "Téléphone requis").required();
+    String telephone = input.str("telephone").trimmed(1, 20, "Téléphone requis").telephone().required();
     String email = email(input);
     String profession = input.str("profession").max(100).optional();
     String typeContribuable = type(input);
@@ -93,13 +93,14 @@ public class ContribuablesController {
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "ETAT_CIVIL", "REGISSEUR"})
   public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode body) {
     Input input = Input.body(body);
-    String nin = input.str("nin").max(30).optional();
-    String nom = input.str("nom").max(100).optional();
-    String prenom = input.str("prenom").max(100).optional();
+    // Un champ absent garde sa valeur ; un champ obligatoire ne peut pas être vidé.
+    String nin = input.str("nin").max(30).pieceIdentite().optional();
+    String nom = input.str("nom").trimmed(1, 100, "Nom requis").optional();
+    String prenom = input.str("prenom").trimmed(1, 100, "Prénom requis").optional();
     String dateNaiss = input.str("dateNaiss").max(50).optional();
-    String lieuNaiss = input.str("lieuNaiss").max(100).optional();
-    String adresse = input.str("adresse").max(255).optional();
-    String telephone = input.str("telephone").max(20).optional();
+    String lieuNaiss = input.str("lieuNaiss").trimmed(1, 100, "Lieu de naissance requis").optional();
+    String adresse = input.str("adresse").trimmed(1, 255, "Adresse requise").optional();
+    String telephone = input.str("telephone").trimmed(1, 20, "Téléphone requis").telephone().optional();
     String profession = input.str("profession").max(100).optional();
     String zone = input.str("zone").max(100).optional();
     String email = email(input);

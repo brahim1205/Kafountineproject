@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
+import sn.kafountine.gestionmunicipale.shared.text.Telephone;
 
 /** Implémentation JDBC de {@link ContribuableRepository}. */
 @Repository
@@ -31,7 +32,8 @@ public class JdbcContribuableRepository implements ContribuableRepository {
 
   @Override
   public Contribuable parTelephone(String telephone) {
-    return Contribuable.depuis(db.one("SELECT * FROM \"Contribuable\" WHERE \"telephone\" = :telephone LIMIT 1", Db.params("telephone", telephone)));
+    return Contribuable.depuis(db.one("SELECT * FROM \"Contribuable\" WHERE " + Sql.cleTelephone("\"telephone\"") + " = :cle LIMIT 1",
+        Db.params("cle", Telephone.cle(telephone))));
   }
 
   /** Chaque mot saisi doit apparaître dans le NIN, le nom, le prénom ou le téléphone. */

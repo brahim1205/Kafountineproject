@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
+import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
 
@@ -33,14 +34,17 @@ class TransactionServiceTest {
 
   private TransactionRepository tickets;
   private TaxCatalog catalog;
+  private ContribuableLookup contribuables;
   private TransactionService service;
 
   @BeforeEach
   void preparer() {
     tickets = mock(TransactionRepository.class);
+    contribuables = mock(ContribuableLookup.class);
     catalog = mock(TaxCatalog.class);
     service = new TransactionService(tickets, catalog, mock(CategoryLabels.class), mock(NumeroSequence.class), mock(AuditTrail.class),
-        mock(CaisseOuverte.class));
+        mock(CaisseOuverte.class), contribuables);
+    when(contribuables.findById("c1")).thenReturn(new ContribuableLookup.Resume("c1", "Diatta", "Awa", null, "771234567", "Escale"));
     when(catalog.listServices("marche")).thenReturn(List.of(new TaxCatalog.Service("place", "Place", 100, "unité", null)));
     when(tickets.resume("t1")).thenReturn(Optional.of(new TransactionRepository.Resume("TK-1", 1500, "Place")));
     when(tickets.origine("t1")).thenReturn(Optional.of(new TransactionRepository.Origine(Year.now().getValue(), "u-agent", Instant.now())));
@@ -118,5 +122,31 @@ class TransactionServiceTest {
   @SuppressWarnings("unchecked")
   private static ArgumentCaptor<Map<String, Object>> colonnes() {
     return ArgumentCaptor.forClass(Map.class);
+  }
+
+  private static EnregistrementTicket.CreateInput ticket(String contribuableId, String service) {
+    return new EnregistrementTicket.CreateInput(contribuableId, "u-agent", "marche", null, service, 1, 100.0, null, null, null);
+  }
+
+  @Test
+  void unContribuableInconnuEstRefuseEnClair() {
+    AppException creation = assertThrows(AppException.class, () -> service.create(AGENT, ticket("inconnu", "Place")));
+    assertEquals(404, creation.status());
+    assertEquals("Contribuable introuvable.", creation.getMessage());
+    assertEquals(404, assertThrows(AppException.class,
+        () -> service.update(REGISSEUR, "t1", new TransactionService.UpdateInput("inconnu", null, null, null, null, null, null))).status());
+    verify(tickets, never()).inserer(any());
+    verify(tickets, never()).modifier(anyString(), anyMap(), any());
+  }
+
+  @Test
+  void leQuaiNEnregistreQueSesDroitsAuGuichet() {
+    Actor quai = new Actor("u-quai", "QUAI_PECHE", "127.0.0.1");
+    assertEquals(403, assertThrows(AppException.class, () -> service.creerAuGuichet(quai, ticket("c1", "Place"))).status());
+    verify(tickets, never()).inserer(any());
+    // Un ticket émis par un autre module (taxe de passage) n'est pas limité.
+    service.create(quai, ticket("c1", "Place"));
+    service.creerAuGuichet(AGENT, ticket("c1", "Place"));
+    verify(tickets, org.mockito.Mockito.times(2)).inserer(any());
   }
 }

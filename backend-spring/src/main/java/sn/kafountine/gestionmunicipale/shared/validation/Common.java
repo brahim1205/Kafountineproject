@@ -1,12 +1,16 @@
 package sn.kafountine.gestionmunicipale.shared.validation;
 
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
+import sn.kafountine.gestionmunicipale.shared.text.Formats;
+import java.time.Instant;
 import java.time.Year;
 import java.util.Map;
 
 /** Contrôles communs : identifiant, année, pagination. */
 public final class Common {
   public static final String[] MODES_PAIEMENT = {"ESPECE", "VIREMENT", "MOBILE_MONEY", "CHEQUE"};
+
+  private static final Instant NAISSANCE_MIN = Instant.parse("1900-01-01T00:00:00Z");
 
   private Common() {}
 
@@ -21,6 +25,14 @@ public final class Common {
   /** yearSchema optionnel d'une requête (entier entre 2000 et 2100). */
   public static Integer year(Input query) {
     return query.num("year").integer().min(2000, null).max(2100, null).optionalInt();
+  }
+
+  /** Date de naissance exigée : lisible, pas dans le futur ni avant 1900. */
+  public static Instant dateNaissance(String value) {
+    Instant naissance = Formats.dateExigee(value);
+    if (naissance.isAfter(Instant.now())) throw AppException.validation("La date de naissance ne peut pas être dans le futur.");
+    if (naissance.isBefore(NAISSANCE_MIN)) throw AppException.validation("La date de naissance est trop ancienne.");
+    return naissance;
   }
 
   /** Un paiement ne s'enregistre que sur l'année en cours : les années passées sont closes. */

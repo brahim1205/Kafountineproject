@@ -5,6 +5,8 @@ import java.util.Map;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
+import sn.kafountine.gestionmunicipale.shared.persistence.Sql;
+import sn.kafountine.gestionmunicipale.shared.text.Telephone;
 
 /** Implémentation JDBC de {@link FormationRepository}. */
 @Repository
@@ -95,7 +97,8 @@ public class JdbcFormationRepository implements FormationRepository {
 
   @Override
   public boolean jeuneExiste(String cni, String telephone) {
-    return db.one("SELECT \"id\" FROM \"YouthProfile\" WHERE \"cni\" = :cni OR \"telephone\" = :telephone LIMIT 1", Db.params("cni", cni, "telephone", telephone)) != null;
+    return db.one("SELECT \"id\" FROM \"YouthProfile\" WHERE \"cni\" = :cni OR " + Sql.cleTelephone("\"telephone\"") + " = :cle LIMIT 1",
+        Db.params("cni", cni, "cle", Telephone.cle(telephone))) != null;
   }
 
   @Override

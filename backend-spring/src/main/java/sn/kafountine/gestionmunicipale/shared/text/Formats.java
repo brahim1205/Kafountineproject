@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -71,6 +72,8 @@ public final class Formats {
   /** Date tolérante comme V8 (jour 1 à 31 quel que soit le mois) ; sans fuseau, l'heure locale du serveur (UTC). */
   private static Instant at(int year, int month, int day, int hour, int minute, int second, long nanos, ZoneOffset offset) {
     if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 24 || minute > 59 || second > 59) return null;
+    // Le 31 février n'existe pas : refusé plutôt que décalé au mois suivant.
+    if (day > YearMonth.of(year, month).lengthOfMonth()) return null;
     if (hour == 24 && (minute > 0 || second > 0 || nanos > 0)) return null;
     java.time.LocalDateTime local = LocalDate.of(year, month, 1).plusDays(day - 1L).atStartOfDay()
         .plusHours(hour).plusMinutes(minute).plusSeconds(second).plusNanos(nanos);

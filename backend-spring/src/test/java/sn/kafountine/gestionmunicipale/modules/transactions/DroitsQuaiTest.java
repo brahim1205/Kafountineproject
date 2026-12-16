@@ -8,16 +8,16 @@ import org.junit.jupiter.api.Test;
 class DroitsQuaiTest {
   @Test
   void leQuaiEnregistreSesDroits() {
-    assertTrue(TransactionsController.droitQuai("stationnement-transport", "Transport maritime - Pecheurs saisonniers"));
-    assertTrue(TransactionsController.droitQuai("stationnement-transport", "Transport poisson - Moto chargeant poisson"));
-    assertTrue(TransactionsController.droitQuai("marche", "Etals - Poissonnerie (etalage)"));
+    assertTrue(TransactionService.droitQuai("stationnement-transport", "Transport maritime - Pecheurs saisonniers"));
+    assertTrue(TransactionService.droitQuai("stationnement-transport", "Transport poisson - Moto chargeant poisson"));
+    assertTrue(TransactionService.droitQuai("marche", "Etals - Poissonnerie (etalage)"));
   }
 
   @Test
   void leQuaiNeTouchePasAuxAutresTaxesNiAuxCamions() {
-    assertFalse(TransactionsController.droitQuai("stationnement-transport", "Camions frigorifiques charge - 1-10 tonnes"));
-    assertFalse(TransactionsController.droitQuai("marche", "Etals - Petit etalage"));
-    assertFalse(TransactionsController.droitQuai("urbanisme", "Permis - Permis construire habitation"));
-    assertFalse(TransactionsController.droitQuai(null, null));
+    assertFalse(TransactionService.droitQuai("stationnement-transport", "Camions frigorifiques charge - 1-10 tonnes"));
+    assertFalse(TransactionService.droitQuai("marche", "Etals - Petit etalage"));
+    assertFalse(TransactionService.droitQuai("urbanisme", "Permis - Permis construire habitation"));
+    assertFalse(TransactionService.droitQuai(null, null));
   }
 }

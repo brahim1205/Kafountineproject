@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import sn.kafountine.gestionmunicipale.shared.text.Telephone;
 
 /**
  * Chaîne saisie (rognée puis contrôlée). Les contrôles sont évalués à la fin, tous ensemble
@@ -23,6 +24,8 @@ import java.util.regex.Pattern;
  * </ul>
  */
 public final class Str {
+  private static final Pattern PIECE = Pattern.compile("^(?=.*[0-9])(?:[A-Za-z0-9][ ./\\-]*){5,}$");
+
   private interface Rule {
     String test(String value);
   }
@@ -95,6 +98,21 @@ public final class Str {
 
   public Str email(String message) {
     rules.add(v -> EMAIL.matcher(v).matches() ? null : (message != null ? message : "adresse e-mail invalide"));
+    return this;
+  }
+
+  /** Numéro de téléphone plausible ; « » est laissé aux contrôles de longueur. */
+  public Str telephone() {
+    rules.add(v -> v.isEmpty() || Telephone.valide(v) ? null : "Numéro de téléphone invalide");
+    return this;
+  }
+
+  /**
+   * Numéro de pièce d'identité (NIN, CNI, passeport, pièce étrangère) : au moins 5 lettres ou chiffres, dont un
+   * chiffre, séparés au besoin par des espaces, tirets, points ou barres. « » vaut « pas de pièce ».
+   */
+  public Str pieceIdentite() {
+    rules.add(v -> v.isEmpty() || PIECE.matcher(v).matches() ? null : "Numéro de pièce d'identité invalide");
     return this;
   }
 

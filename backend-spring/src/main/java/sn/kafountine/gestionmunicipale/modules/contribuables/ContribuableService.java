@@ -13,7 +13,8 @@ import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
-import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.text.Telephone;
+import sn.kafountine.gestionmunicipale.shared.validation.Common;
 
 /** Règles métier des contribuables ; SQL dans {@link ContribuableRepository}. */
 @Service
@@ -64,7 +65,7 @@ public class ContribuableService {
     valeurs.put("nin", nin);
     valeurs.put("nom", input.nom());
     valeurs.put("prenom", input.prenom());
-    valeurs.put("dateNaiss", date(input.dateNaiss()));
+    valeurs.put("dateNaiss", Common.dateNaissance(input.dateNaiss()));
     valeurs.put("lieuNaiss", input.lieuNaiss());
     valeurs.put("adresse", input.adresse());
     valeurs.put("telephone", input.telephone());
@@ -82,13 +83,6 @@ public class ContribuableService {
     return value == null || value.isEmpty() ? null : value;
   }
 
-  /** Date saisie, exigée valide. */
-  private static Instant date(String value) {
-    Instant instant = Input.parseDate(value);
-    if (instant == null) throw AppException.validation("Date invalide.");
-    return instant;
-  }
-
   private static void siPresent(Map<String, Object> changes, String colonne, Object valeur) {
     if (valeur != null) changes.put(colonne, valeur);
   }
@@ -102,7 +96,8 @@ public class ContribuableService {
       throw AppException.conflict("Ce numéro de carte d'identité (NIN) est déjà utilisé par un autre contribuable");
     }
     String telephone = input.telephone();
-    if (telephone != null && !telephone.isEmpty() && !telephone.equals(existing.telephone()) && findByTelephone(telephone) != null) {
+    // Le même numéro écrit autrement (espaces, indicatif) reste celui de la fiche.
+    if (telephone != null && !Telephone.cle(telephone).equals(Telephone.cle(existing.telephone())) && findByTelephone(telephone) != null) {
       throw AppException.conflict("Ce numéro de téléphone est déjà utilisé par un autre contribuable");
     }
     Map<String, Object> changes = new LinkedHashMap<>();
@@ -119,7 +114,7 @@ public class ContribuableService {
     siPresent(changes, "zone", input.zone());
     siPresent(changes, "montantImpot", input.montantImpot());
     siPresent(changes, "isActive", input.isActive());
-    if (input.dateNaiss() != null && !input.dateNaiss().isEmpty()) changes.put("dateNaiss", date(input.dateNaiss()));
+    if (input.dateNaiss() != null && !input.dateNaiss().isEmpty()) changes.put("dateNaiss", Common.dateNaissance(input.dateNaiss()));
     contribuables.modifier(id, changes, Instant.now());
     return findById(id);
   }

@@ -17,6 +17,11 @@ public final class Sql {
     return "%" + escapeLike(value) + "%";
   }
 
+  /** Forme comparable d'une colonne téléphone : même règle que {@link sn.kafountine.gestionmunicipale.shared.text.Telephone#cle}. */
+  public static String cleTelephone(String colonne) {
+    return "regexp_replace(regexp_replace(regexp_replace(" + colonne + ", '[^0-9]', '', 'g'), '^00', ''), '^221([0-9]{9})$', '\\1')";
+  }
+
   /** Expression SQL « prénom nom » d'une table aliasée (personne absente : chaîne vide). */
   public static String nomComplet(String alias) {
     return "TRIM(COALESCE(" + alias + ".\"prenom\", '') || ' ' || COALESCE(" + alias + ".\"nom\", ''))";

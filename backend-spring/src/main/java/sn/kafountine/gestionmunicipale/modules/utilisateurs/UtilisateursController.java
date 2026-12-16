@@ -45,7 +45,7 @@ public class UtilisateursController {
     String nom = input.str("nom").trimmed(1, 100, "Nom requis").required();
     String prenom = input.str("prenom").trimmed(1, 100, "Prénom requis").required();
     String role = input.str("role").oneOf(ROLES).optional();
-    String telephone = input.str("telephone").max(20).optional();
+    String telephone = input.str("telephone").max(20).telephone().optional();
     String password = input.str("password").trimmed(12, 128, "Mot de passe invalide").required();
     input.check();
     return Api.created(service.create(RequestContext.actor(),
@@ -61,7 +61,7 @@ public class UtilisateursController {
     String nom = input.str("nom").max(100).optional();
     String prenom = input.str("prenom").max(100).optional();
     String role = input.str("role").oneOf(ROLES).optional();
-    String telephone = input.str("telephone").max(20).optional();
+    String telephone = input.str("telephone").max(20).telephone().optional();
     String password = input.str("password").trimmed(12, 128, "Mot de passe invalide").optionalPlain();
     Boolean isActive = input.bool("isActive").optional();
     input.check();

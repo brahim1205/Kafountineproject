@@ -26,6 +26,7 @@ import sn.kafountine.gestionmunicipale.modules.contribuables.Contribuable;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
 import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
+import sn.kafountine.gestionmunicipale.shared.domain.ContribuableLookup;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.numbering.NumeroSequence;
@@ -47,15 +48,17 @@ public class TransactionService implements EnregistrementTicket {
   private final NumeroSequence numeros;
   private final AuditTrail auditTrail;
   private final CaisseOuverte caisse;
+  private final ContribuableLookup contribuables;
 
   public TransactionService(TransactionRepository tickets, TaxCatalog catalog, CategoryLabels labels, NumeroSequence numeros, AuditTrail auditTrail,
-      CaisseOuverte caisse) {
+      CaisseOuverte caisse, ContribuableLookup contribuables) {
     this.tickets = tickets;
     this.catalog = catalog;
     this.labels = labels;
     this.numeros = numeros;
     this.auditTrail = auditTrail;
     this.caisse = caisse;
+    this.contribuables = contribuables;
   }
 
   public List<TaxCatalog.Categorie> categories() {
@@ -239,6 +242,34 @@ public class TransactionService implements EnregistrementTicket {
     return tarif * quantite;
   }
 
+  /**
+   * Droits que le compte Quai de pêche peut enregistrer lui-même (arrêté du 8 mai 2024). La taxe des camions
+   * frigorifiques passe par l'expédition, pour rester reliée au passage du camion.
+   */
+  private static final Map<String, Set<String>> DROITS_QUAI = Map.of(
+      "stationnement-transport", Set.of("Transport maritime - Pecheurs saisonniers", "Transport poisson - Moto chargeant poisson"),
+      "marche", Set.of("Etals - Poissonnerie (etalage)"));
+
+  static boolean droitQuai(String categorie, String service) {
+    return categorie != null && service != null && DROITS_QUAI.getOrDefault(categorie, Set.of()).contains(service);
+  }
+
+  /**
+   * Ticket saisi par un agent : le quai de pêche n'y enregistre que ses droits. Les tickets émis par un autre
+   * module (taxe de passage) passent par {@link #create}, sans cette limite.
+   */
+  @Transactional
+  public TransactionVues.Ticket creerAuGuichet(Actor actor, CreateInput input) {
+    if ("QUAI_PECHE".equalsIgnoreCase(actor.role()) && !droitQuai(input.categorie(), input.service())) {
+      throw AppException.forbidden("Le quai de pêche n'enregistre que ses droits : pêcheurs saisonniers, moto chargeant du poisson, poissonnerie.");
+    }
+    return create(actor, input);
+  }
+
+  private void assertContribuableExiste(String id) {
+    if (contribuables.findById(id) == null) throw AppException.notFound("Contribuable introuvable.");
+  }
+
   @Override
   @Transactional
   public TransactionVues.Ticket create(Actor actor, CreateInput input) {
@@ -268,6 +299,7 @@ public class TransactionService implements EnregistrementTicket {
     } else {
       date = Instant.now();
     }
+    assertContribuableExiste(input.contribuableId());
     String numero = numeros.next(NumeroSequence.Series.TRANSACTION, year);
     String id = Db.uuid();
     tickets.inserer(new TransactionRepository.Nouveau(id, numero, input.contribuableId(), input.agentId(), categorie, service, quantite, montant,
@@ -321,7 +353,10 @@ public class TransactionService implements EnregistrementTicket {
     TransactionRepository.Resume before = tickets.resume(id).orElseThrow(() -> AppException.notFound("Transaction introuvable."));
     assertModifiable(id);
     Map<String, Object> changes = new LinkedHashMap<>();
-    if (input.contribuableId() != null) changes.put("contribuableId", input.contribuableId());
+    if (input.contribuableId() != null) {
+      assertContribuableExiste(input.contribuableId());
+      changes.put("contribuableId", input.contribuableId());
+    }
     // input.service || input.categorie || input.type (categorie n'est pas accepté par le schéma).
     if (input.type() != null) changes.put("service", input.service() != null && !input.service().isEmpty() ? input.service() : input.type());
     if (input.quantite() != null) changes.put("quantite", input.quantite());

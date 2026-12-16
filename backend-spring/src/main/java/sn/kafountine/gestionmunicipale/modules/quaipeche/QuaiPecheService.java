@@ -5,6 +5,7 @@ import java.time.Year;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +65,19 @@ public class QuaiPecheService {
 
   private void audit(Actor actor, String action, String details) {
     auditTrail.record(actor, action, "Quai de pêche", details, "success");
+  }
+
+  // --- Droits ------------------------------------------------------------------------------------
+
+  /** Le régisseur ne voit du quai que ce qui touche aux recettes : camions et expéditions (taxe de passage). */
+  private static final Set<Collection> COLLECTIONS_REGISSEUR = Set.of(Collection.camions, Collection.expeditions);
+
+  /** La collection demandée, si le rôle de l'acteur y a accès ; sinon 403. */
+  static Collection collectionPermise(Actor actor, Collection collection) {
+    if ("REGISSEUR".equalsIgnoreCase(actor.role()) && !COLLECTIONS_REGISSEUR.contains(collection)) {
+      throw AppException.forbidden("Permissions insuffisantes pour cette action");
+    }
+    return collection;
   }
 
   // --- Lecture -----------------------------------------------------------------------------------

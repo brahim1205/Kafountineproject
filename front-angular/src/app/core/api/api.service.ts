@@ -21,11 +21,18 @@ function toApiError(error: unknown): Error {
   if (error.status === 0) {
     return new Error("Impossible de se connecter au serveur. Veuillez vérifier que le backend est en cours d'exécution.");
   }
-  const message = (error.error as { message?: string } | null)?.message;
   return new ApiError(
-    message || `L'action a échoué côté serveur (code ${error.status}). Veuillez vérifier les informations saisies.`,
+    messageServeur(error.error) || `L'action a échoué côté serveur (code ${error.status}). Veuillez vérifier les informations saisies.`,
     error.status,
   );
+}
+
+/** Message du serveur, suivi des champs à corriger : « Données invalides : Numéro de téléphone invalide ». */
+function messageServeur(corps: unknown): string | undefined {
+  const { message, details } = (corps ?? {}) as { message?: string; details?: unknown };
+  if (!message || !Array.isArray(details)) return message;
+  const raisons = new Set(details.map((detail: { message?: string } | null) => detail?.message).filter(Boolean));
+  return raisons.size ? `${message} : ${[...raisons].join(', ')}` : message;
 }
 
 /** Une erreur sur un téléchargement porte son corps en Blob : on le lit pour retrouver le message du serveur. */

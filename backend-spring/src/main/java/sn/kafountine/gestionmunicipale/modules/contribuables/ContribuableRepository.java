@@ -13,6 +13,7 @@ public interface ContribuableRepository {
 
   Contribuable parNin(String nin);
 
+  /** Fiche portant ce numéro, quelle que soit son écriture (espaces, indicatif +221). */
   Contribuable parTelephone(String telephone);
 
   List<Contribuable> page(String search, Boolean isActive, int limit, long offset);

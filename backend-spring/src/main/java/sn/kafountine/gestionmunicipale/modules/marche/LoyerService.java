@@ -7,9 +7,6 @@ import java.util.Locale;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,27 +46,10 @@ public class LoyerService {
     return espace > 0 && List.of(MOIS).contains(libelle.substring(0, espace)) ? libelle.substring(0, espace) : libelle;
   }
 
-  @EventListener(ApplicationReadyEvent.class)
-  public void auDemarrage() {
-    executer();
-  }
-
-  @Scheduled(cron = "0 5 0 * * *", zone = "UTC")
-  public void chaqueJour() {
-    executer();
-  }
-
-  private void executer() {
-    try {
-      int crees = genererInterne(null);
-      if (crees > 0) LOG.info("{} loyer(s) dû(s) créé(s)", crees);
-    } catch (RuntimeException failure) {
-      // Une échéance manquée est reprise au prochain passage : l'application reste disponible.
-      LOG.error("Génération des loyers impossible", failure);
-    }
-  }
-
-  /** Reconduit les places sur la nouvelle année, puis crée les loyers de la période en cours. */
+  /**
+   * À appeler depuis un autre composant : un appel interne à la classe contournerait {@code @Transactional},
+   * et le verrou serait relâché aussitôt. Reconduit les places sur la nouvelle année, puis crée les loyers de la période en cours.
+   */
   @Transactional
   public int genererInterne(String placeId) {
     loyers.verrouiller(VERROU);

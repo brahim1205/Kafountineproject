@@ -60,6 +60,13 @@ describe('ApiService', () => {
     expect(erreur).toMatchObject({ message: 'Matricule déjà enregistré', status: 409 });
   });
 
+  it('dit quels champs corriger, sans répéter une même raison', async () => {
+    const reponse = api.request('/contribuables');
+    const details = ['Nom requis', 'Numéro de téléphone invalide', 'Nom requis'].map((message) => ({ field: 'champ', message }));
+    http.expectOne('/api/v1/contribuables').flush({ success: false, message: 'Données invalides', details }, { status: 400, statusText: 'Bad Request' });
+    await expect(reponse).rejects.toThrow('Données invalides : Nom requis, Numéro de téléphone invalide');
+  });
+
   it('explique une panne réseau', async () => {
     const reponse = firstValueFrom(api.get('/motos'));
     http.expectOne('/api/v1/motos').error(new ProgressEvent('error'), { status: 0 });

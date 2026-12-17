@@ -20,7 +20,7 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
  */
 public final class Input {
   /** Format d'adresse email accepté. */
-  static final Pattern EMAIL = Pattern.compile("^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$");
+  static final Pattern EMAIL = Pattern.compile(Motifs.EMAIL);
   /** UUID : version 1 à 8, variante RFC, ou UUID nul / max. */
   static final Pattern UUID = Pattern.compile("^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$");
 
@@ -226,7 +226,7 @@ public final class Input {
   // --- Champs -----------------------------------------------------------------------------------
 
   /** Nom du type reçu, en français, pour les messages d'erreur de type. */
-  static String received(JsonNode raw) {
+  public static String received(JsonNode raw) {
     if (raw == null || raw.isMissingNode()) return "indéfini";
     if (raw.isNull()) return "null";
     if (raw.isTextual()) return "chaîne de caractères";

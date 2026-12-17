@@ -34,6 +34,19 @@ describeIntegration('contrôles de saisie', () => {
     }
   });
 
+  it('détaille chaque champ refusé, au format attendu par le front', async () => {
+    const vide = await agent.post('/contribuables').send({});
+    expect(vide.status).toBe(400);
+    expect(vide.body).toMatchObject({ success: false, message: 'Données invalides' });
+    expect(vide.body.details.map((d) => d.field)).toEqual(['nom', 'prenom', 'dateNaiss', 'lieuNaiss', 'adresse', 'telephone']);
+    expect(vide.body.details[0].message).toBe('Nom requis');
+    const inconnue = await agent.post('/contribuables').send(fiche({ telephone: `76${suffixe}`, role: 'SUPER_ADMIN' }));
+    expect(inconnue.status).toBe(400);
+    expect(inconnue.body.details).toEqual([{ field: '', message: 'Clé non reconnue : "role"' }]);
+    const type = await agent.put(`/contribuables/${id}`).send({ nom: 12 });
+    expect(type.body.details).toEqual([{ field: 'nom', message: 'Entrée invalide : chaîne de caractères attendu, nombre reçu' }]);
+  });
+
   it('ne laisse pas vider un champ obligatoire', async () => {
     for (const champ of ['nom', 'prenom', 'lieuNaiss', 'adresse', 'telephone']) {
       expect((await agent.put(`/contribuables/${id}`).send({ [champ]: '' })).status).toBe(400);

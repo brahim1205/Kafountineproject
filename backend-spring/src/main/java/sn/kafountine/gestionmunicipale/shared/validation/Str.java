@@ -24,7 +24,6 @@ import sn.kafountine.gestionmunicipale.shared.text.Telephone;
  * </ul>
  */
 public final class Str {
-  private static final Pattern PIECE = Pattern.compile("^(?=.*[0-9])(?:[A-Za-z0-9][ ./\\-]*){5,}$");
 
   private interface Rule {
     String test(String value);
@@ -112,7 +111,7 @@ public final class Str {
    * chiffre, séparés au besoin par des espaces, tirets, points ou barres. « » vaut « pas de pièce ».
    */
   public Str pieceIdentite() {
-    rules.add(v -> v.isEmpty() || PIECE.matcher(v).matches() ? null : "Numéro de pièce d'identité invalide");
+    rules.add(v -> PieceIdentite.Validateur.valide(v) ? null : "Numéro de pièce d'identité invalide");
     return this;
   }
 

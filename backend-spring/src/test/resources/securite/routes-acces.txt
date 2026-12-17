@@ -104,8 +104,12 @@ POST /api/v1/motos/paiements -> ADMIN,AGENT,REGISSEUR,SUPER_ADMIN
 POST /api/v1/motos/paiements/{id}/annuler -> ADMIN,REGISSEUR,SUPER_ADMIN
 POST /api/v1/motos/{id}/changement-conducteur -> ADMIN,REGISSEUR,SUPER_ADMIN
 POST /api/v1/motos/{id}/changements -> ADMIN,REGISSEUR,SUPER_ADMIN
+POST /api/v1/quai-peche/camions -> ADMIN,QUAI_PECHE,REGISSEUR,SUPER_ADMIN
+POST /api/v1/quai-peche/commissions -> ADMIN,QUAI_PECHE,SUPER_ADMIN
+POST /api/v1/quai-peche/embarcations -> ADMIN,QUAI_PECHE,SUPER_ADMIN
+POST /api/v1/quai-peche/expeditions -> ADMIN,QUAI_PECHE,REGISSEUR,SUPER_ADMIN
 POST /api/v1/quai-peche/expeditions/{id}/paiement -> QUAI_PECHE,REGISSEUR,SUPER_ADMIN
-POST /api/v1/quai-peche/{collection:pecheurs|embarcations|commissions|camions|expeditions} -> ADMIN,QUAI_PECHE,REGISSEUR,SUPER_ADMIN
+POST /api/v1/quai-peche/pecheurs -> ADMIN,QUAI_PECHE,SUPER_ADMIN
 POST /api/v1/settings/backups -> SUPER_ADMIN
 POST /api/v1/settings/backups/restore -> SUPER_ADMIN
 POST /api/v1/settings/penalites -> ADMIN,SUPER_ADMIN
@@ -122,7 +126,11 @@ PUT /api/v1/etat-civil/{id} -> ADMIN,ETAT_CIVIL,SUPER_ADMIN
 PUT /api/v1/formations/{id} -> ADMIN,AGENT,REGISSEUR,SUPER_ADMIN
 PUT /api/v1/marche/places/{id} -> ADMIN,AGENT,REGISSEUR,SUPER_ADMIN
 PUT /api/v1/motos/{id} -> ADMIN,REGISSEUR,SUPER_ADMIN
-PUT /api/v1/quai-peche/{collection:pecheurs|embarcations|commissions|camions|expeditions}/{id} -> ADMIN,QUAI_PECHE,REGISSEUR,SUPER_ADMIN
+PUT /api/v1/quai-peche/camions/{id} -> ADMIN,QUAI_PECHE,REGISSEUR,SUPER_ADMIN
+PUT /api/v1/quai-peche/commissions/{id} -> ADMIN,QUAI_PECHE,SUPER_ADMIN
+PUT /api/v1/quai-peche/embarcations/{id} -> ADMIN,QUAI_PECHE,SUPER_ADMIN
+PUT /api/v1/quai-peche/expeditions/{id} -> ADMIN,QUAI_PECHE,REGISSEUR,SUPER_ADMIN
+PUT /api/v1/quai-peche/pecheurs/{id} -> ADMIN,QUAI_PECHE,SUPER_ADMIN
 PUT /api/v1/settings/penalites/{id} -> ADMIN,SUPER_ADMIN
 PUT /api/v1/settings/tarifs/{id} -> ADMIN,SUPER_ADMIN
 PUT /api/v1/transactions/{id} -> ADMIN,REGISSEUR,SUPER_ADMIN

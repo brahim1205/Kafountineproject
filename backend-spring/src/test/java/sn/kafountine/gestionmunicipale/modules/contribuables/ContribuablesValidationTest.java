@@ -97,7 +97,7 @@ class ContribuablesValidationTest {
     refuse(creer(fiche("\"typeContribuable\": \"AUTRE\"")), "typeContribuable",
         "Option invalide : une valeur parmi \"PARTICULIER\"|\"ENTREPRISE\"|\"ASSOCIATION\" attendue");
     refuse(creer(fiche("\"montantImpot\": -1")), "montantImpot", "Trop petit : nombre doit être >=0");
-    refuse(creer(fiche("\"montantImpot\": \"NaN\"")), "montantImpot", "Entrée invalide : nombre attendu");
+    refuse(creer(fiche("\"montantImpot\": \"NaN\"")), "montantImpot", "Entrée invalide : nombre attendu, chaîne de caractères reçu");
   }
 
   @Test

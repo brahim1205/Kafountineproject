@@ -26,9 +26,14 @@ final class ErreursSaisie {
     champs.sort(Comparator.comparingInt((FieldError e) -> rang(ordre, e.getField())).thenComparing(e -> String.valueOf(e.getDefaultMessage())));
     // Un même message sur un même champ (« Email invalide » : trop court et mal formé) n'est donné qu'une fois.
     Set<Map<String, String>> details = new LinkedHashSet<>();
-    for (FieldError erreur : champs) details.add(detail(erreur.getField(), erreur.getDefaultMessage()));
+    for (FieldError erreur : champs) details.add(detail(chemin(erreur.getField()), erreur.getDefaultMessage()));
     for (ObjectError erreur : resultat.getGlobalErrors()) details.add(detail("", erreur.getDefaultMessage()));
     return new ArrayList<>(details);
+  }
+
+  /** « modules[0].name » s'écrit « modules.0.name » dans l'API, comme avec l'ancienne validation. */
+  static String chemin(String champ) {
+    return champ.replaceAll("\\[(\\d+)]", ".$1");
   }
 
   private static List<String> ordreDesChamps(Object cible) {
@@ -37,8 +42,8 @@ final class ErreursSaisie {
   }
 
   private static int rang(List<String> ordre, String champ) {
-    int point = champ.indexOf('.');
-    int index = ordre.indexOf(point < 0 ? champ : champ.substring(0, point));
+    String racine = champ.split("[.\\[]", 2)[0];
+    int index = ordre.indexOf(racine);
     return index < 0 ? Integer.MAX_VALUE : index;
   }
 

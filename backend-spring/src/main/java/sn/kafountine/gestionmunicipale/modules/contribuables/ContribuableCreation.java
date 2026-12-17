@@ -10,6 +10,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Motifs;
 import sn.kafountine.gestionmunicipale.shared.validation.Montant;
 import sn.kafountine.gestionmunicipale.shared.validation.NumeroTelephone;
 import sn.kafountine.gestionmunicipale.shared.validation.PieceIdentite;
+import sn.kafountine.gestionmunicipale.shared.validation.ValeurParmi;
 
 /**
  * Corps de POST /api/v1/contribuables. Les contraintes sont vérifiées par Bean Validation après le constructeur, qui
@@ -26,13 +27,10 @@ public record ContribuableCreation(
     @NotBlank(message = "Téléphone requis") @Size(max = 20, message = "Téléphone requis (max 20)") @NumeroTelephone String telephone,
     @Size(min = 5, max = 254, message = "Email invalide") @Pattern(regexp = Motifs.EMAIL, message = "Email invalide") String email,
     @Size(max = 100, message = TROP_LONG) String profession,
-    @Pattern(regexp = ContribuableCreation.TYPES, message = ContribuableCreation.TYPE_INVALIDE) String typeContribuable,
+    @ValeurParmi({"PARTICULIER", "ENTREPRISE", "ASSOCIATION"}) String typeContribuable,
     @Size(max = 100, message = TROP_LONG) String zone,
     @Montant Double montantImpot,
     Boolean isActive) {
-
-  static final String TYPES = "PARTICULIER|ENTREPRISE|ASSOCIATION";
-  static final String TYPE_INVALIDE = "Option invalide : une valeur parmi \"PARTICULIER\"|\"ENTREPRISE\"|\"ASSOCIATION\" attendue";
 
   public ContribuableCreation {
     nin = rogne(nin);

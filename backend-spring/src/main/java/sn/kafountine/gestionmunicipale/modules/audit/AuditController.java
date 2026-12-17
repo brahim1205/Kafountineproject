@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.audit;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -46,10 +46,8 @@ public class AuditController {
   @PostMapping("/export")
   @Roles({"ADMIN", "SUPER_ADMIN"})
   @RateLimit(prefix = "export-audit", windowMs = 60 * 1000, max = 10, key = RateLimiter.KeyKind.USER_OR_IP)
-  public ResponseEntity<byte[]> export(@Body JsonNode body) {
-    Input input = Input.body(body);
-    Integer year = Common.year(input);
-    input.check();
+  public ResponseEntity<byte[]> export(@Body @Valid ExportAudit body) {
+    Integer year = body.year();
     int resolved = Common.yearOrCurrent(year == null || year == 0 ? null : year);
     return ResponseEntity.ok()
         .header("Content-Type", "text/csv; charset=utf-8")

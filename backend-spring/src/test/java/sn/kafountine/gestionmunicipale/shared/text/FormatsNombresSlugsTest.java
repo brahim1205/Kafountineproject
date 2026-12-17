@@ -14,6 +14,9 @@ class FormatsNombresSlugsTest {
     assertEquals("100.5", Formats.num(100.5));
     assertEquals("-2500", Formats.num(-2500));
     assertEquals("12345678.5", Formats.num(12345678.5));
+    assertEquals("0", Formats.num(0));
+    assertEquals("0", Formats.num(-0.0));
+    assertEquals("0.05", Formats.num(0.05));
   }
 
   @Test

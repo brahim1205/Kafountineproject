@@ -20,8 +20,7 @@ public final class Formats {
   /** Nombre affiché sans « .0 » superflu : 100, 100.5, 12345678.5. */
   public static String num(double value) {
     if (Double.isNaN(value)) return "NaN";
-    // Sous 2^53, un double entier se convertit en long sans perte ; au-delà, BigDecimal écrit le nombre exact.
-    if (value == Math.rint(value) && Math.abs(value) < 9.0e15) return Long.toString((long) value);
+    // BigDecimal écrit le nombre exact, sans « .0 » ni conversion en long (qui tronquerait au-delà de 9,2 × 10^18).
     return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
   }
 

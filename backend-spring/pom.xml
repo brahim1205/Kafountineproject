@@ -75,6 +75,18 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <plugin>
+        <!-- Tests unitaires : valeurs factices pour les variables que Env exige (aucune base n'est ouverte). -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <environmentVariables>
+            <DATABASE_URL>postgresql://tests-unitaires.invalid/aucune-base</DATABASE_URL>
+            <JWT_SECRET>secret_factice_des_tests_unitaires_32_caracteres</JWT_SECRET>
+            <JWT_REFRESH_SECRET>secret_factice_de_rafraichissement_32_caracteres</JWT_REFRESH_SECRET>
+          </environmentVariables>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
 </project>

@@ -1,7 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.utilisateurs;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,14 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
-import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/users. */
 @RestController
 @RequestMapping("/api/v1/users")
 public class UtilisateursController {
-  private static final String[] ROLES = {"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "QUAI_PECHE", "ETAT_CIVIL", "REGISSEUR"};
   private final UtilisateurService service;
 
   public UtilisateursController(UtilisateurService service) {
@@ -39,34 +37,14 @@ public class UtilisateursController {
   /** Seul le super administrateur crée des comptes. */
   @PostMapping
   @Roles({"SUPER_ADMIN"})
-  public ResponseEntity<Map<String, Object>> create(@Body JsonNode body) {
-    Input input = Input.body(body);
-    String email = input.str("email").trimmed(5, 254, "Email invalide").email("Email invalide").lower().required();
-    String nom = input.str("nom").trimmed(1, 100, "Nom requis").required();
-    String prenom = input.str("prenom").trimmed(1, 100, "Prénom requis").required();
-    String role = input.str("role").oneOf(ROLES).optional();
-    String telephone = input.str("telephone").max(20).telephone().optional();
-    String password = input.str("password").trimmed(12, 128, "Mot de passe invalide").required();
-    input.check();
-    return Api.created(service.create(RequestContext.actor(),
-        new UtilisateurService.UserInput(email, nom, prenom, role, telephone, telephone != null, password, null)));
+  public ResponseEntity<Map<String, Object>> create(@Body @Valid UtilisateurCreation body) {
+    return Api.created(service.create(RequestContext.actor(), body.versEntree()));
   }
 
   @PutMapping("/{id}")
   @Roles({"ADMIN", "SUPER_ADMIN", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode body) {
-    String userId = Common.id(id);
-    Input input = Input.body(body);
-    String email = input.str("email").trimmed(5, 254, "Email invalide").email("Email invalide").lower().optionalPlain();
-    String nom = input.str("nom").max(100).optional();
-    String prenom = input.str("prenom").max(100).optional();
-    String role = input.str("role").oneOf(ROLES).optional();
-    String telephone = input.str("telephone").max(20).telephone().optional();
-    String password = input.str("password").trimmed(12, 128, "Mot de passe invalide").optionalPlain();
-    Boolean isActive = input.bool("isActive").optional();
-    input.check();
-    return Api.ok(service.update(RequestContext.actor(), userId,
-        new UtilisateurService.UserInput(email, nom, prenom, role, telephone, telephone != null, password, isActive)));
+  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body @Valid UtilisateurModification body) {
+    return Api.ok(service.update(RequestContext.actor(), Common.id(id), body.versEntree()));
   }
 
   @DeleteMapping("/{id}")

@@ -1,7 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.contribuables;
 
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,20 +13,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.method.support.HandlerMethodArgumentResolver;
-import sn.kafountine.gestionmunicipale.shared.errors.ErrorHandling;
-import sn.kafountine.gestionmunicipale.shared.errors.JournalIncidents;
-import sn.kafountine.gestionmunicipale.shared.web.BodyParsing;
+import sn.kafountine.gestionmunicipale.shared.web.ChaineMvc;
 
 /**
  * Bean Validation des corps de POST et PUT /api/v1/contribuables, par la vraie chaîne Spring MVC (décodage du corps,
@@ -40,14 +32,7 @@ class ContribuablesValidationTest {
   @BeforeEach
   void preparer() {
     service = mock(ContribuableService.class);
-    BodyParsing bodyParsing = new BodyParsing(Jackson2ObjectMapperBuilder.json().build());
-    List<HandlerMethodArgumentResolver> resolvers = new ArrayList<>();
-    bodyParsing.addArgumentResolvers(resolvers);
-    mvc = MockMvcBuilders.standaloneSetup(new ContribuablesController(service))
-        .addFilters(bodyParsing.bodyParsingFilter().getFilter())
-        .setCustomArgumentResolvers(resolvers.toArray(HandlerMethodArgumentResolver[]::new))
-        .setControllerAdvice(new ErrorHandling(mock(JournalIncidents.class)))
-        .build();
+    mvc = ChaineMvc.pour(new ContribuablesController(service));
   }
 
   private ResultActions creer(String json) throws Exception {
@@ -66,11 +51,7 @@ class ContribuablesValidationTest {
 
   /** Une seule erreur, sur ce champ, avec ce message. */
   private void refuse(ResultActions reponse, String champ, String message) throws Exception {
-    reponse.andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("Données invalides"))
-        .andExpect(jsonPath("$.details", hasSize(1)))
-        .andExpect(jsonPath("$.details[0].field").value(champ))
-        .andExpect(jsonPath("$.details[0].message").value(message));
+    reponse.andExpect(ChaineMvc.uneErreur(champ, message));
     verifyNoInteractions(service);
   }
 

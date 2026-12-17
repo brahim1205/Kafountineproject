@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.urbanisme;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
 import java.util.Map;
@@ -19,14 +19,12 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
-import sn.kafountine.gestionmunicipale.shared.validation.Str;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
 /** Routes /api/v1/urbanisme. */
 @RestController
 @RequestMapping("/api/v1/urbanisme")
 public class UrbanismeController {
-  private static final String[] STATUTS = {"EN_ATTENTE", "VALIDE", "REJETE"};
   private final UrbanismeService service;
   private final AuditTrail auditTrail;
 
@@ -63,37 +61,18 @@ public class UrbanismeController {
     return Api.ok(service.show(Common.id(id)));
   }
 
-  private static UrbanismeService.Input body(Input input, boolean create) {
-    String contribuableId = create ? input.str("contribuableId").noTrim().uuid("Identifiant invalide").required() : null;
-    String type = create ? input.str("type").trimmed(1, 120, "Type requis").required() : input.str("type").max(120).optional();
-    Str description = input.str("description").max(500);
-    String descriptionValue = description.optional();
-    Double surface = input.num("surface").min(0, "Valeur positive ou nulle requise").optional();
-    Str localisation = input.str("localisation").max(255);
-    String localisationValue = localisation.optional();
-    Str nature = input.str("nature").max(120);
-    String natureValue = nature.optional();
-    Double montant = input.num("montant").min(0, "Valeur positive ou nulle requise").optional();
-    String statut = input.str("statut").oneOf(STATUTS).optional();
-    Common.year(input);
-    String mode = input.str("modePaiement").oneOf(Common.MODES_PAIEMENT).optional();
-    input.check();
-    return new UrbanismeService.Input(contribuableId, type, descriptionValue, surface, localisationValue, natureValue, montant, statut,
-        descriptionValue != null, localisationValue != null, natureValue != null, mode);
-  }
 
   @PostMapping
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> create(@Body JsonNode json) {
+  public ResponseEntity<Map<String, Object>> create(@Body @Valid DossierCreation body) {
     Actor actor = RequestContext.actor();
-    return Api.created(service.create(actor, body(Input.body(json), true)).avecAgent(auditTrail.displayName(actor.userId())));
+    return Api.created(service.create(actor, body.versEntree()).avecAgent(auditTrail.displayName(actor.userId())));
   }
 
   @PutMapping("/{id}")
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode json) {
-    String dossierId = Common.id(id);
-    return Api.ok(service.update(RequestContext.actor(), dossierId, body(Input.body(json), false)));
+  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body @Valid DossierModification body) {
+    return Api.ok(service.update(RequestContext.actor(), Common.id(id), body.versEntree()));
   }
 
   @DeleteMapping("/{id}")

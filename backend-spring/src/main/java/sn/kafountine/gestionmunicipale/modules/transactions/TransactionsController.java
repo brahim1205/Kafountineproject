@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.transactions;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -30,8 +30,6 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 @RestController
 @RequestMapping("/api/v1/transactions")
 public class TransactionsController {
-  private static final String[] MODES = Common.MODES_PAIEMENT;
-  private static final String[] STATUTS = {"PAYE", "EN_ATTENTE", "ANNULE"};
   private static final String DAY = "^\\d{4}-\\d{2}-\\d{2}$";
   private final TransactionService service;
 
@@ -92,22 +90,10 @@ public class TransactionsController {
 
   @PostMapping
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "REGISSEUR", "QUAI_PECHE"})
-  public ResponseEntity<Map<String, Object>> create(@Body JsonNode body) {
-    Input input = Input.body(body);
-    String contribuableId = input.str("contribuableId").noTrim().uuid("ID contribuable invalide").required();
-    String categorie = input.str("categorie").max(100).optional();
-    String type = input.str("type").trimmed(1, 100, "Type de transaction requis").required();
-    String serviceName = input.str("service").max(120).optional();
-    int quantite = input.num("quantite").integer().min(1).optionalInt(1);
-    Double montant = input.num("montant").min(0, "Le montant doit être positif").required();
-    String mode = input.str("modePaiement").oneOf(MODES).optional();
-    String statut = input.str("statut").oneOf(STATUTS).optional();
-    String date = input.str("date").max(50).optional();
-    input.str("reference").max(120).optional();
-    input.check();
-    return Api.created(service.creerAuGuichet(RequestContext.actor(), new EnregistrementTicket.CreateInput(contribuableId, RequestContext.user().userId(),
-        categorie, type, serviceName, quantite, montant, mode == null ? "ESPECE" : mode, statut == null ? "PAYE" : statut, date)));
+  public ResponseEntity<Map<String, Object>> create(@Body @Valid TicketCreation body) {
+    return Api.created(service.creerAuGuichet(RequestContext.actor(), body.versEntree(RequestContext.user().userId())));
   }
+
 
   @GetMapping("/statistiques")
   @Roles({"ADMIN", "SUPER_ADMIN", "SERVICE_FINANCES", "REGISSEUR"})
@@ -135,20 +121,10 @@ public class TransactionsController {
 
   @PutMapping("/{id}")
   @Roles({"ADMIN", "SUPER_ADMIN", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode body) {
-    String transactionId = uuid(id);
-    Input input = Input.body(body);
-    String contribuableId = input.str("contribuableId").noTrim().uuid("ID contribuable invalide").optionalPlain();
-    String type = input.str("type").max(100).optional();
-    String serviceName = input.str("service").max(120).optional();
-    Integer quantite = input.num("quantite").integer().min(1).optionalInt();
-    Double montant = input.num("montant").min(0, "Le montant doit être positif").optional();
-    String mode = input.str("modePaiement").oneOf(MODES).optional();
-    String statut = input.str("statut").oneOf(STATUTS).optional();
-    input.check();
-    return Api.ok(service.update(RequestContext.actor(), transactionId,
-        new TransactionService.UpdateInput(contribuableId, type, serviceName, quantite, montant, mode, statut)));
+  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body @Valid TicketModification body) {
+    return Api.ok(service.update(RequestContext.actor(), uuid(id), body.versEntree()));
   }
+
 
   @DeleteMapping("/{id}")
   @Roles({"ADMIN", "SUPER_ADMIN", "REGISSEUR"})

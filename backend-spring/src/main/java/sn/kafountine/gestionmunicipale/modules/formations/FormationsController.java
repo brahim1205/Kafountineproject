@@ -1,7 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.formations;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
-import sn.kafountine.gestionmunicipale.shared.text.Formats;
 import sn.kafountine.gestionmunicipale.shared.validation.Common;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.Body;
@@ -23,23 +22,10 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 /** Routes /api/v1/formations et /api/v1/jeunes. */
 @RestController
 public class FormationsController {
-  private static final String[] STATUTS = {"PLANIFIEE", "EN_COURS", "TERMINEE", "ANNULEE"};
   private final FormationService service;
 
   public FormationsController(FormationService service) {
     this.service = service;
-  }
-
-  private static boolean validDate(String value) {
-    return Formats.parseDate(value) != null;
-  }
-
-  private static String requiredDate(Input input, String key) {
-    return input.str(key).trimmed(1, 50, "Date invalide").refine(FormationsController::validDate, "Date invalide").required();
-  }
-
-  private static String optionalDate(Input input, String key) {
-    return input.str(key).max(50).refine(FormationsController::validDate, "Date invalide").optional();
   }
 
   @GetMapping("/api/v1/formations")
@@ -56,37 +42,15 @@ public class FormationsController {
 
   @PostMapping("/api/v1/formations")
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> create(@Body JsonNode body) {
-    Input input = Input.body(body);
-    String nom = input.str("nom").trimmed(1, 120, "Nom requis").required();
-    String domaine = input.str("domaine").trimmed(1, 120, "Domaine requis").required();
-    String duree = input.str("duree").trimmed(1, 60, "Durée requise").required();
-    String responsable = input.str("responsable").trimmed(1, 120, "Responsable requis").required();
-    Double budget = input.num("budget").min(0, "Valeur positive ou nulle requise").required();
-    String debut = requiredDate(input, "dateDebut");
-    String fin = requiredDate(input, "dateFin");
-    String statut = input.str("statut").oneOf(STATUTS).optional();
-    Integer year = Common.year(input);
-    input.check();
-    return Api.created(service.createFormation(RequestContext.actor(), new FormationService.FormationInput(nom, domaine, duree, responsable, budget, debut, fin, statut, year)));
+  public ResponseEntity<Map<String, Object>> create(@Body @Valid FormationCreation body) {
+    return Api.created(service.createFormation(RequestContext.actor(), body.versEntree()));
   }
 
   @PutMapping("/api/v1/formations/{id}")
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode body) {
+  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body @Valid FormationModification body) {
     String formationId = Common.id(id);
-    Input input = Input.body(body);
-    String nom = input.str("nom").max(120).optional();
-    String domaine = input.str("domaine").max(120).optional();
-    String duree = input.str("duree").max(60).optional();
-    String responsable = input.str("responsable").max(120).optional();
-    Double budget = input.num("budget").min(0, "Valeur positive ou nulle requise").optional();
-    String debut = optionalDate(input, "dateDebut");
-    String fin = optionalDate(input, "dateFin");
-    String statut = input.str("statut").oneOf(STATUTS).optional();
-    Integer year = Common.year(input);
-    input.check();
-    return Api.ok(service.updateFormation(RequestContext.actor(), formationId, new FormationService.FormationInput(nom, domaine, duree, responsable, budget, debut, fin, statut, year)));
+    return Api.ok(service.updateFormation(RequestContext.actor(), formationId, body.versEntree()));
   }
 
   @DeleteMapping("/api/v1/formations/{id}")
@@ -109,20 +73,8 @@ public class FormationsController {
 
   @PostMapping("/api/v1/jeunes")
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> createJeune(@Body JsonNode body) {
-    Input input = Input.body(body);
-    String nom = input.str("nom").trimmed(1, 100, "Nom requis").required();
-    String prenom = input.str("prenom").trimmed(1, 100, "Prénom requis").required();
-    String cni = input.str("cni").trimmed(1, 50, "CNI requis").pieceIdentite().required();
-    String telephone = input.str("telephone").trimmed(1, 20, "Téléphone requis").telephone().required();
-    String adresse = input.str("adresse").max(255).optional();
-    String niveau = input.str("niveauEtude").max(120).optional();
-    String sexe = input.str("sexe").oneOf("M", "F", "AUTRE").required();
-    String dateNaiss = requiredDate(input, "dateNaiss");
-    String photo = input.str("photo").max(255).optional();
-    Integer year = Common.year(input);
-    input.check();
-    return Api.created(service.createJeune(RequestContext.actor(), new FormationService.YouthInput(nom, prenom, cni, telephone, adresse, niveau, sexe, dateNaiss, photo, year)));
+  public ResponseEntity<Map<String, Object>> createJeune(@Body @Valid JeuneCreation body) {
+    return Api.created(service.createJeune(RequestContext.actor(), body.versEntree()));
   }
 
   @DeleteMapping("/api/v1/jeunes/{id}")
@@ -163,12 +115,9 @@ public class FormationsController {
   /** Pointe une séance : { "present": true | false }. */
   @PostMapping("/api/v1/jeunes/{id}/formations/{formationId}/presences")
   @Roles({"ADMIN", "SUPER_ADMIN", "AGENT", "REGISSEUR"})
-  public ResponseEntity<Map<String, Object>> pointer(@PathVariable String id, @PathVariable String formationId, @Body JsonNode body) {
+  public ResponseEntity<Map<String, Object>> pointer(@PathVariable String id, @PathVariable String formationId, @Body @Valid Pointage body) {
     String[] ref = ids(id, formationId);
-    Input input = Input.body(body);
-    Boolean present = input.bool("present").required();
-    input.check();
-    return Api.ok(service.pointer(RequestContext.actor(), ref[0], ref[1], present));
+    return Api.ok(service.pointer(RequestContext.actor(), ref[0], ref[1], body.present()));
   }
 
   @PostMapping("/api/v1/formations/{id}/cloture")

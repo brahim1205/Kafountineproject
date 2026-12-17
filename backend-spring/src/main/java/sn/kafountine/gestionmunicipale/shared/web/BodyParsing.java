@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.annotation.Annotation;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -18,7 +19,11 @@ import java.util.Locale;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Conventions;
 import org.springframework.core.MethodParameter;
+import org.springframework.validation.annotation.ValidationAnnotationUtils;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -31,15 +36,19 @@ import sn.kafountine.gestionmunicipale.shared.errors.ErrorHandling;
 /**
  * Décode le corps JSON ou formulaire (10 Mo au plus) avant l'authentification et la protection CSRF.
  * Un JSON invalide, ou qui n'est ni objet ni tableau, reçoit 400 ; un corps trop gros, 413.
+ * Le corps est lu ici, une seule fois : un contrôleur le reçoit par {@link Body} (et non {@code @RequestBody}),
+ * soit en JsonNode, soit en DTO validé ({@code @Body @Valid MonDto dto}).
  */
 @Configuration
 public class BodyParsing implements WebMvcConfigurer {
   public static final String ATTRIBUTE = "kafountine.body";
   private static final long LIMIT = 10L * 1024 * 1024;
   private final ObjectMapper mapper;
+  private final LiaisonCorps liaison;
 
   public BodyParsing(ObjectMapper mapper) {
     this.mapper = mapper;
+    this.liaison = new LiaisonCorps(mapper);
   }
 
   private static String mediaType(HttpServletRequest request) {
@@ -161,9 +170,23 @@ public class BodyParsing implements WebMvcConfigurer {
       }
 
       @Override
-      public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container, NativeWebRequest webRequest, WebDataBinderFactory binder) {
-        Object body = webRequest.getAttribute(ATTRIBUTE, NativeWebRequest.SCOPE_REQUEST);
-        return body != null ? body : JsonNodeFactory.instance.objectNode();
+      public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container, NativeWebRequest webRequest, WebDataBinderFactory binderFactory)
+          throws Exception {
+        Object attribute = webRequest.getAttribute(ATTRIBUTE, NativeWebRequest.SCOPE_REQUEST);
+        JsonNode body = attribute instanceof JsonNode node ? node : JsonNodeFactory.instance.objectNode();
+        if (JsonNode.class.isAssignableFrom(parameter.getParameterType())) return body;
+        // DTO : conversion, puis Bean Validation si le paramètre porte @Valid ou @Validated (comme @RequestBody).
+        Object dto = liaison.convertir(body, parameter.getParameterType());
+        WebDataBinder binder = binderFactory.createBinder(webRequest, dto, Conventions.getVariableNameForParameter(parameter));
+        for (Annotation annotation : parameter.getParameterAnnotations()) {
+          Object[] hints = ValidationAnnotationUtils.determineValidationHints(annotation);
+          if (hints != null) {
+            binder.validate(hints);
+            break;
+          }
+        }
+        if (binder.getBindingResult().hasErrors()) throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
+        return dto;
       }
     });
   }

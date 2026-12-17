@@ -11,7 +11,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,16 +19,13 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
 /** Fiche d'un contribuable : unicité, champs obligatoires et date de naissance, sans base de données. */
 class ContribuableServiceTest {
-  private static final ObjectMapper JSON = new ObjectMapper();
   private ContribuableRepository fiches;
   private ContribuableService service;
-  private ContribuablesController controleur;
 
   @BeforeEach
   void preparer() {
     fiches = mock(ContribuableRepository.class);
     service = new ContribuableService(fiches, mock(AuditTrail.class));
-    controleur = new ContribuablesController(service);
     when(fiches.parId("c1")).thenReturn(fiche("c1", "77 123 45 67"));
   }
 
@@ -79,16 +75,11 @@ class ContribuableServiceTest {
     refuse(409, () -> service.update("c1", saisie(null, "780000000", null)));
   }
 
-  @Test
-  void unChampObligatoireNeSeVidePas() {
-    for (String champ : new String[] {"nom", "prenom", "lieuNaiss", "adresse", "telephone"}) {
-      refuse(400, () -> controleur.update("c1", JSON.readTree("{\"" + champ + "\":\"  \"}")));
-    }
-  }
+  // Un champ obligatoire vidé est refusé avant le service : voir ContribuablesValidationTest.
 
   @Test
-  void uneModificationPartielleResteAcceptee() throws Exception {
-    assertEquals(200, controleur.update("c1", JSON.readTree("{\"adresse\":\"Quartier Nord\"}")).getStatusCode().value());
+  void uneModificationPartielleNeToucheQueLeChampEnvoye() {
+    service.update("c1", new ContribuableInput(null, null, null, null, null, "Quartier Nord", null, null, null, null, null, null, null));
     verify(fiches).modifier(eq("c1"), eq(java.util.Map.of("adresse", "Quartier Nord")), any());
   }
 }

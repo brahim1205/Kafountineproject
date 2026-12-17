@@ -24,6 +24,7 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 | Couche | Rôle | Exemple |
 |---|---|---|
 | `*Controller` | Route HTTP, droits (`@Roles`), validation des entrées | `TransactionsController` |
+| DTO de requête | Corps reçu, avec ses contraintes Bean Validation (`@NotBlank`, `@Size`…) | `ContribuableCreation` |
 | `*Service` | Règles métier : tarifs officiels, caisse ouverte, séparation des tâches, audit | `TransactionService` |
 | `*Repository` | Interface : ce que le service demande à la base (méthodes et objets lus) | `TransactionRepository` |
 | `Jdbc*Repository` | Implémentation : tout le SQL du module, et rien d'autre | `JdbcTransactionRepository` |
@@ -57,8 +58,16 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
   modifie ce fichier et apparaît donc dans le diff de la PR. Pour régénérer le fichier après relecture :
   `mvn test -Dtest=DependancesModulesTest -Darchitecture.ecrire=true`.
 - Les règles communes sont écrites une seule fois : texte (`Texte`), fragments SQL (`Sql`),
-  lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Formats`), validation des entrées
-  (`Input`, avec un fichier par type de champ : `Str`, `Num`, `Bool`).
+  lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Formats`), validation des entrées.
+- Validation des entrées, en cours de migration vers Bean Validation, module par module :
+  - **Bean Validation** (module `contribuables`) : le contrôleur reçoit `@Body @Valid UnDto dto`. Le DTO est un
+    `record` qui porte ses contraintes : standard (`@NotBlank`, `@Size`, `@Pattern`) ou propres au projet
+    (`@NumeroTelephone`, `@PieceIdentite`, `@Montant`, dans `shared/validation`). `LiaisonCorps` convertit le
+    JSON en DTO : clés inconnues et mauvais types refusés. Les erreurs sont rendues par `ErrorHandling`.
+  - **Ancienne validation** (autres modules, et paramètres d'URL) : `Input`, avec un fichier par type de champ
+    (`Str`, `Num`, `Bool`).
+  - Dans les deux cas, la réponse est identique : 400 « Données invalides », avec `details` = `[{ field, message }]`.
+  - `@RequestBody` n'est pas utilisé : le corps est déjà lu par le filtre `BodyParsing`, avant l'authentification.
 - Les repositories renvoient des objets typés (`record`) : une ligne lue en base devient un
   objet métier dans sa méthode `depuis(row)`, seul endroit où une ligne `Map` est lue. Les `Map`
   restantes sont voulues : colonnes d'une mise à jour partielle, enveloppe des réponses

@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -56,6 +57,12 @@ public class ErrorHandling {
   @ExceptionHandler(AppException.class)
   public ResponseEntity<Map<String, Object>> app(AppException error, HttpServletRequest request) {
     return ResponseEntity.status(error.status()).body(body(error, request));
+  }
+
+  /** Bean Validation d'un DTO ({@code @Body @Valid}) : 400 « Données invalides », un détail par contrainte non respectée. */
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<Map<String, Object>> donneesInvalides(MethodArgumentNotValidException error, HttpServletRequest request) {
+    return app(AppException.validation("Données invalides", ErreursSaisie.details(error.getBindingResult())), request);
   }
 
   @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})

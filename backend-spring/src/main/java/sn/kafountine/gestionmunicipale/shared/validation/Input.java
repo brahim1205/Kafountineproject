@@ -22,7 +22,7 @@ public final class Input {
   /** Format d'adresse email accepté. */
   static final Pattern EMAIL = Pattern.compile(Motifs.EMAIL);
   /** UUID : version 1 à 8, variante RFC, ou UUID nul / max. */
-  static final Pattern UUID = Pattern.compile("^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$");
+  static final Pattern UUID = Pattern.compile(Motifs.UUID);
 
   private final ObjectNode node;
   private final Set<String> declared = new LinkedHashSet<>();

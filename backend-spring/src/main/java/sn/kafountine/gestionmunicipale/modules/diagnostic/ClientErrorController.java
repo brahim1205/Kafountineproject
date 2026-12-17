@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.diagnostic;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Valid;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,7 +14,6 @@ import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
-import sn.kafountine.gestionmunicipale.shared.validation.Input;
 import sn.kafountine.gestionmunicipale.shared.web.Body;
 import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
@@ -35,12 +34,10 @@ public class ClientErrorController {
   @PostMapping("/api/v1/client-errors")
   @Authenticated
   @RateLimit(prefix = "client-errors", windowMs = 60 * 1000, max = 20, key = RateLimiter.KeyKind.USER_OR_IP)
-  public ResponseEntity<Map<String, Object>> report(@Body JsonNode body, HttpServletRequest request) {
-    Input input = Input.body(body);
-    String message = input.str("message").trimmed(1, 1000, "Message invalide").required();
-    String stack = input.str("stack").max(8000).optional();
-    String page = input.str("page").max(500).optional();
-    input.check();
+  public ResponseEntity<Map<String, Object>> report(@Body @Valid ErreurNavigateur body, HttpServletRequest request) {
+    String message = body.message();
+    String stack = body.stack();
+    String page = body.page();
     AuthUser user = RequestContext.user(request);
     Map<String, Object> log = new LinkedHashMap<>();
     log.put("type", "client-error");

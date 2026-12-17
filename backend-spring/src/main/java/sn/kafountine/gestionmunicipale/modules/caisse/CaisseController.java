@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.caisse;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -82,14 +82,8 @@ public class CaisseController {
 
   @PostMapping("/clotures")
   @Authenticated
-  public ResponseEntity<Map<String, Object>> cloturer(@Body JsonNode body) {
-    Input input = Input.body(body);
-    String date = input.str("date").max(10).optional();
-    String agentId = input.str("agentId").noTrim().uuid("Identifiant invalide").optional();
-    Double compte = input.num("montantCompte").min(0, "Le montant compté doit être positif").required();
-    String observations = input.str("observations").max(500).optional();
-    input.check();
-    return Api.created(service.cloturer(RequestContext.actor(), date(date), agentId, compte, observations));
+  public ResponseEntity<Map<String, Object>> cloturer(@Body @Valid ClotureDemande body) {
+    return Api.created(service.cloturer(RequestContext.actor(), date(body.date()), body.agentId(), body.montantCompte(), body.observations()));
   }
 
   @PostMapping("/clotures/{id}/valider")
@@ -100,11 +94,8 @@ public class CaisseController {
 
   @PostMapping("/clotures/{id}/rouvrir")
   @Roles({"ADMIN", "SUPER_ADMIN", "REGISSEUR", "SERVICE_FINANCES"})
-  public ResponseEntity<Map<String, Object>> rouvrir(@PathVariable String id, @Body JsonNode body) {
-    Input input = Input.body(body);
-    String motif = input.str("motif").trimmed(3, 300, "Motif requis").required();
-    input.check();
-    service.rouvrir(RequestContext.actor(), Common.id(id), motif);
+  public ResponseEntity<Map<String, Object>> rouvrir(@PathVariable String id, @Body @Valid Reouverture body) {
+    service.rouvrir(RequestContext.actor(), Common.id(id), body.motif());
     return Api.ok(Api.map("success", true));
   }
 }

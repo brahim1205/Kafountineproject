@@ -1,19 +1,24 @@
 package sn.kafountine.gestionmunicipale.shared.web;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.deser.std.NumberDeserializers;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.type.LogicalType;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 import sn.kafountine.gestionmunicipale.shared.validation.Input;
@@ -36,6 +41,19 @@ final class LiaisonCorps {
     strict.coercionConfigFor(LogicalType.Boolean)
         .setCoercion(CoercionInputShape.String, CoercionAction.Fail)
         .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail);
+    // 2.5 n'est pas un entier (Jackson tronquerait en 2).
+    strict.coercionConfigFor(LogicalType.Integer).setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
+    // Jackson lit les textes « NaN » et « Infinity » comme des nombres : un montant doit être fini.
+    SimpleModule finis = new SimpleModule("nombres-finis");
+    finis.addDeserializer(Double.class, new NumberDeserializers.DoubleDeserializer(Double.class, null) {
+      @Override
+      public Double deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+        Double valeur = super.deserialize(p, ctxt);
+        if (valeur != null && !Double.isFinite(valeur)) return (Double) ctxt.handleWeirdStringValue(Double.class, p.getText(), "nombre non fini");
+        return valeur;
+      }
+    });
+    strict.registerModule(finis);
   }
 
   <T> T convertir(JsonNode corps, Class<T> type) {
@@ -55,14 +73,34 @@ final class LiaisonCorps {
 
   /** Toutes les clés que le DTO ne déclare pas, dans un seul message (comme l'ancienne validation). */
   private void clesInconnues(JsonNode corps, Class<?> type) {
-    Set<String> connues = strict.getDeserializationConfig().introspect(strict.constructType(type)).findProperties().stream()
-        .map(BeanPropertyDefinition::getName).collect(Collectors.toSet());
+    clesInconnues(corps, strict.constructType(type), "");
+  }
+
+  /** Même contrôle dans les objets imbriqués et dans chaque élément d'une liste d'objets (« modules.0 »). */
+  private void clesInconnues(JsonNode objet, JavaType type, String chemin) {
+    Map<String, JavaType> proprietes = new LinkedHashMap<>();
+    for (BeanPropertyDefinition propriete : strict.getDeserializationConfig().introspect(type).findProperties()) {
+      proprietes.put(propriete.getName(), propriete.getPrimaryType());
+    }
     List<String> inconnues = new ArrayList<>();
-    corps.fieldNames().forEachRemaining(nom -> {
-      if (!connues.contains(nom)) inconnues.add("\"" + nom + "\"");
+    objet.fieldNames().forEachRemaining(nom -> {
+      if (!proprietes.containsKey(nom)) inconnues.add("\"" + nom + "\"");
     });
     if (!inconnues.isEmpty()) {
-      throw invalide("", (inconnues.size() > 1 ? "Clés non reconnues : " : "Clé non reconnue : ") + String.join(", ", inconnues));
+      throw invalide(chemin, (inconnues.size() > 1 ? "Clés non reconnues : " : "Clé non reconnue : ") + String.join(", ", inconnues));
+    }
+    for (Map.Entry<String, JavaType> propriete : proprietes.entrySet()) {
+      JsonNode valeur = objet.get(propriete.getKey());
+      JavaType sousType = propriete.getValue();
+      String sousChemin = chemin.isEmpty() ? propriete.getKey() : chemin + "." + propriete.getKey();
+      if (valeur == null || sousType == null) continue;
+      if (valeur.isObject() && sousType.getRawClass().isRecord()) {
+        clesInconnues(valeur, sousType, sousChemin);
+      } else if (valeur.isArray() && sousType.isCollectionLikeType() && sousType.getContentType().getRawClass().isRecord()) {
+        for (int i = 0; i < valeur.size(); i++) {
+          if (valeur.get(i).isObject()) clesInconnues(valeur.get(i), sousType.getContentType(), sousChemin + "." + i);
+        }
+      }
     }
   }
 
@@ -81,6 +119,7 @@ final class LiaisonCorps {
   private static String attendu(Class<?> type) {
     if (type == null) return "valeur";
     if (CharSequence.class.isAssignableFrom(type)) return "chaîne de caractères";
+    if (type == Integer.class || type == int.class || type == Long.class || type == long.class) return "entier";
     if (Number.class.isAssignableFrom(type) || (type.isPrimitive() && type != boolean.class)) return "nombre";
     if (type == Boolean.class || type == boolean.class) return "booléen";
     if (type.isArray() || Collection.class.isAssignableFrom(type)) return "tableau";

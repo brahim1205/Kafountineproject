@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Locale;
 import sn.kafountine.gestionmunicipale.shared.validation.Motifs;
 import sn.kafountine.gestionmunicipale.shared.validation.NumeroTelephone;
+import sn.kafountine.gestionmunicipale.shared.validation.ValeurParmi;
 
 /**
  * Corps de PUT /api/v1/users/{id}. Un champ absent (null) garde sa valeur ; un nom ou un prénom vide aussi. Un
@@ -18,7 +19,7 @@ public record UtilisateurModification(
     @Pattern(regexp = Motifs.EMAIL, message = "Email invalide") String email,
     @Size(max = 100, message = TROP_LONG) String nom,
     @Size(max = 100, message = TROP_LONG) String prenom,
-    @Pattern(regexp = UtilisateurCreation.ROLES, message = UtilisateurCreation.ROLE_INVALIDE) String role,
+    @ValeurParmi({"ADMIN", "SUPER_ADMIN", "AGENT", "SERVICE_FINANCES", "QUAI_PECHE", "ETAT_CIVIL", "REGISSEUR"}) String role,
     @Size(max = 20, message = TROP_LONG) @NumeroTelephone String telephone,
     @Size(min = 12, message = "Mot de passe invalide") @Size(max = 128, message = "Mot de passe invalide (max 128)") String password,
     Boolean isActive) {

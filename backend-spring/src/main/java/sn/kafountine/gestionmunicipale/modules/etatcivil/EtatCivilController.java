@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.etatcivil;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +24,6 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 @RestController
 @RequestMapping("/api/v1/etat-civil")
 public class EtatCivilController {
-  private static final String[] STATUTS = {"DELIVREE", "REJETEE", "EN_ATTENTE", "VALIDE", "REJETE"};
   private final EtatCivilService service;
   private final AuditTrail auditTrail;
 
@@ -65,38 +64,16 @@ public class EtatCivilController {
 
   @PostMapping
   @Roles({"ADMIN", "SUPER_ADMIN", "ETAT_CIVIL"})
-  public ResponseEntity<Map<String, Object>> create(@Body JsonNode body) {
-    Input input = Input.body(body);
-    String contribuableId = input.str("contribuableId").noTrim().uuid("Identifiant invalide").required();
-    String typeDocument = input.str("typeDocument").trimmed(1, 120, "Type de document requis").required();
-    Double exemplaires = input.num("exemplaires").integer().min(1, "Nombre d’exemplaires invalide").required();
-    Double montant = input.num("montant").min(0, "Valeur positive ou nulle requise").required();
-    String statut = input.str("statut").oneOf(STATUTS).optional();
-    String observations = input.str("observations").max(500).optional();
-    Common.year(input);
-    String mode = input.str("modePaiement").oneOf(Common.MODES_PAIEMENT).optional();
-    input.check();
+  public ResponseEntity<Map<String, Object>> create(@Body @Valid DemandeCreation body) {
     Actor actor = RequestContext.actor();
-    EtatCivilVues.Demande created = service.create(actor, new EtatCivilService.Input(contribuableId, typeDocument,
-        exemplaires == null ? null : exemplaires.intValue(), montant, statut, observations, observations != null, mode));
+    EtatCivilVues.Demande created = service.create(actor, body.versEntree());
     return Api.created(created.avecAgent(auditTrail.displayName(actor.userId())));
   }
 
   @PutMapping("/{id}")
   @Roles({"ADMIN", "SUPER_ADMIN", "ETAT_CIVIL"})
-  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode body) {
-    String requestId = Common.id(id);
-    Input input = Input.body(body);
-    String contribuableId = input.str("contribuableId").noTrim().uuid("Identifiant invalide").optionalPlain();
-    String typeDocument = input.str("typeDocument").max(120).optional();
-    Integer exemplaires = input.num("exemplaires").integer().min(1, "Nombre d’exemplaires invalide").optionalInt();
-    Double montant = input.num("montant").min(0, "Valeur positive ou nulle requise").optional();
-    String statut = input.str("statut").oneOf(STATUTS).optional();
-    String observations = input.str("observations").max(500).optional();
-    String mode = input.str("modePaiement").oneOf(Common.MODES_PAIEMENT).optional();
-    input.check();
-    return Api.ok(service.update(RequestContext.actor(), requestId,
-        new EtatCivilService.Input(contribuableId, typeDocument, exemplaires, montant, statut, observations, observations != null, mode)));
+  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body @Valid DemandeModification body) {
+    return Api.ok(service.update(RequestContext.actor(), Common.id(id), body.versEntree()));
   }
 
   @DeleteMapping("/{id}")

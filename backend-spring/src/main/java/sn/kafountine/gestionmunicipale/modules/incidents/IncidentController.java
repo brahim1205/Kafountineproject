@@ -1,6 +1,6 @@
 package sn.kafountine.gestionmunicipale.modules.incidents;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -48,12 +48,8 @@ public class IncidentController {
 
   @PatchMapping("/{id}")
   @Roles({"SUPER_ADMIN"})
-  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body JsonNode body) {
-    Input input = Input.body(body);
-    String statut = input.str("statut").oneOf("nouveau", "en_cours", "traite").required();
-    String note = input.str("note").max(1000).optional();
-    input.check();
-    return Api.ok(service.mettreAJour(Common.id(id), statut, note == null || note.isBlank() ? null : note.strip(), RequestContext.actor()));
+  public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @Body @Valid MiseAJourIncident body) {
+    return Api.ok(service.mettreAJour(Common.id(id), body.statut(), body.note(), RequestContext.actor()));
   }
 
   /** « all » ou une valeur inconnue : pas de filtre. */

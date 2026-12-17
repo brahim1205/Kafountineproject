@@ -20,7 +20,7 @@ public final class Formats {
   /** Nombre affiché sans « .0 » superflu : 100, 100.5, 12345678.5. */
   public static String num(double value) {
     if (Double.isNaN(value)) return "NaN";
-    if (value == Math.rint(value) && Math.abs(value) < 1e21) return Long.toString((long) value);
+    // BigDecimal écrit le nombre exact, sans « .0 » ni conversion en long (qui tronquerait au-delà de 9,2 × 10^18).
     return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
   }
 
@@ -34,7 +34,11 @@ public final class Formats {
   /** Slug : minuscules, sans accents, tirets. */
   public static String slugify(String value) {
     String text = Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFD).replaceAll("[\\u0300-\\u036f]", "");
-    return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+    // Chaque suite de caractères non permis devient un seul tiret : il en reste au plus un à chaque bout.
+    String slug = text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
+    int debut = slug.startsWith("-") ? 1 : 0;
+    int fin = slug.length() > debut && slug.endsWith("-") ? slug.length() - 1 : slug.length();
+    return slug.substring(debut, fin);
   }
 
   /**

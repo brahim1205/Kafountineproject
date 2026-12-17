@@ -9,6 +9,7 @@ import sn.kafountine.gestionmunicipale.shared.validation.Motifs;
 import sn.kafountine.gestionmunicipale.shared.validation.Montant;
 import sn.kafountine.gestionmunicipale.shared.validation.NumeroTelephone;
 import sn.kafountine.gestionmunicipale.shared.validation.PieceIdentite;
+import sn.kafountine.gestionmunicipale.shared.validation.ValeurParmi;
 
 /**
  * Corps de PUT /api/v1/contribuables/{id}. Un champ absent (null) garde sa valeur : d'où {@code @Size(min = 1)} et non
@@ -25,7 +26,7 @@ public record ContribuableModification(
     @Size(min = 1, message = "Téléphone requis") @Size(max = 20, message = "Téléphone requis (max 20)") @NumeroTelephone String telephone,
     @Size(min = 5, max = 254, message = "Email invalide") @Pattern(regexp = Motifs.EMAIL, message = "Email invalide") String email,
     @Size(max = 100, message = TROP_LONG) String profession,
-    @Pattern(regexp = ContribuableCreation.TYPES, message = ContribuableCreation.TYPE_INVALIDE) String typeContribuable,
+    @ValeurParmi({"PARTICULIER", "ENTREPRISE", "ASSOCIATION"}) String typeContribuable,
     @Size(max = 100, message = TROP_LONG) String zone,
     @Montant Double montantImpot,
     Boolean isActive) {

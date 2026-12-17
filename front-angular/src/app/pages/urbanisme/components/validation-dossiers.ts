@@ -47,8 +47,8 @@ export class ValidationDossiers {
   private readonly auth = inject(AuthService);
   private readonly taxesApi = inject(TaxesApi);
 
-  /** Mr le Maire consulte ; la validation (qui enregistre la recette) revient au régisseur et au super administrateur. */
-  protected readonly peutValider = computed(() => this.auth.canWrite() && this.selectedYear() === new Date().getFullYear());
+  /** Même règle que le serveur : valider (ce qui enregistre la recette) ou rejeter revient au régisseur et au super administrateur. */
+  protected readonly peutValider = computed(() => (this.auth.role() === 'regisseur' || this.auth.role() === 'super_admin') && this.selectedYear() === new Date().getFullYear());
 
   protected readonly stats = signal<UrbanismeStats | null>(null);
 

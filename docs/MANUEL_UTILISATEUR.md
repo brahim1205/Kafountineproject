@@ -1,6 +1,6 @@
 # Manuel utilisateur — Plateforme de gestion municipale de Kafountine
 
-Version de novembre 2026. Ce manuel explique, rôle par rôle, comment utiliser l'application au quotidien.
+Version de décembre 2026. Ce manuel explique, rôle par rôle, comment utiliser l'application au quotidien.
 
 ## Sommaire
 
@@ -50,7 +50,7 @@ Le sélecteur d'année, en haut de l'écran, change l'exercice affiché. Sur une
 
 ## 3. Agent municipal
 
-Votre menu : Tableau de bord, Recettes, Taxes, Pénalités, Urbanisme, Marché, Motos, Formations, Caisse, Impayés, Contribuables.
+Votre menu : Tableau de bord, Recettes, Taxes, Pénalités, Urbanisme, Marché, Motos, Caisse, Impayés, Contribuables.
 
 ### Enregistrer une taxe (ticket)
 
@@ -74,14 +74,9 @@ L'**adhésion** d'une nouvelle moto et les **changements** (propriétaire, condu
 
 Menu **Marché** → **Suivi paiements**. Les loyers de chaque place occupée sont créés automatiquement pour la période (mois, trimestre…). Cliquez sur le loyer dû, choisissez le mode de paiement et enregistrez.
 
-### Formations professionnelles
+### Urbanisme : dossiers
 
-Menu **Formations** :
-- **Nouvelle formation** : nom, domaine, durée, responsable, budget, dates.
-- **Inscrire un jeune** : ouvrez la formation → **Ajouter un participant**.
-- **Pointer les présences** à chaque séance : boutons **Présent** / **Absent** devant chaque participant. Le taux d'assiduité se calcule tout seul.
-- **Clôturer la session** à la fin : chaque jeune devient **Certifié** si son assiduité atteint 75 %, sinon **Non certifié**.
-- **Attestation** : pour un jeune certifié, bouton **Attestation** → **Imprimer**.
+Menu **Urbanisme** → **Gestion des dossiers** : vous enregistrez le dossier, qui reste **en attente**. C'est le régisseur qui le valide ou le rejette ; une fois la décision prise, vous ne pouvez plus modifier le dossier.
 
 ### Fin de journée : clôturer ma caisse
 
@@ -94,24 +89,34 @@ Menu **Formations** :
 
 ## 4. Régisseur
 
-Vous faites tout ce que fait l'agent (sauf l'état civil), et en plus :
+Votre menu : Tableau de bord, Recettes, Caisse, Impayés, Pénalités, Marché, Motos, Urbanisme, Droits du quai, Camions frigorifiques, Équipes et rôles, Activité des agents.
+
+Vous enregistrez les recettes comme l'agent (section 3), sauf l'état civil. Pour une taxe, passez par **Recettes** → **Nouveau ticket** : le menu Taxes est réservé à l'agent. En plus, vous pouvez :
 
 | Tâche | Où |
 |---|---|
-| Créer les comptes des agents, du quai de pêche et des finances | **Équipes et rôles** |
-| Enregistrer une **nouvelle moto** (adhésion, avec son droit d'adhésion et son reçu) et déclarer un **changement** | **Motos** → **Nouvelle moto** / bouton de changement sur la moto |
-| **Valider** la caisse clôturée d'un agent, ou la **rouvrir** (avec un motif) | **Caisse** → **Détail** sur la ligne de l'agent |
-| **Annuler** une recette erronée (motif obligatoire) | Liste des paiements du module concerné (Recettes, Motos, Marché) |
+| **Attribuer un rôle** à un compte existant : agent de terrain (agent municipal), agent du quai de pêche ou service des finances | **Équipes et rôles** → bouton de modification sur la ligne |
+| Enregistrer une **nouvelle moto** (adhésion, avec son droit d'adhésion et son reçu) et déclarer un **changement** | **Motos** → **Nouvelle Moto** / bouton de changement sur la moto |
+| **Valider** ou **rejeter** un dossier d'urbanisme | **Urbanisme** → **Validation** |
+| **Valider** la caisse clôturée d'un agent, ou la **rouvrir** (motif obligatoire) | **Caisse** → **Valider** ou **Rouvrir** sur la ligne de l'agent |
+| **Annuler** une recette erronée (motif obligatoire) | **Recettes** : ouvrez la modification du ticket, puis **Annuler la recette**. **Motos** et **Marché** : bouton d'annulation sur la ligne du paiement |
+| Enregistrer la **taxe de passage** d'un camion et les **droits du quai** (voir la section 6) | **Camions frigorifiques** et **Droits du quai** |
 | Voir ce que chaque agent a enregistré **sur la journée, la semaine ou le mois, par module** | **Activité des agents** |
-| Suivre le quai de pêche | Commissions, Pêcheurs, Embarcations, Camions |
+
+**Comptes :** vous ne créez pas de compte, et vous ne changez ni le nom, ni l'email, ni le mot de passe. Demandez-le au super administrateur.
+
+**Quai de pêche :** les commissions, les pêcheurs et les embarcations sont tenus par l'agent du quai ; vous n'y avez pas accès.
 
 **Caisse :** la page montre le tableau de **tous les agents** de la journée. **Détail** ouvre la caisse d'un agent sur sa propre page ; **Retour à tous les agents** ramène à la liste. **Ma caisse** ouvre la vôtre.
+
+- Votre propre caisse est validée ou rouverte par **une autre personne**.
+- Une caisse **validée** ne se rouvre plus : vérifiez-la avant de valider.
 
 ---
 
 ## 5. Agent de l'état civil
 
-Votre menu : Nouvelle demande, À traiter, Historique, Anciens tickets, Statistiques, Caisse, Contribuables.
+Votre menu : Tableau de bord, Nouvelle demande, À traiter, Historique, Anciens tickets, Statistiques, Caisse, Contribuables.
 
 1. **Nouvelle demande** : identifiez le demandeur, choisissez l'acte (bulletin de naissance, extrait, certificat…), le nombre d'exemplaires. Le montant suit l'arrêté.
 2. **À traiter** : les demandes en attente. Ouvrez-en une pour la **délivrer** (la recette est alors enregistrée) ou la **rejeter**.
@@ -126,7 +131,7 @@ En fin de journée, clôturez votre **Caisse** comme l'agent (section 3).
 
 ## 6. Agent du quai de pêche
 
-Votre menu : Commissions frigorifiques, Pêcheurs, Embarcations, Camions frigorifiques, Droits du quai, Motos Jakarta, Marché, Caisse, Impayés.
+Votre menu : Tableau de bord, Commissions frigorifiques, Pêcheurs, Embarcations, Camions frigorifiques, Droits du quai, Motos Jakarta, Marché, Caisse, Impayés.
 
 ### Taxe de passage d'un camion frigorifique
 
@@ -177,11 +182,12 @@ En plus de tout le reste :
 
 | Tâche | Où |
 |---|---|
-| Créer, modifier, désactiver un compte ; changer son rôle ; redéfinir son mot de passe | **Utilisateurs** |
+| **Créer** un compte (vous êtes le seul à pouvoir le faire), le modifier, le désactiver ; changer son rôle ; redéfinir son mot de passe | **Utilisateurs** |
 | Modifier un **tarif** ou une **pénalité** | **Paramètres** (menu en haut à droite) |
 | Créer et restaurer une **sauvegarde** | **Paramètres** → Sauvegardes |
 | Consulter le **journal d'audit** (qui a fait quoi, quand) | **Journal Audit** |
-| Annuler une recette (motif obligatoire) | Liste des paiements du module |
+| Suivre les **incidents techniques** signalés par l'application | **Incidents** |
+| Annuler une recette (motif obligatoire) | Comme le régisseur (section 4) |
 
 > Restaurer une sauvegarde remplace les données actuelles par celles de la sauvegarde. Faites-le seulement en cas de nécessité.
 
@@ -201,7 +207,9 @@ La page indique si le reçu est **valide**, **annulé** ou **en cours**, avec so
 |---|---|
 | « Trop de tentatives, veuillez réessayer plus tard » | Attendez un quart d'heure, puis reconnectez-vous en tapant l'email à la main. |
 | L'écran affiche une ancienne version après une mise à jour | Rechargez la page avec **Ctrl + Maj + R**. |
-| « La caisse de cet agent est clôturée » | La journée est clôturée : demandez au régisseur de la rouvrir (avec un motif). |
+| « La caisse de cet agent est clôturée » | La journée est clôturée : demandez au régisseur de la rouvrir (avec un motif). Si elle est déjà validée, elle ne se rouvre plus. |
+| « Numéro de téléphone invalide » | Le numéro doit avoir de 7 à 15 chiffres, sans lettres. Les numéros étrangers sont acceptés, avec leur indicatif (par exemple +220). |
+| « Numéro de pièce d'identité invalide » | Recopiez le numéro de la pièce : au moins 5 caractères, dont au moins un chiffre. |
 | Un bouton manque | Votre rôle ne donne pas ce droit : voyez **Rôles et permissions** avec votre administrateur. |
 | Une recette a été enregistrée par erreur | Ne recommencez pas : demandez au régisseur de l'annuler avec un motif, puis enregistrez la bonne. |
 | Année passée : rien n'est modifiable | C'est normal : l'exercice est en consultation seule. Revenez à l'année en cours avec le sélecteur en haut. |

@@ -1,0 +1,37 @@
+name: Doublons téléphone (lecture seule)
+
+# Liste les contribuables qui partagent un téléphone, avant d'ajouter la contrainte d'unicité.
+# Lecture seule (transaction READ ONLY puis ROLLBACK). Le dépôt est public : la sortie ne contient que des
+# compteurs et des identifiants de fiches, jamais un nom ni un numéro.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  doublons:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 10
+    env:
+      APP_DIR: ${{ vars.APP_DIR || '/opt/kafontine' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/production-ssh
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - name: Rechercher les doublons
+        run: |
+          set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[a-zA-Z0-9/_-]+$ ]]
+          requete="/tmp/doublons-telephone-${GITHUB_RUN_ID}.sql"
+          scp scripts/sql/doublons-telephone.sql "kafontine-production:$requete"
+          ssh kafontine-production "bash -s -- '$APP_DIR' '$requete'; status=\$?; rm -f '$requete'; exit \$status" \
+            < scripts/doublons-telephone.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Effacer la clé SSH
+        if: always()
+        run: rm -f ~/.ssh/kafontine_actions

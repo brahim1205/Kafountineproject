@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -186,7 +188,15 @@ public class FormationService {
     if (formations.estInscrit(jeuneId, formationId)) {
       throw AppException.conflict("Ce jeune est déjà inscrit à cette formation.");
     }
-    formations.inscrire(jeuneId, formationId);
+    try {
+      formations.inscrire(jeuneId, formationId);
+    } catch (DuplicateKeyException dejaInscrit) {
+      // Deux inscriptions simultanées : la base n'en garde qu'une.
+      throw AppException.conflict("Ce jeune est déjà inscrit à cette formation.");
+    } catch (DataIntegrityViolationException inconnu) {
+      // Clé étrangère : le jeune ou la formation n'existe pas (ou plus).
+      throw AppException.notFound("Jeune ou formation introuvable.");
+    }
     auditTrail.record(actor, "Inscription jeune", "Formations", "Jeune " + jeuneId + " inscrit à la formation " + formationId);
   }
 

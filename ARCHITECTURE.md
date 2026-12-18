@@ -59,9 +59,8 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
   `mvn test -Dtest=DependancesModulesTest -Darchitecture.ecrire=true`.
 - Les règles communes sont écrites une seule fois : texte (`Texte`), fragments SQL (`Sql`),
   lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Formats`), validation des entrées.
-- Validation des entrées, en cours de migration vers Bean Validation, module par module :
-  - **Bean Validation** (modules `contribuables`, `utilisateurs`, `audit`, `diagnostic`, `incidents`, `etatcivil`, `caisse`, `rapports`,
-    `transactions`, `urbanisme`, `quaipeche`, `budget`, `marche`, `formations`) : le contrôleur reçoit `@Body @Valid UnDto dto`. Le DTO est un
+- Validation des entrées :
+  - **Corps de requête : Bean Validation**, dans tous les modules. Le contrôleur reçoit `@Body @Valid UnDto dto`. Le DTO est un
     `record` qui porte ses contraintes : standard (`@NotBlank`, `@Size`, `@Pattern`) ou propres au projet
     (`@NumeroTelephone`, `@PieceIdentite`, `@Montant`, `@Identifiant`, `@Annee`, `@ModePaiement`, `@ValeurParmi`, `@DateLisible`,
     dans `shared/validation`). Une règle qui porte sur deux champs est une contrainte de classe, posée sur le record
@@ -71,9 +70,11 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
     JSON en DTO : clés inconnues et mauvais types refusés. Les erreurs sont rendues par `ErrorHandling`.
     Un DTO ne distingue pas une clé absente d'une clé à `null` ; quand `null` veut dire « effacer » (description d'une
     ligne budgétaire, occupant d'une place), le contrôleur le lit dans le corps brut avec `CorpsBrut.nul`.
+    Exception voulue, la connexion : elle compte d'abord la tentative (limites anti force brute), puis valide le corps
+    elle-même avec `LectureCorps` (mêmes règles, même format d'erreur). Avec `@Valid`, un corps invalide serait refusé
+    avant d'être compté.
     Les tests passent par la vraie chaîne Spring MVC grâce à `ChaineMvc` (exemple : `UtilisateursValidationTest`).
-  - **Ancienne validation** (autres modules, et paramètres d'URL) : `Input`, avec un fichier par type de champ
-    (`Str`, `Num`, `Bool`).
+  - **Paramètres d'URL et de requête** (`?year=`, `{id}`) : `Input`, avec un fichier par type de champ (`Str`, `Num`).
   - Dans les deux cas, la réponse est identique : 400 « Données invalides », avec `details` = `[{ field, message }]`.
   - `@RequestBody` n'est pas utilisé : le corps est déjà lu par le filtre `BodyParsing`, avant l'authentification.
 - Les repositories renvoient des objets typés (`record`) : une ligne lue en base devient un

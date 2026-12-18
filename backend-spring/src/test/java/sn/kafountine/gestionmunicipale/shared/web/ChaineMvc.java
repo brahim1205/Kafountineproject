@@ -33,6 +33,11 @@ public final class ChaineMvc {
         .build();
   }
 
+  /** Validation programmatique, comme dans l'application (voir {@link LectureCorps}). */
+  public static LectureCorps lectureCorps() {
+    return new LectureCorps(Jackson2ObjectMapperBuilder.json().build(), jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator());
+  }
+
   /** Réponse 400 « Données invalides » avec une seule erreur, sur ce champ, avec ce message. */
   public static ResultMatcher uneErreur(String champ, String message) {
     return ResultMatcher.matchAll(

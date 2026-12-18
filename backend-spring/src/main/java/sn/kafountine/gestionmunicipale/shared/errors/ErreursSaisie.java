@@ -17,10 +17,10 @@ import org.springframework.validation.ObjectError;
  * Erreurs de Bean Validation au format de l'API : [{ field, message }], dans l'ordre des champs du DTO (Bean
  * Validation ne garantit aucun ordre), comme le faisait l'ancienne validation.
  */
-final class ErreursSaisie {
+public final class ErreursSaisie {
   private ErreursSaisie() {}
 
-  static List<Map<String, String>> details(BindingResult resultat) {
+  public static List<Map<String, String>> details(BindingResult resultat) {
     List<String> ordre = ordreDesChamps(resultat.getTarget());
     List<FieldError> champs = new ArrayList<>(resultat.getFieldErrors());
     champs.sort(Comparator.comparingInt((FieldError e) -> rang(ordre, e.getField())).thenComparing(e -> String.valueOf(e.getDefaultMessage())));

@@ -15,6 +15,10 @@ case " $* " in
     [[ "${STUB_FAIL:-}" != uploads ]]
     dir=$(mktemp -d); printf 'photo\n' > "$dir/upload-1.jpg"; tar -C "$dir" -czf - . ; rm -rf "$dir"
     ;;
+  *' psql '*)
+    cat >/dev/null
+    printf 'RESUME|12|1|1|1\nFICHE|1|id-a|2025-01-02|t|3|0|0|0|0\nFICHE|1|id-b|2026-03-04|t|0|0|0|0|0\n'
+    ;;
   *'/ready'*) [[ "${STUB_FAIL:-}" != readiness ]] ;;
   *' logs '*)
     [[ "${STUB_FAIL:-}" != logs ]]

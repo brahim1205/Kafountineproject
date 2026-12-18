@@ -12,17 +12,6 @@ export type LigneBudgetaire = {
   year: number;
 };
 
-export type DemandeBudgetaire = {
-  id: string;
-  service: string;
-  description: string;
-  montant: number;
-  statut: string;
-  motif: string | null;
-  year: number;
-  createdAt: string;
-};
-
 export type BudgetStats = {
   totalPrevu: number;
   totalDepense: number;

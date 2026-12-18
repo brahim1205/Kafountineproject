@@ -46,20 +46,6 @@ export class ContribuablesApi {
   return enListe(result);
 }
 
-  async searchContribuablesPage(params: {
-  page: number;
-  limit: number;
-  search?: string;
-  statut?: 'actif' | 'inactif';
-}): Promise<{ items: Contribuable[]; total: number }> {
-  const { page, limit, search, statut } = params;
-  const { data, meta } = await this.api.requestWithMeta<ResultatListe<Contribuable>>(
-    avecQuery('/contribuables', { page, limit: clampContribuablesLimit(limit) || 20, search, statut }),
-  );
-  const items = enListe(data);
-  return { items, total: meta?.total ?? items.length };
-}
-
   async findContribuableByNin(nin: string): Promise<Contribuable | null> {
   const result = await this.api.request<ResultatListe<Contribuable>>(avecQuery('/contribuables', { search: nin, limit: 20 }));
   const items = enListe(result);
@@ -103,12 +89,6 @@ export class ContribuablesApi {
   return this.api.request<Contribuable>(`/contribuables/${id}`, {
     method: 'PUT',
     body: payload,
-  });
-}
-
-  async deleteContribuable(id: string) {
-  return this.api.request<{ success?: boolean }>(`/contribuables/${id}`, {
-    method: 'DELETE',
   });
 }
 

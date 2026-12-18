@@ -1,9 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
-import { ContribuablesApi } from './contribuables';
 import { type Contribuable } from './contribuables';
-import { TaxesApi } from './taxes';
-import { type TransactionItem } from './taxes';
 
 export interface Agent {
   nom: string;
@@ -110,44 +107,9 @@ export interface GlobalStats {
 @Injectable({ providedIn: 'root' })
 export class StatistiquesApi {
   private readonly api = inject(ApiService);
-  private readonly contribuablesApi = inject(ContribuablesApi);
-  private readonly taxesApi = inject(TaxesApi);
 
   async getGlobalStats(year?: number): Promise<GlobalStats> {
   const query = year ? `?year=${year}` : '';
   return this.api.request<GlobalStats>(`/dashboard/statistiques${query}`);
-}
-
-  async searchContribuables(query: string): Promise<Contribuable[]> {
-  return this.contribuablesApi.listContribuables({ search: query, limit: 50 });
-}
-
-  async searchTransactions(query: string, filters?: {
-  startDate?: string;
-  endDate?: string;
-  categorie?: string;
-  statut?: string;
-  year?: number;
-  agentId?: string;
-  limit?: number;
-}): Promise<{ data: TransactionItem[]; total: number }> {
-  // Tous les filtres sont appliqués par le serveur, sur l'ensemble des tickets.
-  const result = await this.taxesApi.getTransactions({
-    search: query || undefined,
-    categorie: filters?.categorie,
-    statut: filters?.statut,
-    year: filters?.year,
-    agentId: filters?.agentId,
-    startDate: filters?.startDate,
-    endDate: filters?.endDate,
-    limit: filters?.limit,
-  });
-
-  return { data: result.data, total: result.total };
-}
-
-  async getTransactionsByDateRange(startDate: string, endDate: string): Promise<TransactionItem[]> {
-  const result = await this.searchTransactions('', { startDate, endDate, limit: 300 });
-  return result.data;
 }
 }

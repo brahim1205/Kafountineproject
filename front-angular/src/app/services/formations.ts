@@ -148,12 +148,6 @@ export class FormationsApi {
   });
 }
 
-  async deleteJeune(id: string) {
-  return this.api.request<{ success?: boolean }>(`/jeunes/${id}`, {
-    method: 'DELETE',
-  });
-}
-
   async inscrireJeuneFormation(jeuneId: string, formationId: string) {
   return this.api.request<{ success?: boolean }>(`/jeunes/${jeuneId}/formations/${formationId}`, {
     method: 'POST',

@@ -87,10 +87,4 @@ grep -q 'Lecture des logs du backend impossible' "$STUB_MAILS"
 bash "$repo/scripts/alertes-production.sh" "$tmp/app" test
 grep -q 'Test des alertes' "$STUB_MAILS"
 if bash "$repo/scripts/alertes-production.sh" "$tmp/app" inconnu; then exit 1; fi
-# Doublons de téléphone : lecture seule, sortie en compteurs et identifiants.
-printf 'SELECT 1;\n' > "$tmp/doublons.sql"
-bash "$repo/scripts/doublons-telephone.sh" "$tmp/app" "$tmp/doublons.sql" > "$tmp/doublons.md"
-grep -q 'Groupes de fiches au même téléphone : 1' "$tmp/doublons.md"
-grep -q '| 1 | id-b | 2026-03-04 |' "$tmp/doublons.md"
-if bash "$repo/scripts/doublons-telephone.sh" "$tmp/app" 2>/dev/null; then exit 1; fi # requête absente
 printf 'PRODUCTION_SCRIPT_TESTS=ok\n'

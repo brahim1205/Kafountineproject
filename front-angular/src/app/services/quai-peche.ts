@@ -97,10 +97,6 @@ export interface Expedition {
   updatedAt: string;
 }
 
-export type QuaiListParams = { year?: number; limit?: number };
-
-export type QuaiPageParams = { year?: number; page: number; limit: number; search?: string; statut?: string };
-
 export type PecheurCreation = { nom: string; prenom: string; telephone?: string; nin?: string; adresse?: string };
 export type EmbarcationCreation = { nom: string; immatriculation: string; type: string; taille?: number; moteur?: string; pecheurId?: string };
 export type CommissionCreation = { pecheurId: string; poids: number; typePoisson: string; temperatura?: number; observations?: string };

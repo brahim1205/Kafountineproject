@@ -25,10 +25,4 @@ export class UploadApi {
     body: formData,
   });
 }
-
-  async deleteImage(publicId: string): Promise<void> {
-  await this.api.request<void>(`/upload/image/${encodeURIComponent(publicId)}`, {
-    method: 'DELETE',
-  });
-}
 }

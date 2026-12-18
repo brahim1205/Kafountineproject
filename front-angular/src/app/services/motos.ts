@@ -96,10 +96,6 @@ export type CreateMotoPayload = {
   year?: number;
 };
 
-export type UpdateMotoPayload = Partial<CreateMotoPayload> & {
-  statut?: string;
-};
-
 @Injectable({ providedIn: 'root' })
 export class MotosApi {
   private readonly api = inject(ApiService);
@@ -153,24 +149,6 @@ export class MotosApi {
 
   async getHistorique(id: string): Promise<ChangementMoto[]> {
   return this.api.request<ChangementMoto[]>(`/motos/${id}/historique`);
-}
-
-  async updateMoto(id: string, payload: UpdateMotoPayload): Promise<Moto> {
-  return this.api.request<Moto>(`/motos/${id}`, {
-    method: 'PUT',
-    body: payload,
-  });
-}
-
-  async changeMotoDriver(id: string, payload: {
-  conducteurId: string;
-  permis: string;
-}) {
-  return this.api.request<Moto>(`/motos/${id}/changement-conducteur`, {
-    method: 'POST',
-    idempotent: true,
-    body: payload,
-  });
 }
 
   /** Supprime une moto ; si elle a des paiements, le serveur la retire seulement et garde ses reçus. */

@@ -58,9 +58,6 @@ public final class Env {
   public static final String METRICS_BEARER_TOKEN = get("METRICS_BEARER_TOKEN", "").trim();
   public static final boolean ENABLE_API_DOCS = "true".equals(System.getenv("ENABLE_API_DOCS")) || !IS_PRODUCTION;
   public static final boolean ENABLE_METRICS = "true".equals(System.getenv("ENABLE_METRICS")) || !IS_PRODUCTION;
-  public static final long CACHE_TTL_SECONDS = number("CACHE_TTL_SECONDS", 300);
-  public static final boolean CACHE_ENABLED = !"false".equals(System.getenv("CACHE_ENABLED"));
-  public static final String CLOUDINARY_URL = get("CLOUDINARY_URL", "");
 
   /** Garde-fous de production : refus de démarrer avec une configuration dangereuse. */
   public static void validate() {

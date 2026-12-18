@@ -31,6 +31,10 @@ public class SecuriteConfig {
       @Qualifier("requestMappingHandlerMapping") HandlerMapping routes) throws Exception {
     ReponsesRefus refus = new ReponsesRefus();
     return http
+        // CSRF : le jeton CSRF de Spring est remplacé par le contrôle d'origine de CsrfOrigine (filtre order 4, avant
+        // cette chaîne). Toute écriture portée par un cookie de session doit venir d'une origine de CORS_ORIGIN, sinon
+        // 403, y compris sans en-tête Origin ni Referer ; un appel avec jeton Bearer n'est pas exposé (un site tiers ne
+        // peut pas poser l'en-tête). Cookies HttpOnly et SameSite en plus. Défense « Verifying Origin » de l'OWASP.
         .csrf(csrf -> csrf.disable())
         .headers(entetes -> entetes.disable())
         .formLogin(formulaire -> formulaire.disable())

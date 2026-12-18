@@ -65,6 +65,8 @@ mobile/.env.*
 *.db-journal
 *.dump
 *.sql
+# Requêtes de maintenance écrites à la main (pas de données) : versionnées.
+!scripts/sql/*.sql
 !database/prisma/migrations/**/*.sql
 pg_data/
 database/prisma/*.backup

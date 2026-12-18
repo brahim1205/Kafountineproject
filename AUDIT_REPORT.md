@@ -2,6 +2,8 @@
 
 Audit réalisé le 9 novembre 2026 sur la branche `audit/securite`, uniquement sur un environnement local avec des données fictives. Aucun test n'a visé la production.
 
+> Les sections 1 à 7 décrivent l'état au 9 novembre 2026 et ne sont pas réécrites. Ce qui a changé depuis est dans « Suites données », à la fin.
+
 Ce rapport ne déclare pas le projet « sécurisé » ni « sans bug ». Il indique ce qui a été vérifié, ce qui ne l'a pas été et le risque restant.
 
 ## 1. Résumé
@@ -114,5 +116,27 @@ Exécution finale sur une base locale vide, migrée et chargée avec les donnée
 **90 jours :** scan ZAP sur un environnement de préproduction ; test de charge ; exercice de restauration complet ; passe d'accessibilité restante ; planifier la montée vers Spring Boot 4.
 
 ## Suites données
+
+État au 18 décembre 2026.
+
+| Sujet | Au moment de l'audit | Aujourd'hui |
+|---|---|---|
+| Tests unitaires Java (RES-03) | Aucun | 289 |
+| Tests unitaires Angular | 2 | 85 |
+| Tests d'API | 71 | 140 |
+| Contrôle d'accès | `AccessInterceptor`, écrit dans le projet | Spring Security (`SecuriteConfig`, `AccesParRoute`), fermé par défaut |
+| Nouvelle route sans droits déclarés | Non détectée | `RoutesAccesTest` échoue, matrice des accès versionnée |
+| Migrations | Prisma Migrate | Flyway |
+| Accès aux données | Spring JDBC | Spring JDBC, et JPA / Hibernate pour les contribuables |
+| Validation des saisies | Écrite à la main | Bean Validation |
+| Téléphone d'un contribuable | Unicité vérifiée par le service seul | Index unique en base en plus |
+| Déchiffrement et restauration d'une sauvegarde | Non testés | Test automatique chaque semaine (`restore-test.yml`) |
+| Workflows `e2e.yml` et `secret-scan.yml` | Droits du jeton non précisés | Lecture seule |
+
+Décision de sécurité : le jeton CSRF de Spring est désactivé (alerte CodeQL n°10, classée). Le contrôle d'origine `CsrfOrigine`
+le remplace : une écriture portée par un cookie est refusée si elle ne vient pas d'une origine de `CORS_ORIGIN`.
+
+Les autres constats de la section 3 n'ont pas été réévalués ici. Les points à faire avant la mise en service sont dans
+`PRODUCTION_CHECKLIST.md`.
 
 RES-01 (lecture limitée aux rôles qui ont l'écran) et RES-04 (verrou sur les paiements simultanés) sont corrigés ; RES-09 est sans objet, Kubernetes et Helm ayant été retirés du dépôt.

@@ -30,6 +30,10 @@ on:
 env:
   NODE_VERSION: '22'
 
+# Jeton en lecture seule : ce workflow lit le code, il n'écrit rien dans le dépôt.
+permissions:
+  contents: read
+
 jobs:
   e2e-tests:
     # Image figée : ubuntu-latest est passé à Ubuntu 26.04, que Playwright ne prend pas encore en charge.

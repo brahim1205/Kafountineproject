@@ -12,8 +12,7 @@ Navigateur → HTTPS → frontend (Nginx + Angular) → backend (Spring Boot) �
 | Service | Rôle | Source |
 |---|---|---|
 | `frontend` | Sert l'interface et relaie `/api` vers le backend | `front-angular/` |
-| `backend` | API REST, authentification par JWT en cookies | `backend-spring/` |
-| `migrator` | Applique les migrations avant le démarrage du backend | `database/` |
+| `backend` | API REST, authentification par JWT en cookies ; applique les migrations Flyway (`migrer`) | `backend-spring/` |
 | `postgres` | Données | image PostgreSQL |
 | `redis` | Sessions et limites de débit | image Redis |
 
@@ -50,6 +49,19 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
     lève alors son erreur dans le service, qui la traduit en 409, et non au COMMIT, où elle donnerait un 500.
   - Les deux versions ont été comparées réponse par réponse avec `scripts/comparer-reponses-api.mjs` et
     `scripts/comparer-ecritures-api.mjs`.
+- **Migrations par Flyway** (`shared/config/MigrationsBase`) : fichiers SQL écrits à la main dans
+  `backend-spring/src/main/resources/db/migration`, nommés `V<horodatage>__<description>.sql`. Chacun est
+  appliqué une seule fois, dans l'ordre, et noté dans `flyway_schema_history` (version, somme de contrôle) :
+  un fichier déjà appliqué ne se modifie plus, on en écrit un nouveau.
+  - Au déploiement, `java -jar app.jar migrer` applique les migrations sans démarrer le serveur, avant de
+    remplacer le backend en service : un échec arrête la mise en ligne. Spring Boot les applique aussi au
+    démarrage, avant JPA (rien à faire si la commande est déjà passée).
+  - Reprise de Prisma Migrate : les migrations jusqu'à `20261218010000` ont été appliquées en production par
+    Prisma (table `_prisma_migrations`, conservée). À la première exécution, Flyway compare les deux
+    historiques ; s'ils concordent exactement, il pose sa ligne de départ (baseline) à cette version sans rien
+    rejouer, sinon il s'arrête sans toucher la base.
+  - Prisma ne sert plus qu'au client des données de démonstration (`database/prisma/seed.ts`) et des tests
+    d'API : `schema.prisma` est mis à jour avec chaque migration.
 - Une règle d'unicité est vérifiée deux fois : par le service, qui donne un message clair (409), puis par
   la base, qui tranche quand deux enregistrements simultanés passent tous deux ce contrôle. Exemple : le
   téléphone d'un contribuable, unique sous sa forme comparable (index sur expression
@@ -162,7 +174,7 @@ make front-local     # interface Angular
 
 | Workflow | Rôle |
 |---|---|
-| `spring-ci.yml` | Tests d'API, construction des images backend et migrations |
+| `spring-ci.yml` | Tests d'API (base migrée par Flyway), construction de l'image backend |
 | `front-angular-ci.yml` | Lint, build, tests, audit des dépendances, image |
 | `e2e.yml` | Parcours Playwright sur l'interface et l'API réelles |
 | `deploy.yml` | Vérifie, construit, sauvegarde la base, puis déploie |

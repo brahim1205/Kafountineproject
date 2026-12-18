@@ -142,15 +142,24 @@ jobs:
                        UrbanismeCase CashClosure AuditLog Fisherman ShippingExpedition; do
             if q "SELECT 1 FROM \"$table\" LIMIT 1" >/dev/null; then echo "OK  $table"; else echo "::error::$table absente"; fail=1; fi
           done
-          # Aucune migration à moitié appliquée dans la sauvegarde.
-          if [[ "$(q "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" == 0 ]]; then
-            echo "OK  migrations terminées"
+          # Aucune migration en échec dans la sauvegarde (historique Flyway ; Prisma pour une sauvegarde antérieure).
+          latest_repo=$(find backend-spring/src/main/resources/db/migration -name 'V*__*.sql' -printf '%f\n' | sed 's/^V\([0-9]*\)__.*/\1/' | sort | tail -1)
+          if [[ "$(q "SELECT to_regclass('flyway_schema_history') IS NOT NULL")" == t ]]; then
+            if [[ "$(q "SELECT count(*) FROM flyway_schema_history WHERE NOT success")" == 0 ]]; then
+              echo "OK  migrations terminées"
+            else
+              echo "::error::Migration en échec dans la sauvegarde"; fail=1
+            fi
+            latest_db=$(q "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1")
           else
-            echo "::error::Migration inachevée dans la sauvegarde"; fail=1
+            if [[ "$(q "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" == 0 ]]; then
+              echo "OK  migrations terminées (historique Prisma)"
+            else
+              echo "::error::Migration inachevée dans la sauvegarde"; fail=1
+            fi
+            latest_db=$(q "SELECT split_part(migration_name, '_', 1) FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name DESC LIMIT 1")
           fi
           # Écart avec le code : simple avertissement (une migration fusionnée peut attendre son déploiement).
-          latest_repo=$(find database/prisma/migrations -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1)
-          latest_db=$(q "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name DESC LIMIT 1")
           if [[ "$latest_db" == "$latest_repo" ]]; then echo "OK  schéma à jour ($latest_db)"; else echo "::warning::Schéma sauvegardé : $latest_db, code : $latest_repo (déploiement en attente ?)"; fi
           exit "$fail"
 

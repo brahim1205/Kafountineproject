@@ -33,8 +33,6 @@ jobs:
       - name: Check the runtime user and the uploads directory
         run: |
           docker run --rm --entrypoint sh kafontine-spring-ci -c 'test "$(id -u)" = 1000 && test -w /app/uploads'
-      - name: Build the migration image
-        run: docker build -f database/Dockerfile.prod -t kafontine-migrator-ci database
 
   api-tests:
     runs-on: ubuntu-24.04
@@ -79,13 +77,18 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Prepare the database
-        working-directory: database
-        run: npm ci && npx prisma generate && npx prisma migrate deploy && npm run prisma:seed
-      - name: Build and start the backend
+      # Schéma par Flyway (commande « migrer » du backend), puis données de départ par le seed Prisma.
+      - name: Build the backend and migrate the database
         working-directory: backend-spring
         run: |
           mvn -q -Dmaven.test.skip=true package
+          java -jar target/*.jar migrer
+      - name: Seed the database
+        working-directory: database
+        run: npm ci && npx prisma generate && npm run prisma:seed
+      - name: Start the backend
+        working-directory: backend-spring
+        run: |
           nohup java -jar target/*.jar > "$RUNNER_TEMP/spring.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/ready && exit 0; sleep 2; done
           tail -n 80 "$RUNNER_TEMP/spring.log"

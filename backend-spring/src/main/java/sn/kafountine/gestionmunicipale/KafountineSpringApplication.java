@@ -7,10 +7,11 @@ import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
+import sn.kafountine.gestionmunicipale.shared.config.MigrationsBase;
 
 /**
  * Backend Spring Boot de Kafountine Gestion municipale : même API (routes, contrats JSON, règles métier)
- * sur la base PostgreSQL (schéma créé par Prisma) et Redis.
+ * sur la base PostgreSQL (schéma tenu par les migrations Flyway) et Redis.
  */
 @SpringBootApplication(exclude = {DataSourceAutoConfiguration.class, RedisAutoConfiguration.class, RedisRepositoriesAutoConfiguration.class})
 public class KafountineSpringApplication {
@@ -18,6 +19,11 @@ public class KafountineSpringApplication {
     // Les colonnes « timestamp » (sans fuseau) de Prisma sont en UTC : JDBC doit les lire en UTC.
     TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
     Env.validate();
+    if (args.length > 0 && "migrer".equals(args[0])) {
+      // Applique les migrations Flyway puis s'arrête, sans démarrer le serveur (déploiement, CI).
+      MigrationsBase.executer();
+      return;
+    }
     // Documentation et compression pilotées par les variables d'environnement.
     System.setProperty("springdoc.api-docs.enabled", String.valueOf(Env.ENABLE_API_DOCS));
     System.setProperty("springdoc.swagger-ui.enabled", String.valueOf(Env.ENABLE_API_DOCS));

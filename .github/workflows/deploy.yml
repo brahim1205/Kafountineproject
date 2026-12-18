@@ -67,9 +67,6 @@ jobs:
         include:
           - component: backend
             context: backend-spring
-          # Image dédiée à l'application des migrations Prisma.
-          - component: migrator
-            context: database
           - component: frontend
             context: front-angular
     steps:
@@ -118,7 +115,7 @@ jobs:
           [[ "$GITHUB_ACTOR" =~ ^[a-zA-Z0-9_-]+$ ]]
           printf '%s' "$REGISTRY_TOKEN" | ssh kafontine-production "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
           ssh kafontine-production "bash -s -- '$APP_DIR' 'pre_deploy_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}.dump'" < scripts/backup-production.sh
-          ssh kafontine-production "bash -s -- '$APP_DIR' '$IMAGE_PREFIX-backend:$GITHUB_SHA' '$IMAGE_PREFIX-frontend:$GITHUB_SHA' deploy '$IMAGE_PREFIX-migrator:$GITHUB_SHA'" < scripts/deploy-images.sh
+          ssh kafontine-production "bash -s -- '$APP_DIR' '$IMAGE_PREFIX-backend:$GITHUB_SHA' '$IMAGE_PREFIX-frontend:$GITHUB_SHA' deploy" < scripts/deploy-images.sh
       # Le minuteur systemd du serveur (infra/systemd) lance $APP_DIR/scripts/backup-production.sh chaque nuit :
       # on y installe la version du dépôt. Non bloquant : un échec de droits n'empêche pas la mise en ligne.
       - name: Install nightly backup script on the server

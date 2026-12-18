@@ -17,7 +17,7 @@ Une case vide reste à faire ou à confirmer par l'exploitant.
 - [x] Exécuter `make security-scan` (scan des secrets TruffleHog et `security-repo-scan.sh` à chaque PR et déploiement)
 - [ ] Exécuter `bash ./scripts/prod-preflight.sh .env.prod`
 - [x] Vérifier le rendu Compose: `docker compose --env-file .env.prod -f docker-compose.prod.yml config` (22/11)
-- [x] Vérifier que les migrations Prisma SQL sont versionnées et applicables (appliquées automatiquement à chaque déploiement, testées en CI)
+- [x] Vérifier que les migrations SQL (Flyway) sont versionnées et applicables (appliquées automatiquement à chaque déploiement, testées en CI)
 - [x] Vérifier qu’aucun fichier runtime n’est suivi par Git (`pg_data/`, `*.db`, `*.db-journal`, `*.backup`, `.env` réel)
 - [x] Vérifier l’accès SSH au serveur de production
 

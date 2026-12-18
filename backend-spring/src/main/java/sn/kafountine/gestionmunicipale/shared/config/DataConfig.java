@@ -22,6 +22,11 @@ public class DataConfig {
 
   @Bean
   public DataSource dataSource() {
+    return creerDataSource();
+  }
+
+  /** Pool de connexions de DATABASE_URL ; aussi utilisé par la commande « migrer », hors du contexte Spring. */
+  public static HikariDataSource creerDataSource() {
     URI uri = URI.create(Env.DATABASE_URL.replaceFirst("^postgres(ql)?://", "http://"));
     String[] userInfo = uri.getRawUserInfo() == null ? new String[0] : uri.getRawUserInfo().split(":", 2);
     String database = uri.getPath() == null ? "" : uri.getPath().replaceFirst("^/", "");

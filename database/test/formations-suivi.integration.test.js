@@ -37,6 +37,13 @@ describeIntegration('formations : suivi et attestation', () => {
     expect((await agent.get(`/jeunes/${assidu}/formations/${formationId}/attestation`)).status).toBe(409);
   });
 
+  it('refuse une inscription en double, ou d’un jeune ou à une formation qui n’existe pas', async () => {
+    const inconnu = '00000000-0000-4000-8000-000000000000';
+    expect((await agent.post(`/jeunes/${assidu}/formations/${formationId}`).send({})).status).toBe(409);
+    expect((await agent.post(`/jeunes/${inconnu}/formations/${formationId}`).send({})).status).toBe(404);
+    expect((await agent.post(`/jeunes/${assidu}/formations/${inconnu}`).send({})).status).toBe(404);
+  });
+
   it('retire un jeune de la formation sans supprimer sa fiche', async () => {
     expect((await agent.delete(`/jeunes/${retire}/formations/${formationId}`)).status).toBe(200);
     const fiche = (await agent.get(`/jeunes?search=F${suffix}3`)).body.data;

@@ -15,6 +15,11 @@ spring:
     banner-mode: off
   jackson:
     default-property-inclusion: always
+  # Chaîne Spring Security juste avant le DispatcherServlet, après nos filtres (1 à 6 : en-têtes, journal,
+  # lecture du corps, origine CSRF, débit, idempotence) : place qu'occupait le contrôle d'accès dans l'intercepteur.
+  security:
+    filter:
+      order: 7
   # JPA / Hibernate, pour le seul module contribuables. Le schéma appartient à Prisma : Hibernate ne le crée ni ne
   # le modifie (ddl-auto: none). Noms de tables et de colonnes pris tels quels et entre guillemets ("dateNaiss").
   jpa:

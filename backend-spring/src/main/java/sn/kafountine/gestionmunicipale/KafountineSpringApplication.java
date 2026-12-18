@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
 import sn.kafountine.gestionmunicipale.shared.config.MigrationsBase;
 
@@ -13,7 +14,9 @@ import sn.kafountine.gestionmunicipale.shared.config.MigrationsBase;
  * Backend Spring Boot de Kafountine Gestion municipale : même API (routes, contrats JSON, règles métier)
  * sur la base PostgreSQL (schéma tenu par les migrations Flyway) et Redis.
  */
-@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class, RedisAutoConfiguration.class, RedisRepositoriesAutoConfiguration.class})
+// UserDetailsServiceAutoConfiguration : pas d'utilisateur en mémoire, l'authentification est celle de SecuriteConfig (jetons).
+@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class, RedisAutoConfiguration.class, RedisRepositoriesAutoConfiguration.class,
+    UserDetailsServiceAutoConfiguration.class})
 public class KafountineSpringApplication {
   public static void main(String[] args) {
     // Les colonnes « timestamp » (sans fuseau) de Prisma sont en UTC : JDBC doit les lire en UTC.

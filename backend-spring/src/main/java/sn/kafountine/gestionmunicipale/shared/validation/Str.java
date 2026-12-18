@@ -1,6 +1,5 @@
 package sn.kafountine.gestionmunicipale.shared.validation;
 
-import static sn.kafountine.gestionmunicipale.shared.validation.Input.EMAIL;
 import static sn.kafountine.gestionmunicipale.shared.validation.Input.UUID;
 import static sn.kafountine.gestionmunicipale.shared.validation.Input.received;
 
@@ -8,7 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Pattern;
 import sn.kafountine.gestionmunicipale.shared.text.Telephone;
 
@@ -19,8 +17,7 @@ import sn.kafountine.gestionmunicipale.shared.text.Telephone;
  * <ul>
  *   <li>{@link #required()} : champ obligatoire ;</li>
  *   <li>{@link #optional()} : optionalTrimmedString (union, « » conservé, null refusé « Entrée invalide ») ;</li>
- *   <li>{@link #optionalPlain()} : trimmedString(…).optional() (erreur de type détaillée) ;</li>
- *   <li>{@link #optionalOrEmpty()} : « » est traité comme absent.</li>
+ *   <li>{@link #optionalPlain()} : trimmedString(…).optional() (erreur de type détaillée).</li>
  * </ul>
  */
 public final class Str {
@@ -35,12 +32,8 @@ public final class Str {
   private final List<Rule> rules = new ArrayList<>();
   /** Contrôles de longueur, appliqués aussi à un tableau reçu à la place d'une chaîne. */
   private final List<java.util.function.IntFunction<String>> lengthRules = new ArrayList<>();
-  private boolean nullable;
-  private boolean lower;
-  private boolean upper;
   private boolean trim = true;
   private String[] allowed;
-  private boolean nullValue;
   private boolean present;
 
   Str(Input input, String key) {
@@ -48,18 +41,6 @@ public final class Str {
     this.key = key;
     this.raw = input.raw(key);
     present = raw != null;
-    nullValue = raw != null && raw.isNull();
-  }
-
-  /** Accepte null. */
-  public Str nullable() {
-    nullable = true;
-    return this;
-  }
-
-  /** null explicitement reçu. */
-  public boolean isNull() {
-    return nullValue;
   }
 
   /** Pas de .trim() dans le schéma. */
@@ -95,23 +76,10 @@ public final class Str {
     return min(min, message).max(max, message + " (max " + max + ")");
   }
 
-  public Str email(String message) {
-    rules.add(v -> EMAIL.matcher(v).matches() ? null : (message != null ? message : "adresse e-mail invalide"));
-    return this;
-  }
 
   /** Numéro de téléphone plausible ; « » est laissé aux contrôles de longueur. */
   public Str telephone() {
     rules.add(v -> v.isEmpty() || Telephone.valide(v) ? null : "Numéro de téléphone invalide");
-    return this;
-  }
-
-  /**
-   * Numéro de pièce d'identité (NIN, CNI, passeport, pièce étrangère) : au moins 5 lettres ou chiffres, dont un
-   * chiffre, séparés au besoin par des espaces, tirets, points ou barres. « » vaut « pas de pièce ».
-   */
-  public Str pieceIdentite() {
-    rules.add(v -> PieceIdentite.Validateur.valide(v) ? null : "Numéro de pièce d'identité invalide");
     return this;
   }
 
@@ -126,37 +94,18 @@ public final class Str {
     return this;
   }
 
-  /** Contrôle libre (prédicat, message), évalué après les autres contrôles. */
-  public Str refine(java.util.function.Predicate<String> ok, String message) {
-    rules.add(v -> ok.test(v) ? null : message);
-    return this;
-  }
-
   /** Liste de valeurs permises : toute autre valeur, même absente ou d'un autre type, donne « Option invalide ». */
   public Str oneOf(String... values) {
     allowed = values;
     return this;
   }
 
-  public Str lower() {
-    lower = true;
-    return this;
-  }
 
-  public Str upper() {
-    upper = true;
-    return this;
-  }
 
   private String enumMessage() {
     return "Option invalide : une valeur parmi " + String.join("|", Arrays.stream(allowed).map(a -> "\"" + a + "\"").toList()) + " attendue";
   }
 
-  private String transform(String value) {
-    if (lower) value = value.toLowerCase(Locale.ROOT);
-    if (upper) value = value.toUpperCase(Locale.ROOT);
-    return value;
-  }
 
   /** Évalue la valeur présente ; null si une erreur a été enregistrée. */
   private String evaluate(boolean union) {
@@ -184,11 +133,10 @@ public final class Str {
         ok = false;
       }
     }
-    return ok ? transform(value) : null;
+    return ok ? value : null;
   }
 
   public String required() {
-    if (nullValue && nullable) return null;
     if (!present && allowed == null) {
       input.abortingIssue(key, "Entrée invalide : chaîne de caractères attendu, indéfini reçu");
       return null;
@@ -203,35 +151,12 @@ public final class Str {
   /** Facultatif : absent donne null, « » reste « ». */
   public String optional() {
     if (!present) return null;
-    if (nullValue && nullable) return null;
     return evaluate(allowed == null);
   }
 
   /** Facultatif, avec erreurs de type détaillées. */
   public String optionalPlain() {
     if (!present) return null;
-    if (nullValue && nullable) return null;
     return evaluate(false);
-  }
-
-  /** Facultatif : « » est traité comme absent, toute autre valeur est contrôlée. */
-  public String optionalOrEmpty() {
-    if (!present) return null;
-    if (raw.isTextual() && raw.asText().isEmpty()) return null;
-    if (!raw.isTextual()) {
-      input.abortingIssue(key, "Entrée invalide");
-      return null;
-    }
-    return evaluate(false);
-  }
-
-  /** Champ présent (même vide ou invalide). */
-  public boolean present() {
-    return present;
-  }
-
-  /** Champ présent, chaîne non vide. */
-  public boolean provided() {
-    return present && raw.isTextual() && !raw.asText().strip().isEmpty();
   }
 }

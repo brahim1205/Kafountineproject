@@ -63,10 +63,6 @@ public final class Num {
     return min(min, null);
   }
 
-  public Num positive(String message) {
-    rules.add(v -> v <= 0 ? (message != null ? message : "Trop petit : nombre doit être >0") : null);
-    return this;
-  }
 
   public Num max(double max, String message) {
     rules.add(v -> v > max ? (message != null ? message : "Trop grand : nombre doit être <=" + js(max)) : null);
@@ -102,9 +98,6 @@ public final class Num {
     return ok ? v : null;
   }
 
-  public boolean present() {
-    return raw != null;
-  }
 
   public Double required() {
     return evaluate();
@@ -130,8 +123,4 @@ public final class Num {
     return (int) Math.round(optional((double) fallback));
   }
 
-  public int requiredInt() {
-    Double v = required();
-    return v == null ? 0 : (int) Math.round(v);
-  }
 }

@@ -155,18 +155,4 @@ public final class Formats {
     boolean negative = value < 0 && decimal.signum() != 0;
     return (negative ? "-" : "") + grouped + (fraction.isEmpty() ? "" : "," + fraction);
   }
-
-  /** Encodage d'un composant d'URL (espaces en %20). */
-  public static String composantUrl(String value) {
-    StringBuilder out = new StringBuilder();
-    for (byte b : value.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
-      int c = b & 0xFF;
-      if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || "-_.!~*'()".indexOf(c) >= 0) {
-        out.append((char) c);
-      } else {
-        out.append('%').append(String.format(Locale.ROOT, "%02X", c));
-      }
-    }
-    return out.toString();
-  }
 }

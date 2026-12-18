@@ -64,10 +64,6 @@ export class UrbanismeApi {
   return { data: dossiers, meta: meta ?? { page: 1, limit: dossiers.length, total: dossiers.length } };
 }
 
-  async getDossierById(id: string): Promise<DossierUrbanisme> {
-  return this.api.request<DossierUrbanisme>(`/urbanisme/${id}`);
-}
-
   async createDossierUrbanisme(data: {
   contribuableId: string;
   type: string;
@@ -88,12 +84,6 @@ export class UrbanismeApi {
   return this.api.request<DossierUrbanisme>(`/urbanisme/${id}`, {
     method: 'PUT',
     body: data,
-  });
-}
-
-  async deleteDossierUrbanisme(id: string): Promise<void> {
-  await this.api.request(`/urbanisme/${id}`, {
-    method: 'DELETE',
   });
 }
 

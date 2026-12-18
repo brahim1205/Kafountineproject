@@ -187,32 +187,6 @@ export function normalizeRecuData(input: RecuDataInput): RecuData {
   };
 }
 
-export function buildReceiptPayload(recuData: RecuData) {
-  return {
-    ticketNumber: recuData.ticketNumber,
-    date: recuData.date,
-    time: recuData.time,
-    contributor: recuData.contributor,
-    type: recuData.type,
-    amount: recuData.amount,
-    agent: recuData.agent,
-    telephone: recuData.telephone,
-    nin: recuData.nin,
-    adresse: recuData.adresse,
-    reference: recuData.reference,
-    categorie: recuData.categorie,
-    service: recuData.service,
-    quantite: recuData.quantite,
-    unite: recuData.unite,
-    tarifUnitaire: recuData.tarifUnitaire,
-    modePaiement: recuData.modePaiement,
-    statut: recuData.statut,
-    localisation: recuData.localisation,
-    nature: recuData.nature,
-    description: recuData.description,
-  };
-}
-
 /** Adresse de vérification publique d'un reçu : le QR code y mène, sans connexion. */
 export function receiptVerificationUrl(numero: string, origin = globalThis.location?.origin ?? ''): string {
   return `${origin}/verification?recu=${encodeURIComponent(numero)}`;

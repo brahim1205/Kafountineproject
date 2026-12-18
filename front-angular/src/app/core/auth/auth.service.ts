@@ -81,10 +81,6 @@ export class AuthService {
     }
   }
 
-  fetchCurrentUser(): Promise<ApiAuthUser> {
-    return firstValueFrom(this.http.get<ApiEnvelope<ApiAuthUser>>(`${API}/me`, { withCredentials: true }).pipe(tap((e) => this.store(e.data)), map((e) => e.data)));
-  }
-
   async logout(): Promise<void> {
     try {
       await firstValueFrom(this.http.post(`${API}/logout`, {}, { withCredentials: true }));

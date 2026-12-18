@@ -2,7 +2,6 @@ package sn.kafountine.gestionmunicipale.modules.marche;
 
 import static sn.kafountine.gestionmunicipale.shared.text.Texte.nomComplet;
 import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouNull;
-import static sn.kafountine.gestionmunicipale.shared.text.Texte.ouVide;
 import static sn.kafountine.gestionmunicipale.shared.text.Texte.rempli;
 import java.time.Instant;
 import java.time.Year;

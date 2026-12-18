@@ -1,8 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
-import { TaxesApi } from './taxes';
 import { GlobalStats } from './statistiques';
-import { TransactionItem } from './taxes';
 
 type ReportTxStats = {
   aujourdhui?: { total?: number; transactions?: number };
@@ -92,7 +90,6 @@ export interface JournalEntry {
 @Injectable({ providedIn: 'root' })
 export class ReportsApi {
   private readonly api = inject(ApiService);
-  private readonly taxesApi = inject(TaxesApi);
 
   async getReportsOverview(year?: number): Promise<ReportsOverview> {
   const query = year ? `?year=${year}` : '';
@@ -159,12 +156,6 @@ export class ReportsApi {
     transactionsRecentes: dashboardStats?.transactionsRecentes || [],
     topAgents: dashboardStats?.topAgents || [],
   };
-}
-
-  async getReportTransactions(limit = 500, year?: number): Promise<TransactionItem[]> {
-  const selectedYear = year || new Date().getFullYear();
-  const response = await this.taxesApi.getTransactions({ page: 1, limit, year: selectedYear });
-  return Array.isArray(response?.data) ? response.data : [];
 }
 
   async getTopContribuablesApi(limit = 10, year?: number) {

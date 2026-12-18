@@ -4,6 +4,7 @@ import sn.kafountine.gestionmunicipale.shared.security.Public;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +19,7 @@ import sn.kafountine.gestionmunicipale.shared.http.Cookies;
 import sn.kafountine.gestionmunicipale.shared.security.AuthUser;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.RateLimit;
-import sn.kafountine.gestionmunicipale.shared.validation.Input;
+import sn.kafountine.gestionmunicipale.shared.web.LectureCorps;
 import sn.kafountine.gestionmunicipale.shared.web.RateLimiter;
 import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 
@@ -28,10 +29,12 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 public class AuthController {
   private final AuthService auth;
   private final RateLimiter rateLimiter;
+  private final LectureCorps lecture;
 
-  public AuthController(AuthService auth, RateLimiter rateLimiter) {
+  public AuthController(AuthService auth, RateLimiter rateLimiter, LectureCorps lecture) {
     this.auth = auth;
     this.rateLimiter = rateLimiter;
+    this.lecture = lecture;
   }
 
   /** Limites par IP (plafond large), par compte visé et IP, puis par compte seul ; ensuite la validation. */
@@ -43,11 +46,9 @@ public class AuthController {
     rateLimiter.check(request, response, "auth-login", Env.LOGIN_RATE_LIMIT_WINDOW_MS, Env.LOGIN_RATE_LIMIT_MAX, RateLimiter.KeyKind.LOGIN_ATTEMPT, rawEmail);
     // Plafond par compte, toutes IP confondues : changer d'adresse ne permet pas d'essayer sans fin les mots de passe d'un compte.
     rateLimiter.check(request, response, "auth-login-compte", Env.LOGIN_RATE_LIMIT_WINDOW_MS, Env.LOGIN_RATE_LIMIT_MAX * 4, RateLimiter.KeyKind.ACCOUNT, rawEmail);
-    Input input = Input.body(body);
-    String email = input.str("email").trimmed(5, 254, "Email invalide").email("Email invalide").lower().required();
-    String password = input.str("password").trimmed(8, 128, "Mot de passe invalide").required();
-    input.check();
-    AuthService.Tokens tokens = auth.login(email, password);
+    // Validation après les limites : une tentative au corps invalide compte quand même.
+    Connexion connexion = lecture.lire(body, Connexion.class);
+    AuthService.Tokens tokens = auth.login(connexion.email(), connexion.password());
     Cookies.setAuthCookies(response, tokens.accessToken(), tokens.refreshToken());
     return Api.ok(Api.map("user", tokens.user()));
   }
@@ -55,13 +56,9 @@ public class AuthController {
   @PostMapping("/change-password")
   @Authenticated
   @RateLimit(prefix = "auth-change-password", windowMs = 15 * 60 * 1000, max = 5, key = RateLimiter.KeyKind.USER_OR_IP)
-  public ResponseEntity<Map<String, Object>> changePassword(@Body JsonNode body, HttpServletRequest request, HttpServletResponse response) {
-    Input input = Input.body(body);
-    String current = input.str("currentPassword").trimmed(1, 128, "Mot de passe actuel requis").required();
-    String next = input.str("newPassword").trimmed(12, 128, "Le nouveau mot de passe doit contenir au moins 12 caractères").required();
-    input.check();
+  public ResponseEntity<Map<String, Object>> changePassword(@Body @Valid ChangementMotDePasse body, HttpServletRequest request, HttpServletResponse response) {
     AuthUser user = RequestContext.user(request);
-    AuthService.Tokens renewed = auth.changePassword(user.userId(), user.sessionId(), user.role(), RequestContext.clientIp(request), current, next);
+    AuthService.Tokens renewed = auth.changePassword(user.userId(), user.sessionId(), user.role(), RequestContext.clientIp(request), body.currentPassword(), body.newPassword());
     Cookies.setAuthCookies(response, renewed.accessToken(), renewed.refreshToken());
     return Api.message("Mot de passe modifié");
   }
@@ -84,10 +81,8 @@ public class AuthController {
   @PostMapping("/refresh")
   @RateLimit(prefix = "auth-refresh", windowMs = 5 * 60 * 1000, max = 20)
   @Public
-  public ResponseEntity<Map<String, Object>> refresh(@Body JsonNode body, HttpServletRequest request, HttpServletResponse response) {
-    Input input = Input.body(body);
-    String fromBody = input.str("refreshToken").max(2048).optional();
-    input.check();
+  public ResponseEntity<Map<String, Object>> refresh(@Body @Valid Rafraichissement body, HttpServletRequest request, HttpServletResponse response) {
+    String fromBody = body.refreshToken();
     String refreshToken = fromBody != null ? fromBody : Cookies.read(request, Cookies.REFRESH_TOKEN);
     if (refreshToken == null) throw AppException.unauthorized("Refresh token requis");
     AuthService.Tokens tokens = auth.refresh(refreshToken);
@@ -98,10 +93,7 @@ public class AuthController {
   @PostMapping("/forgot-password")
   @RateLimit(prefix = "auth-forgot-password", windowMs = 15 * 60 * 1000, max = 5)
   @Public
-  public ResponseEntity<Map<String, Object>> forgotPassword(@Body JsonNode body) {
-    Input input = Input.body(body);
-    String email = input.str("email").trimmed(5, 254, "Email invalide").email("Email invalide").lower().required();
-    input.check();
-    return Api.message(auth.requestPasswordReset(email));
+  public ResponseEntity<Map<String, Object>> forgotPassword(@Body @Valid MotDePasseOublie body) {
+    return Api.message(auth.requestPasswordReset(body.email()));
   }
 }

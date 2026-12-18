@@ -29,7 +29,7 @@ describeIntegration('Motos retirées et CNI facultative', () => {
   });
 
   it('laisse le régisseur retirer une moto, mais garde ses paiements', async () => {
-    const proprietaire = await contribuable(regisseur, `76${String(Date.now()).slice(-7)}`, `CNI${suffix}`);
+    const proprietaire = await contribuable(regisseur, `76${String(Date.now()).slice(-7)}`, `CNI${suffix}7`);
     const moto = await regisseur.post('/motos').send({
       matricule: `RT-${suffix}`, marque: 'Jakarta', modele: 'JK', annee: 2024, proprietaireId: proprietaire.id, year,
     });

@@ -2,6 +2,7 @@ package sn.kafountine.gestionmunicipale.modules.contribuables;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -81,5 +82,23 @@ class ContribuableServiceTest {
   void uneModificationPartielleNeToucheQueLeChampEnvoye() {
     service.update("c1", new ContribuableInput(null, null, null, null, null, "Quartier Nord", null, null, null, null, null, null, null));
     verify(fiches).modifier(eq("c1"), eq(java.util.Map.of("adresse", "Quartier Nord")), any());
+  }
+
+  @Test
+  void unDoublonRefuseParLaBaseDonneLeMeme409() {
+    // Deux agents enregistrent le même numéro au même instant : le contrôle passe pour les deux, l'index tranche.
+    org.mockito.Mockito.doThrow(new org.springframework.dao.DuplicateKeyException("violates unique constraint \"Contribuable_telephone_cle_key\""))
+        .when(fiches).inserer(anyMap(), any());
+    AppException refus = assertThrows(AppException.class, () -> service.create(saisie(null, "771234567", "1990-01-01")));
+    assertEquals(409, refus.status());
+    assertEquals(ContribuableService.TELEPHONE_PRIS, refus.getMessage());
+  }
+
+  @Test
+  void unDoublonSurUneAutreContrainteNEstPasMasque() {
+    org.springframework.dao.DuplicateKeyException inconnu = new org.springframework.dao.DuplicateKeyException("violates unique constraint \"autre\"");
+    org.mockito.Mockito.doThrow(inconnu).when(fiches).modifier(anyString(), anyMap(), any());
+    assertSame(inconnu, assertThrows(org.springframework.dao.DuplicateKeyException.class,
+        () -> service.update("c1", new ContribuableInput(null, null, null, null, null, "Quartier Nord", null, null, null, null, null, null, null))));
   }
 }

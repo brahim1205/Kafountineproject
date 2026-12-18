@@ -33,6 +33,11 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 - Le SQL est écrit à la main (Spring JDBC, paramètres nommés), sans JPA : le schéma appartient
   à Prisma (`database/prisma`), qui le crée et le migre. Aucune requête ne se trouve dans un
   contrôleur ni dans un service.
+- Une règle d'unicité est vérifiée deux fois : par le service, qui donne un message clair (409), puis par
+  la base, qui tranche quand deux enregistrements simultanés passent tous deux ce contrôle. Exemple : le
+  téléphone d'un contribuable, unique sous sa forme comparable (index sur expression
+  `Contribuable_telephone_cle_key`, écrit à la main dans sa migration). Le service traduit alors la
+  violation de l'index (`DuplicateKeyException`) en ce même 409.
 - Les services dépendent d'interfaces, jamais d'une implémentation `Jdbc*`. Il en va de même
   entre modules : un module n'appelle un autre module que par un port étroit, réduit aux méthodes
   dont il a besoin.

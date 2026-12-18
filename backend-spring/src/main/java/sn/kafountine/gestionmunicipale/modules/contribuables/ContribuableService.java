@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -19,6 +20,11 @@ import sn.kafountine.gestionmunicipale.shared.validation.Common;
 /** Règles métier des contribuables ; SQL dans {@link ContribuableRepository}. */
 @Service
 public class ContribuableService {
+  static final String TELEPHONE_PRIS = "Ce numéro de téléphone est déjà utilisé par un autre contribuable";
+  static final String NIN_PRIS = "Ce numéro de carte d'identité (NIN) est déjà utilisé par un autre contribuable";
+  /** Index uniques de la table (voir les migrations Prisma). */
+  private static final String INDEX_TELEPHONE = "Contribuable_telephone_cle_key";
+  private static final String INDEX_NIN = "Contribuable_nin_key";
   private final ContribuableRepository contribuables;
   private final AuditTrail auditTrail;
 
@@ -54,10 +60,10 @@ public class ContribuableService {
   public Contribuable create(ContribuableInput input) {
     String nin = input.nin() == null || input.nin().isBlank() ? null : input.nin().strip();
     if (nin != null && findByNin(nin) != null) {
-      throw AppException.conflict("Ce numéro de carte d'identité (NIN) est déjà utilisé par un autre contribuable");
+      throw AppException.conflict(NIN_PRIS);
     }
     if (findByTelephone(input.telephone()) != null) {
-      throw AppException.conflict("Ce numéro de téléphone est déjà utilisé par un autre contribuable");
+      throw AppException.conflict(TELEPHONE_PRIS);
     }
     String id = Db.uuid();
     Map<String, Object> valeurs = new LinkedHashMap<>();
@@ -75,8 +81,23 @@ public class ContribuableService {
     valeurs.put("zone", blankToNull(input.zone()));
     valeurs.put("montantImpot", input.montantImpot() == null ? 0.0 : input.montantImpot());
     valeurs.put("isActive", !Boolean.FALSE.equals(input.isActive()));
-    contribuables.inserer(valeurs, Instant.now());
+    try {
+      contribuables.inserer(valeurs, Instant.now());
+    } catch (DuplicateKeyException doublon) {
+      throw conflit(doublon);
+    }
     return findById(id);
+  }
+
+  /**
+   * Doublon refusé par la base : deux enregistrements simultanés ont passé ensemble le contrôle ci-dessus. La
+   * contrainte en cause se lit dans le message de PostgreSQL ; elle donne le même 409 que ce contrôle.
+   */
+  static AppException conflit(DuplicateKeyException doublon) {
+    String message = String.valueOf(doublon.getMostSpecificCause().getMessage());
+    if (message.contains(INDEX_TELEPHONE)) return AppException.conflict(TELEPHONE_PRIS);
+    if (message.contains(INDEX_NIN)) return AppException.conflict(NIN_PRIS);
+    throw doublon;
   }
 
   private static String blankToNull(String value) {
@@ -93,12 +114,12 @@ public class ContribuableService {
     if (existing == null) throw AppException.notFound("Contribuable introuvable");
     String nin = input.nin();
     if (nin != null && !nin.isEmpty() && !nin.equals(existing.nin()) && findByNin(nin) != null) {
-      throw AppException.conflict("Ce numéro de carte d'identité (NIN) est déjà utilisé par un autre contribuable");
+      throw AppException.conflict(NIN_PRIS);
     }
     String telephone = input.telephone();
     // Le même numéro écrit autrement (espaces, indicatif) reste celui de la fiche.
     if (telephone != null && !Telephone.cle(telephone).equals(Telephone.cle(existing.telephone())) && findByTelephone(telephone) != null) {
-      throw AppException.conflict("Ce numéro de téléphone est déjà utilisé par un autre contribuable");
+      throw AppException.conflict(TELEPHONE_PRIS);
     }
     Map<String, Object> changes = new LinkedHashMap<>();
     // Un NIN effacé devient NULL : plusieurs fiches sans CNI ne se heurtent pas à l'unicité.
@@ -115,7 +136,11 @@ public class ContribuableService {
     siPresent(changes, "montantImpot", input.montantImpot());
     siPresent(changes, "isActive", input.isActive());
     if (input.dateNaiss() != null && !input.dateNaiss().isEmpty()) changes.put("dateNaiss", Common.dateNaissance(input.dateNaiss()));
-    contribuables.modifier(id, changes, Instant.now());
+    try {
+      contribuables.modifier(id, changes, Instant.now());
+    } catch (DuplicateKeyException doublon) {
+      throw conflit(doublon);
+    }
     return findById(id);
   }
 

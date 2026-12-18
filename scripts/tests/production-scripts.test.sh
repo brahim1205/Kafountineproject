@@ -38,15 +38,20 @@ for service in front frontend; do
   : > "$STUB_LOG"
   STUB_FRONT=$service bash "$repo/scripts/deploy-images.sh" "$tmp/app" registry/app-backend:abc registry/app-frontend:abc
   grep -q "pull backend $service" "$STUB_LOG"
-  grep -q 'prisma migrate deploy' "$STUB_LOG"
+  grep -q 'run --rm -T --no-deps backend migrer' "$STUB_LOG"
   grep -q "$service:" "$tmp/app/.compose-images.yml"
   if grep -q 'system prune\|otel-collector' "$STUB_LOG"; then exit 1; fi
 done
 
 : > "$STUB_LOG"
 bash "$repo/scripts/deploy-images.sh" "$tmp/app" registry/app-backend:previous registry/app-frontend:previous rollback
-if grep -q 'prisma migrate deploy' "$STUB_LOG"; then exit 1; fi
+if grep -q 'backend migrer' "$STUB_LOG"; then exit 1; fi
 cp "$tmp/app/.compose-images.yml" "$tmp/last-success.yml"
+# Migration en échec : le déploiement s'arrête avant de remplacer le backend en service.
+: > "$STUB_LOG"
+if STUB_FAIL=migration bash "$repo/scripts/deploy-images.sh" "$tmp/app" registry/app-backend:migration registry/app-frontend:migration; then exit 1; fi
+if grep -q 'up -d --no-build' "$STUB_LOG"; then exit 1; fi
+cmp "$tmp/last-success.yml" "$tmp/app/.compose-images.yml"
 if STUB_FAIL=readiness bash "$repo/scripts/deploy-images.sh" "$tmp/app" registry/app-backend:broken registry/app-frontend:broken; then exit 1; fi
 cmp "$tmp/last-success.yml" "$tmp/app/.compose-images.yml"
 # Alertes du serveur : un e-mail seulement s'il y a quelque chose à signaler.

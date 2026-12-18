@@ -7,7 +7,6 @@
   },
   "scripts": {
     "prisma:generate": "prisma generate",
-    "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
     "test:api": "jest --runInBand"
   },

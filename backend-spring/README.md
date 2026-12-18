@@ -1,9 +1,10 @@
 # Backend Spring Boot - Kafountine Gestion municipale
 
 Backend en production. Il expose l'API de l'application, sur la base PostgreSQL et Redis.
-Le schéma reste géré par les migrations Prisma de `database/prisma` : au déploiement, l'image `migrator` les applique.
+Le schéma est tenu par les migrations Flyway de `src/main/resources/db/migration` : `java -jar app.jar migrer` les applique
+(déploiement, CI), et Spring Boot au démarrage.
 
-Stack : Java 17, Spring Boot 3.5, JDBC (`NamedParameterJdbcTemplate`), Redis, Nimbus JOSE pour les jetons JWT.
+Stack : Java 17, Spring Boot 3.5, JDBC (`NamedParameterJdbcTemplate`), Spring Data JPA (contribuables), Flyway, Redis, Nimbus JOSE pour les jetons JWT.
 Configuration : variables d'environnement (`DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGIN`, etc.).
 Port par défaut : `3000` (`PORT`).
 

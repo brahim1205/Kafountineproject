@@ -6,12 +6,9 @@ app_dir=${1:?Application directory required}
 backend_image=${2:?Backend image required}
 frontend_image=${3:?Frontend image required}
 operation=${4:-deploy}
-# Image Node contenant Prisma : les migrations restent gérées par Prisma quel que soit le backend.
-migrator_image=${5:-}
 [[ "$backend_image" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]+$ ]]
 [[ "$frontend_image" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]+$ ]]
 [[ "$operation" == deploy || "$operation" == rollback ]]
-[[ -z "$migrator_image" || "$migrator_image" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]+$ ]]
 cd "$app_dir"
 exec 9>.production.lock
 flock -w 300 9
@@ -45,28 +42,16 @@ services:
       driver: json-file
       options: {max-size: "20m", max-file: "5"}
 EOF
-if [[ -n "$migrator_image" ]]; then
-  cat >> "$override" <<EOF
-  migrator:
-    image: $migrator_image
-    profiles: [tools]
-    environment:
-      DATABASE_URL: \${DATABASE_URL}
-EOF
-fi
 compose=("${base[@]}" -f "$override")
 "${compose[@]}" pull backend "$front_service" </dev/null
 "${compose[@]}" up -d postgres redis </dev/null
 if grep -qx otel-collector <<< "$services"; then
   "${compose[@]}" up -d otel-collector </dev/null
 fi
+# Migrations Flyway par l'image du backend (commande « migrer »), avant de remplacer le backend en service :
+# un échec arrête le déploiement et laisse la version en ligne intacte.
 if [[ "$operation" == deploy ]]; then
-  if [[ -n "$migrator_image" ]]; then
-    "${compose[@]}" pull migrator </dev/null
-    "${compose[@]}" run --rm -T migrator npx prisma migrate deploy </dev/null
-  else
-    "${compose[@]}" run --rm -T backend npx prisma migrate deploy </dev/null
-  fi
+  "${compose[@]}" run --rm -T --no-deps backend migrer </dev/null
 fi
 "${compose[@]}" up -d --no-build --no-deps backend "$front_service" </dev/null
 for attempt in {1..60}; do

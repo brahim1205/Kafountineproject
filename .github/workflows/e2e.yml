@@ -99,8 +99,8 @@ jobs:
 
       - name: Start backend for testing
         run: |
-          (cd database && npm ci && npx prisma generate && npx prisma migrate deploy && npm run prisma:seed)
-          (cd backend-spring && mvn -q -Dmaven.test.skip=true package)
+          (cd backend-spring && mvn -q -Dmaven.test.skip=true package && java -jar target/*.jar migrer)
+          (cd database && npm ci && npx prisma generate && npm run prisma:seed)
           nohup java -jar backend-spring/target/*.jar > /tmp/kafontine-backend.log 2>&1 &
 
       - name: Repository security scan

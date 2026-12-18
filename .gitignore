@@ -67,7 +67,7 @@ mobile/.env.*
 *.sql
 # Requêtes de maintenance écrites à la main (pas de données) : versionnées.
 !scripts/sql/*.sql
-!database/prisma/migrations/**/*.sql
+!backend-spring/src/main/resources/db/migration/*.sql
 pg_data/
 database/prisma/*.backup
 

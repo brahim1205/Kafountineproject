@@ -57,7 +57,7 @@ bootstrap-dev-db:
 	cd database && test -f .env || cp .env.example .env
 	cd database && npm ci
 	cd database && npm run prisma:generate
-	cd database && npx prisma migrate deploy
+	cd backend-spring && $(LOAD_DEV_ENV) && mvn -q -Dmaven.test.skip=true package && java -jar target/gestion-municipale-spring-1.0.0.jar migrer
 	cd database && npm run prisma:seed
 
 dev-local: up-dev bootstrap-dev-db

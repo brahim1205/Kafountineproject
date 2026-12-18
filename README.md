@@ -56,7 +56,7 @@ Un acte d'état civil s'enregistre uniquement par une demande, jamais en ticket.
 .
 ├── front-angular/          # Interface en production (Angular 22)
 ├── backend-spring/         # API REST Java Spring Boot
-├── database/               # Migrations Prisma, données de démonstration, tests d'API
+├── database/               # Données de démonstration (client Prisma), tests d'API
 ├── infra/                  # Timer systemd des sauvegardes, empreinte SSH du serveur
 ├── scripts/                # Exploitation, sauvegardes, déploiement
 ├── docker-compose.dev.yml  # PostgreSQL et Redis de développement
@@ -67,7 +67,7 @@ Un acte d'état civil s'enregistre uniquement par une demande, jamais en ticket.
 |---|---|
 | Interface | Angular 22 (composants autonomes, signaux, OnPush), TypeScript strict, Tailwind CSS, Vitest, Playwright |
 | API | Java 17, Spring Boot 3.5, JWT en cookies |
-| Données | PostgreSQL, Redis, migrations Prisma |
+| Données | PostgreSQL, Redis, migrations Flyway |
 | Déploiement | Docker, Nginx, GitHub Actions |
 
 Les pages de l'interface se trouvent dans `front-angular/src/app/pages/`, les services d'accès à l'API dans `src/app/services/`, et l'authentification et les intercepteurs dans `src/app/core/`.
@@ -156,7 +156,7 @@ RUN_INTEGRATION_TESTS=true API_BASE_URL=http://127.0.0.1:3000 npm run test:api
 
 ## Déploiement
 
-Le workflow [deploy.yml](./.github/workflows/deploy.yml) vérifie le code, construit trois images (`backend`, `migrator`, `frontend`), sauvegarde la base, puis déploie. L'étape de déploiement se lance manuellement avec l'option `deploy`, ou à la création d'un tag `v*`. L'image `frontend` est construite depuis `front-angular/`.
+Le workflow [deploy.yml](./.github/workflows/deploy.yml) vérifie le code, construit deux images (`backend`, `frontend`), sauvegarde la base, applique les migrations Flyway (`migrer`), puis déploie. L'étape de déploiement se lance manuellement avec l'option `deploy`, ou à la création d'un tag `v*`. L'image `frontend` est construite depuis `front-angular/`.
 
 - [RUNBOOK_PRODUCTION.md](./RUNBOOK_PRODUCTION.md)
 - [PRODUCTION_CHECKLIST.md](./PRODUCTION_CHECKLIST.md)

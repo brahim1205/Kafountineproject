@@ -39,6 +39,8 @@ model Contribuable {
   dateNaiss        DateTime
   lieuNaiss        String
   adresse          String
+  /// Unique sous sa forme comparable (chiffres, sans indicatif 221) : index « Contribuable_telephone_cle_key »,
+  /// écrit à la main dans la migration 20261218010000 (Prisma ne décrit pas les index sur expression).
   telephone        String
   email            String?
   profession       String?

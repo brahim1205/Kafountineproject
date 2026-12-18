@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,82 +14,20 @@ import java.util.regex.Pattern;
 import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
 /**
- * Validation des entrées : clés inconnues refusées, chaînes nettoyées, nombres convertis, erreurs regroupées dans « details »
+ * Validation des paramètres d'URL ({@code {id}}) et de requête ({@code ?year=}). Les corps JSON passent par Bean
+ * Validation (voir {@code BodyParsing}). Clés inconnues refusées, chaînes nettoyées, nombres convertis, erreurs regroupées dans « details »
  * ({ field, message }) sous le message « Données invalides ».
  */
 public final class Input {
-  /** Format d'adresse email accepté. */
-  static final Pattern EMAIL = Pattern.compile(Motifs.EMAIL);
   /** UUID : version 1 à 8, variante RFC, ou UUID nul / max. */
   static final Pattern UUID = Pattern.compile(Motifs.UUID);
 
   private final ObjectNode node;
   private final Set<String> declared = new LinkedHashSet<>();
-  private final List<Map<String, String>> issues;
-  /** Chemin d'un objet imbriqué (« modules.1 »), vide à la racine. */
-  private final String prefix;
-  private final Input parent;
-  /** Corps non-objet : la validation s'arrête à l'erreur racine. */
-  private boolean rootFailed;
-  /** Erreur de type : les contrôles globaux de l'objet ne s'exécutent pas. */
-  private boolean aborted;
-  private final List<Object[]> refinements = new ArrayList<>();
+  private final List<Map<String, String>> issues = new ArrayList<>();
 
   private Input(ObjectNode node) {
     this.node = node;
-    this.issues = new ArrayList<>();
-    this.prefix = "";
-    this.parent = null;
-  }
-
-  /** Objet imbriqué (élément d'un tableau) : ses erreurs rejoignent celles du parent, préfixées de son chemin. */
-  private Input(ObjectNode node, Input parent, String prefix) {
-    this.node = node;
-    this.issues = parent.issues;
-    this.prefix = prefix;
-    this.parent = parent;
-  }
-
-  /**
-   * Tableau d'objets (clés inconnues refusées), max éléments : un tableau trop long ne donne que l'erreur de taille ;
-   * sinon chaque élément est validé par {@code element} (chemins « clé.indice.champ »).
-   */
-  public <T> List<T> array(String key, int max, java.util.function.Function<Input, T> element) {
-    JsonNode raw = raw(key);
-    if (raw == null || !raw.isArray()) {
-      abortingIssue(key, "Entrée invalide : tableau attendu, " + received(raw) + " reçu");
-      return null;
-    }
-    if (raw.size() > max) {
-      issue(key, "Trop grand : tableau doit avoir <=" + max + " éléments");
-      return null;
-    }
-    List<T> result = new ArrayList<>();
-    for (int i = 0; i < raw.size(); i++) {
-      JsonNode item = raw.get(i);
-      String path = key + "." + i;
-      if (!item.isObject()) {
-        abortingIssue(path, "Entrée invalide : objet attendu, " + received(item) + " reçu");
-        continue;
-      }
-      Input nested = new Input((ObjectNode) item, this, path);
-      T value = element.apply(nested);
-      nested.unknownKeys();
-      result.add(value);
-    }
-    return result;
-  }
-
-  /** Corps JSON d'une requête (absent ou non-objet : objet vide). */
-  public static Input body(JsonNode body) {
-    if (body == null || body.isNull() || body.isMissingNode()) return new Input(JsonNodeFactory.instance.objectNode());
-    if (!body.isObject()) {
-      Input input = new Input(JsonNodeFactory.instance.objectNode());
-      input.abortingIssue("", "Entrée invalide : objet attendu, " + received(body) + " reçu");
-      input.rootFailed = true;
-      return input;
-    }
-    return new Input((ObjectNode) body);
   }
 
   /** Paramètres de requête (chaînes) : les nombres et booléens sont convertis. */
@@ -115,29 +52,18 @@ public final class Input {
     return new Input(node);
   }
 
-  /** Erreur de type, d'énumération ou d'union : elle interrompt les contrôles globaux de l'objet. */
+  /** Erreur de type ou d'énumération. */
   void abortingIssue(String field, String message) {
-    aborted = true;
-    if (parent != null) parent.aborted = true;
     issue(field, message);
   }
 
   void issue(String field, String message) {
-    if (rootFailed) return;
     Map<String, String> issue = new LinkedHashMap<>();
-    issue.put("field", prefix.isEmpty() ? field : field.isEmpty() ? prefix : prefix + "." + field);
+    issue.put("field", field);
     issue.put("message", message);
     issues.add(issue);
   }
 
-  /** Clé présente dans l'entrée (même à null), comme « key in body ». */
-  public boolean has(String key) {
-    return node.has(key);
-  }
-
-  public boolean isNull(String key) {
-    return node.has(key) && node.get(key).isNull();
-  }
 
   JsonNode raw(String key) {
     declared.add(key);
@@ -145,21 +71,6 @@ public final class Input {
     return value == null || value.isMissingNode() ? null : value;
   }
 
-  /** Contrôle global de l'objet (évalué par check()). */
-  public Input refine(java.util.function.BooleanSupplier ok, String field, String message) {
-    refinements.add(new Object[] {ok, field, message});
-    return this;
-  }
-
-  /** Déclare des clés acceptées sans contrôle de type (lues ensuite librement). */
-  public Input allow(String... keys) {
-    declared.addAll(Arrays.asList(keys));
-    return this;
-  }
-
-  public JsonNode node(String key) {
-    return raw(key);
-  }
 
   public Str str(String key) {
     return new Str(this, key);
@@ -169,47 +80,11 @@ public final class Input {
     return new Num(this, key);
   }
 
-  public Bool bool(String key) {
-    return new Bool(this, key);
-  }
 
   /** Termine la validation : clés inconnues refusées (strict) puis erreurs regroupées. */
   public void check() {
     unknownKeys();
-    // Contrôles globaux de l'objet : après les champs et les clés inconnues, sauf erreur de type.
-    if (!aborted) {
-      for (Object[] refinement : refinements) {
-        if (!((java.util.function.BooleanSupplier) refinement[0]).getAsBoolean()) issue((String) refinement[1], (String) refinement[2]);
-      }
-    }
     if (!issues.isEmpty()) throw AppException.validation("Données invalides", issues);
-  }
-
-  /** z.array(trimmedString(min, max, message)).max(maxItems).optional(). */
-  public List<String> optionalStrings(String key, int maxItems, int min, int max, String message) {
-    JsonNode raw = raw(key);
-    if (raw == null) return null;
-    if (!raw.isArray()) {
-      abortingIssue(key, "Entrée invalide : tableau attendu, " + received(raw) + " reçu");
-      return null;
-    }
-    if (raw.size() > maxItems) {
-      issue(key, "Trop grand : tableau doit avoir <=" + maxItems + " éléments");
-      return null;
-    }
-    List<String> result = new ArrayList<>();
-    for (int i = 0; i < raw.size(); i++) {
-      JsonNode item = raw.get(i);
-      if (!item.isTextual()) {
-        abortingIssue(key + "." + i, "Entrée invalide : chaîne de caractères attendu, " + received(item) + " reçu");
-        continue;
-      }
-      String value = item.asText().strip();
-      if (value.length() < min) issue(key + "." + i, message);
-      if (value.length() > max) issue(key + "." + i, message + " (max " + max + ")");
-      result.add(value);
-    }
-    return result;
   }
 
   /** Clés inconnues refusées (.strict()). */

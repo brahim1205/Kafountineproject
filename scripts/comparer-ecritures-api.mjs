@@ -1,5 +1,6 @@
 // Rejoue les mêmes écritures sur deux versions de l'API branchées sur la même base (REF, NEW) et
-// compare leurs réponses : quai de pêche, taxe de passage, formations (pointage, clôture, attestation),
+// compare leurs réponses : contribuables (création, doublon de téléphone, modification, recherche, suppression),
+// quai de pêche, taxe de passage, formations (pointage, clôture, attestation),
 // reçu PDF, puis rapport annuel, journal et tableau de bord une fois toutes les écritures faites.
 // Complète comparer-reponses-api.mjs (lecture seule).
 //
@@ -24,9 +25,24 @@ function client(base, cookie) {
   };
 }
 const year = new Date().getUTCFullYear();
+// Téléphone propre à chaque version (77… pour REF, 78… pour NEW) : sinon la seconde heurterait l'unicité du numéro.
+const tel = (s, k) => (s[0] === 'r' ? '77' : '78') + s.slice(1) + k;
 async function scenario(api, s, log) {
   const step = async (name, method, path, body) => { const r = await api(method, path, body); log.push([name, r]); return r.json?.data; };
   const contrib = (await api('GET', '/contribuables?page=1&limit=1')).json.data[0];
+  // Contribuables
+  const fiche = { nom: 'Sarr' + s, prenom: ' Moussa ', dateNaiss: '1985-03-15', lieuNaiss: 'Kafountine', adresse: 'Escale', telephone: tel(s, 1),
+    email: 'Moussa.' + s + '@exemple.sn', profession: 'Pêcheur', montantImpot: 12500.5 };
+  const k = await step('contribuable créé', 'POST', '/contribuables', fiche);
+  await step('contribuable téléphone pris', 'POST', '/contribuables', { ...fiche, nom: 'Autre' + s, telephone: '+221 ' + tel(s, 1) });
+  await step('téléphone vérifié', 'GET', `/contribuables/check-telephone?telephone=${tel(s, 1)}`);
+  await step('contribuable modifié', 'PUT', `/contribuables/${k.id}`, { adresse: ' Abéné ', telephone: tel(s, 2), isActive: false, montantImpot: 0 });
+  await step('même numéro écrit autrement', 'PUT', `/contribuables/${k.id}`, { telephone: '00221 ' + tel(s, 2) });
+  await step('contribuable recherché', 'GET', `/contribuables?search=${encodeURIComponent('sarr' + s.toUpperCase())}&page=1&limit=5`);
+  await step('contribuables inactifs', 'GET', `/contribuables?search=${'Sarr' + s}&statut=inactif&page=1&limit=5`);
+  await step('page 2 vide', 'GET', `/contribuables?search=${'Sarr' + s}&page=2&limit=1`);
+  await step('contribuable supprimé', 'DELETE', `/contribuables/${k.id}`);
+  await step('contribuable supprimé introuvable', 'PUT', `/contribuables/${k.id}`, { adresse: 'x' });
   const p = await step('pêcheur créé', 'POST', '/quai-peche/pecheurs', { nom: 'Diatta' + s, prenom: ' Awa ', telephone: '', nin: '12' + s, year });
   await step('pêcheur modifié', 'PUT', `/quai-peche/pecheurs/${p.id}`, { adresse: ' Abéné ', statut: 'inactif' });
   await step('pêcheur modifié vide', 'PUT', `/quai-peche/pecheurs/${p.id}`, { telephone: '' });
@@ -56,7 +72,7 @@ async function scenario(api, s, log) {
   const f = await step('formation créée', 'POST', '/formations', { nom: 'Couture' + s, domaine: 'Artisanat', duree: '3 mois', responsable: 'Mme Sané',
     budget: 150000, dateDebut: `${year}-02-01`, dateFin: `${year}-04-30`, year });
   await step('formation modifiée', 'PUT', `/formations/${f.id}`, { statut: 'EN_COURS', budget: 175000, responsable: ' M. Diedhiou ' });
-  const j = await step('jeune créé', 'POST', '/jeunes', { nom: 'Badji' + s, prenom: 'Fatou', cni: '99' + s, telephone: '77' + s, sexe: 'F', dateNaiss: '2004-05-06', year });
+  const j = await step('jeune créé', 'POST', '/jeunes', { nom: 'Badji' + s, prenom: 'Fatou', cni: '99' + s, telephone: tel(s, 3), sexe: 'F', dateNaiss: '2004-05-06', year });
   await step('inscription', 'POST', `/jeunes/${j.id}/formations/${f.id}`);
   for (const present of [true, true, true, false]) await step('pointage', 'POST', `/jeunes/${j.id}/formations/${f.id}/presences`, { present });
   await step('attestation avant clôture', 'GET', `/jeunes/${j.id}/formations/${f.id}/attestation`);
@@ -69,7 +85,7 @@ async function scenario(api, s, log) {
   await step('formation supprimée', 'DELETE', `/formations/${f.id}`);
   await step('jeune supprimé', 'DELETE', `/jeunes/${j.id}`);
 }
-const norm = (t, s) => t.replaceAll(s, 'S').replaceAll(s.toUpperCase(), 'S').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
+const norm = (t, s) => t.replace(new RegExp(tel(s, '(\\d)'), 'g'), 'TEL$1').replaceAll(s, 'S').replaceAll(s.toUpperCase(), 'S').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
   .replace(/\d{4}-\d{2}-\d{2}T[0-9:.]+Z/g, 'DATE').replace(/"(timestamp|requestId)":"[^"]*"/g, '"$1":"…"')
   .replace(/\b([A-Z]{1,4})-\d{4}-[A-Z0-9]+/g, '$1-N').replace(/(EXP|ATT)-[A-Z0-9-]+/g, '$1-N').replace(/-boat-\d+/g, '-boat-N');
 const [lr, ln] = [[], []];

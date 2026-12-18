@@ -27,12 +27,29 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 | DTO de requête | Corps reçu, avec ses contraintes Bean Validation (`@NotBlank`, `@Size`…) | `ContribuableCreation` |
 | `*Service` | Règles métier : tarifs officiels, caisse ouverte, séparation des tâches, audit | `TransactionService` |
 | `*Repository` | Interface : ce que le service demande à la base (méthodes et objets lus) | `TransactionRepository` |
-| `Jdbc*Repository` | Implémentation : tout le SQL du module, et rien d'autre | `JdbcTransactionRepository` |
+| `Jdbc*Repository` | Implémentation : tout le SQL du module, et rien d'autre (`Jpa*Repository` pour les contribuables) | `JdbcTransactionRepository` |
 | `*Vues` | Forme des réponses JSON : DTO typés (`record`) et leur construction | `TransactionVues` |
 
-- Le SQL est écrit à la main (Spring JDBC, paramètres nommés), sans JPA : le schéma appartient
-  à Prisma (`database/prisma`), qui le crée et le migre. Aucune requête ne se trouve dans un
-  contrôleur ni dans un service.
+- Le schéma appartient à Prisma (`database/prisma`), qui le crée et le migre. Le SQL est écrit à la
+  main (Spring JDBC, paramètres nommés) dans tous les modules sauf `contribuables`, qui passe par
+  JPA / Hibernate. Aucune requête ne se trouve dans un contrôleur ni dans un service.
+- **JPA dans le module contribuables** :
+  - `ContribuableEntite` est l'entité de la table "Contribuable". Elle ne sort pas du dépôt : le service
+    reçoit toujours le record `Contribuable`.
+  - `ContribuablesJpa` est une interface Spring Data : `findByNin` est déduit de son nom, la recherche passe
+    par une `Specification`, et la forme comparable du téléphone par une requête native, car JPQL ne sait
+    pas écrire cette expression PostgreSQL.
+  - `JpaContribuableRepository` implémente la même interface `ContribuableRepository` que
+    `JdbcContribuableRepository`, gardé pour comparer les deux approches.
+  - La propriété `kafountine.persistance.contribuables` choisit l'implémentation : `jpa` par défaut, `jdbc`
+    pour revenir à Spring JDBC sans changer de code (variable `KAFOUNTINE_PERSISTANCE_CONTRIBUABLES=jdbc`).
+  - Hibernate ne touche pas au schéma (`ddl-auto: none`).
+  - Un seul `JpaTransactionManager` sert JPA et JDBC : une même transaction peut mêler les deux, avec un
+    seul COMMIT.
+  - Les écritures JPA sont envoyées tout de suite (`saveAndFlush`, `flush`) : un doublon refusé par la base
+    lève alors son erreur dans le service, qui la traduit en 409, et non au COMMIT, où elle donnerait un 500.
+  - Les deux versions ont été comparées réponse par réponse avec `scripts/comparer-reponses-api.mjs` et
+    `scripts/comparer-ecritures-api.mjs`.
 - Une règle d'unicité est vérifiée deux fois : par le service, qui donne un message clair (409), puis par
   la base, qui tranche quand deux enregistrements simultanés passent tous deux ce contrôle. Exemple : le
   téléphone d'un contribuable, unique sous sa forme comparable (index sur expression

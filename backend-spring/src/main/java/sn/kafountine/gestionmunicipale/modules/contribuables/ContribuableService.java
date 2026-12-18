@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -83,7 +83,7 @@ public class ContribuableService {
     valeurs.put("isActive", !Boolean.FALSE.equals(input.isActive()));
     try {
       contribuables.inserer(valeurs, Instant.now());
-    } catch (DuplicateKeyException doublon) {
+    } catch (DataIntegrityViolationException doublon) {
       throw conflit(doublon);
     }
     return findById(id);
@@ -91,9 +91,10 @@ public class ContribuableService {
 
   /**
    * Doublon refusé par la base : deux enregistrements simultanés ont passé ensemble le contrôle ci-dessus. La
-   * contrainte en cause se lit dans le message de PostgreSQL ; elle donne le même 409 que ce contrôle.
+   * contrainte en cause se lit dans le message de PostgreSQL ; elle donne le même 409 que ce contrôle. Spring JDBC
+   * lève une DuplicateKeyException, JPA une DataIntegrityViolationException (sa classe mère) : les deux sont pris.
    */
-  static AppException conflit(DuplicateKeyException doublon) {
+  static AppException conflit(DataIntegrityViolationException doublon) {
     String message = String.valueOf(doublon.getMostSpecificCause().getMessage());
     if (message.contains(INDEX_TELEPHONE)) return AppException.conflict(TELEPHONE_PRIS);
     if (message.contains(INDEX_NIN)) return AppException.conflict(NIN_PRIS);
@@ -138,7 +139,7 @@ public class ContribuableService {
     if (input.dateNaiss() != null && !input.dateNaiss().isEmpty()) changes.put("dateNaiss", Common.dateNaissance(input.dateNaiss()));
     try {
       contribuables.modifier(id, changes, Instant.now());
-    } catch (DuplicateKeyException doublon) {
+    } catch (DataIntegrityViolationException doublon) {
       throw conflit(doublon);
     }
     return findById(id);

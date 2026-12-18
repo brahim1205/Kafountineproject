@@ -119,12 +119,23 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
 
 ## Contrôle d'accès
 
-Le contrôle d'accès est écrit dans le projet (sans Spring Security), dans `shared/security` et `shared/web` :
+Le contrôle d'accès passe par Spring Security (`shared/security/SecuriteConfig`), sans état ni session HTTP :
+une chaîne de filtres qui s'exécute après les filtres de l'application (`spring.security.filter.order: 7`, donc
+après la lecture du corps, le contrôle d'origine CSRF et la limite globale) et avant le contrôleur.
 
-- **Fermé par défaut** : `AccessInterceptor` exige une session valide sur toute route de l'application,
-  sauf celles marquées `@Public` (connexion, rafraîchissement, mot de passe oublié, vérification d'un
-  reçu, santé, documentation, métriques). `@Roles` restreint ensuite aux rôles listés ; l'administrateur
-  (`ADMIN`) reste en consultation seule.
+- **Authentification** : `AuthentificationJeton` lit le jeton d'accès (en-tête `Bearer` ou cookie), le vérifie,
+  refuse une session révoquée et place l'utilisateur dans le `SecurityContext` (`JetonAuthentifie`, autorité
+  `ROLE_<rôle>`) et dans la requête (`RequestContext.user`, lu par les contrôleurs). Il ne refuse rien lui-même :
+  il note la raison (« Token requis », « Session expirée », « Token invalide »…).
+- **Fermé par défaut** : `AccesParRoute` (un `AuthorizationManager`) retrouve la méthode du contrôleur qui servira
+  la requête et lit ses annotations. Une route de l'application exige une session valide, sauf celles marquées
+  `@Public` (connexion, rafraîchissement, mot de passe oublié, vérification d'un reçu, santé, documentation,
+  métriques). `@Roles` restreint ensuite aux rôles listés ; l'administrateur (`ADMIN`) reste en consultation seule.
+  Les règles restent à côté du code de chaque route, au lieu d'une liste d'URL à tenir à jour dans la configuration.
+- **Refus** : `ReponsesRefus` répond 401 (non authentifié) ou 403 (droits insuffisants) au format d'erreur de l'API.
+- Désactivé dans Spring Security car déjà assuré ailleurs : le jeton CSRF (voir `CsrfOrigine`), les en-têtes de
+  sécurité (filtre `securityHeaders`), le formulaire de connexion et la session HTTP. `@RateLimit` reste appliqué
+  par `LimitesInterceptor`, juste avant le contrôleur.
 - **Jetons** : `JwtHs256` signe et vérifie avec Nimbus JOSE (bibliothèque de Spring Security) : HS256
   seulement, clés d'au moins 32 octets, `exp` et type vérifiés ; une session révoquée est refusée
   (`SessionsRevoquees`).

@@ -61,13 +61,16 @@ Chaque module de `backend-spring/src/main/java/.../modules/` suit le même déco
   lecture d'une ligne (`Db`), formats de dates et de nombres attendus par le front (`Formats`), validation des entrées.
 - Validation des entrées, en cours de migration vers Bean Validation, module par module :
   - **Bean Validation** (modules `contribuables`, `utilisateurs`, `audit`, `diagnostic`, `incidents`, `etatcivil`, `caisse`, `rapports`,
-    `transactions`, `urbanisme`, `quaipeche`) : le contrôleur reçoit `@Body @Valid UnDto dto`. Le DTO est un
+    `transactions`, `urbanisme`, `quaipeche`, `budget`, `marche`, `formations`) : le contrôleur reçoit `@Body @Valid UnDto dto`. Le DTO est un
     `record` qui porte ses contraintes : standard (`@NotBlank`, `@Size`, `@Pattern`) ou propres au projet
-    (`@NumeroTelephone`, `@PieceIdentite`, `@Montant`, `@Identifiant`, `@Annee`, `@ModePaiement`, `@ValeurParmi`,
-    dans `shared/validation`). Une liste d'objets se valide ligne par ligne avec `List<@Valid Ligne>`.
+    (`@NumeroTelephone`, `@PieceIdentite`, `@Montant`, `@Identifiant`, `@Annee`, `@ModePaiement`, `@ValeurParmi`, `@DateLisible`,
+    dans `shared/validation`). Une règle qui porte sur deux champs est une contrainte de classe, posée sur le record
+    (`@AuMoinsUn` : « numeroPlace » ou « numero » pour une place de marché). Une liste d'objets se valide ligne par ligne avec `List<@Valid Ligne>`.
     Quand un même DTO sert à créer et à modifier, les groupes `Groupes.Creation` et `Groupes.Modification` séparent
     les règles : `@Body @Validated({Default.class, Groupes.Creation.class})` (exemple : `QuaiPecheEntrees`). `LiaisonCorps` convertit le
     JSON en DTO : clés inconnues et mauvais types refusés. Les erreurs sont rendues par `ErrorHandling`.
+    Un DTO ne distingue pas une clé absente d'une clé à `null` ; quand `null` veut dire « effacer » (description d'une
+    ligne budgétaire, occupant d'une place), le contrôleur le lit dans le corps brut avec `CorpsBrut.nul`.
     Les tests passent par la vraie chaîne Spring MVC grâce à `ChaineMvc` (exemple : `UtilisateursValidationTest`).
   - **Ancienne validation** (autres modules, et paramètres d'URL) : `Input`, avec un fichier par type de champ
     (`Str`, `Num`, `Bool`).

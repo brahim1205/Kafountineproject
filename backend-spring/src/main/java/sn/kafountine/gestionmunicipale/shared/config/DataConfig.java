@@ -5,11 +5,12 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -59,9 +60,15 @@ public class DataConfig {
     return new NamedParameterJdbcTemplate(dataSource);
   }
 
+  /**
+   * Un seul gestionnaire pour JPA (module contribuables) et Spring JDBC (les autres modules) : le
+   * JpaTransactionManager ouvre la transaction Hibernate et lie sa connexion JDBC au fil d'exécution, que
+   * JdbcTemplate réutilise. Une même méthode @Transactional peut donc mêler les deux, avec un seul COMMIT.
+   * (Avec un DataSourceTransactionManager, les écritures JPA n'auraient pas de transaction.)
+   */
   @Bean
-  public PlatformTransactionManager transactionManager(DataSource dataSource) {
-    return new DataSourceTransactionManager(dataSource);
+  public PlatformTransactionManager transactionManager(EntityManagerFactory entityManagerFactory) {
+    return new JpaTransactionManager(entityManagerFactory);
   }
 
   /**

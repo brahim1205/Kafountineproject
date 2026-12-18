@@ -3,7 +3,7 @@
 // PostgreSQL qui refuse, pas l'application.
 const { randomUUID } = require('crypto');
 const { PrismaClient } = require('@prisma/client');
-const { describeIntegration } = require('./helpers/session');
+const { describeIntegration, login } = require('./helpers/session');
 
 const prisma = new PrismaClient();
 
@@ -32,5 +32,18 @@ describeIntegration('Unicité du téléphone en base', () => {
 
   test('un autre numéro est accepté', async () => {
     await expect(inserer('70 999 88 12')).resolves.toBe(1);
+  });
+
+  test('cinq créations simultanées du même numéro : une fiche, quatre 409, aucun 500', async () => {
+    // Les contrôles du service passent tous en même temps ; l'index tranche, et le service traduit son refus en 409
+    // (avec JPA, l'INSERT est envoyé tout de suite par saveAndFlush, pas au COMMIT).
+    const agent = await login('agent@kafountine.gouv.sn');
+    const numero = `70${String(Date.now()).slice(-7)}`;
+    const reponses = await Promise.all([0, 1, 2, 3, 4].map((i) => agent.post('/contribuables').send({
+      nom: 'Course', prenom: `N${i}`, dateNaiss: '1990-01-01', lieuNaiss: 'Kafountine', adresse: 'Escale', telephone: i % 2 ? `+221 ${numero}` : numero,
+    })));
+    reponses.filter((r) => r.status === 201).forEach((r) => ids.push(r.body.data.id));
+    expect(reponses.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    reponses.filter((r) => r.status === 409).forEach((r) => expect(r.body.message).toBe('Ce numéro de téléphone est déjà utilisé par un autre contribuable'));
   });
 });

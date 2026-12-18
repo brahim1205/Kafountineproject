@@ -15,6 +15,17 @@ spring:
     banner-mode: off
   jackson:
     default-property-inclusion: always
+  # JPA / Hibernate, pour le seul module contribuables. Le schéma appartient à Prisma : Hibernate ne le crée ni ne
+  # le modifie (ddl-auto: none). Noms de tables et de colonnes pris tels quels et entre guillemets ("dateNaiss").
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      hibernate:
+        globally_quoted_identifiers: true
   mvc:
     throw-exception-if-no-handler-found: true
   web:

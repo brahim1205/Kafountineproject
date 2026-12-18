@@ -7,17 +7,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 import sn.kafountine.gestionmunicipale.shared.text.Telephone;
 
-/** Implémentation JDBC de {@link ContribuableRepository}. */
+/**
+ * Dépôt des contribuables en Spring JDBC (SQL écrit à la main), gardé pour comparer avec la version JPA et pour
+ * y revenir sans changer de code : propriété kafountine.persistance.contribuables=jdbc.
+ */
 @Repository
+@ConditionalOnProperty(name = "kafountine.persistance.contribuables", havingValue = "jdbc")
 public class JdbcContribuableRepository implements ContribuableRepository {
   private final Db db;
 
   public JdbcContribuableRepository(Db db) {
     this.db = db;
+    LoggerFactory.getLogger(ContribuableRepository.class).info("Contribuables : persistance Spring JDBC");
   }
 
   @Override

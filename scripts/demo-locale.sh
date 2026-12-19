@@ -53,11 +53,15 @@ for p in $port_pg $port_redis $port_api $port_web; do
   if occupe "$p"; then echo "Le port $p est déjà utilisé : arrêtez le programme qui l'occupe, puis relancez." >&2; exit 1; fi
 done
 mkdir -p "$dossier"
-JWT_SECRET=$(openssl rand -hex 32)
-JWT_REFRESH_SECRET=$(openssl rand -hex 32)
-export JWT_SECRET JWT_REFRESH_SECRET NODE_ENV=development PORT=$port_api \
-  DATABASE_URL="postgresql://postgres@127.0.0.1:$port_pg/kafountine_demo?schema=public" REDIS_URL="redis://127.0.0.1:$port_redis" \
-  CORS_ORIGIN="http://localhost:$port_web,http://127.0.0.1:$port_web" SEED_DEFAULT_PASSWORD="${DEMO_PASSWORD:-Demo-Kafountine-2026}"
+# Clés tirées au hasard à chaque lancement ; la base locale n'a pas de mot de passe et n'écoute que sur cet ordinateur.
+cle_acces=$(openssl rand -hex 32)
+cle_session=$(openssl rand -hex 32)
+base_demo="postgresql://postgres@127.0.0.1:$port_pg/kafountine_demo?schema=public"
+export JWT_SECRET=${cle_acces}
+export JWT_REFRESH_SECRET=${cle_session}
+export DATABASE_URL=${base_demo}
+export NODE_ENV=development PORT=$port_api REDIS_URL="redis://127.0.0.1:$port_redis"
+export CORS_ORIGIN="http://localhost:$port_web,http://127.0.0.1:$port_web" SEED_DEFAULT_PASSWORD="${DEMO_PASSWORD:-Demo-Kafountine-2026}"
 
 echo '1/4 Base de données de démonstration…'
 [[ -d "$dossier/pg" ]] || "$pgbin/initdb" -D "$dossier/pg" -U postgres --auth=trust -E UTF8 >/dev/null

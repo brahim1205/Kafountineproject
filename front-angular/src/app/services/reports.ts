@@ -70,6 +70,8 @@ export type ReportsOverview = {
     budgetTotal: number;
   };
   totalContribuables: number;
+  /** Recettes ÷ (recettes + impayés), en %, calculé par le serveur. */
+  tauxRecouvrement: number;
   evolutionSemaine: NonNullable<GlobalStats['evolutionSemaine']>;
   evolutionMensuelle: NonNullable<GlobalStats['evolutionMensuelle']>;
   transactionsRecentes: NonNullable<GlobalStats['transactionsRecentes']>;
@@ -151,6 +153,7 @@ export class ReportsApi {
       budgetTotal: 0,
     },
     totalContribuables: dashboardStats?.totalContribuables || 0,
+    tauxRecouvrement: dashboardStats?.tauxRecouvrement || 0,
     evolutionSemaine: dashboardStats?.evolutionSemaine || [],
     evolutionMensuelle: dashboardStats?.evolutionMensuelle || [],
     transactionsRecentes: dashboardStats?.transactionsRecentes || [],

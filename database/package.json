@@ -8,6 +8,7 @@
   "scripts": {
     "prisma:generate": "prisma generate",
     "prisma:seed": "tsx prisma/seed.ts",
+    "demo": "tsx prisma/demo.ts",
     "test:api": "jest --runInBand"
   },
   "jest": {

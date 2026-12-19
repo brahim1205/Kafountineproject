@@ -69,6 +69,7 @@ mobile/.env.*
 !scripts/sql/*.sql
 !backend-spring/src/main/resources/db/migration/*.sql
 pg_data/
+.demo/
 database/prisma/*.backup
 
 # Backups and generated storage

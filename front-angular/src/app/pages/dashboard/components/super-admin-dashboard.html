@@ -55,7 +55,7 @@
       <div class="flex items-center justify-between gap-3 mb-4">
         <div>
           <h3 class="text-lg font-semibold text-gray-900">À superviser</h3>
-          <p class="text-sm text-gray-600 mt-1">{{ stats()?.stats?.validations?.total || 0 }}
+          <p class="text-sm text-gray-600 mt-1">{{ totalEnAttente() }}
             dossiers et demandes en attente</p>
         </div>
         <span class="inline-flex items-center px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-semibold">Année
@@ -80,11 +80,11 @@
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="lg:col-span-2 bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">Evolution des recettes</h3>
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Évolution des recettes</h3>
         <div class="flex items-end justify-between h-48 gap-2">
           @for (jour of evolutionSemaine(); track index; let index = $index) {
-            <div class="flex-1 flex flex-col items-center gap-2">
-              <div class="w-full bg-purple-500 rounded-t-md transition-all duration-300 hover:bg-purple-600" [style.height]="`${(jour.montant / maxMontant()) * 100}%`" [style.min-height]="jour.montant > 0 ? '8px' : '0'" [title]="`${jour.montant.toLocaleString('fr-FR')} FCFA`"></div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-2">
+              <div class="w-full bg-purple-500 rounded-t-md transition-all duration-300 hover:bg-purple-600" [style.height]="`${(jour.montant / maxMontant()) * 85}%`" [style.min-height]="jour.montant > 0 ? '8px' : '0'" [title]="`${jour.montant.toLocaleString('fr-FR')} FCFA`"></div>
               <span class="text-xs text-gray-500">{{ jour.jour }}</span>
             </div>
           }
@@ -147,7 +147,13 @@
                   FCFA</td>
                 <td class="py-3 px-4 text-sm text-gray-500 text-center">{{ tx.heure }}</td>
                 <td class="py-3 px-4 text-center">
-                  <span [class]="`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${tx.statut === 'completed' || tx.statut === 'valide' ? 'bg-green-100 text-green-800' : tx.statut === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`">{{ tx.statut === 'completed' || tx.statut === 'valide' ? 'Valide' : tx.statut === 'pending' ? 'En attente' : 'Annule' }}</span>
+                  @if (tx.statut.startsWith('annul')) {
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Annulé</span>
+                  } @else if (tx.statut === 'en_attente') {
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">En attente</span>
+                  } @else {
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Payé</span>
+                  }
                 </td>
               </tr>
             }

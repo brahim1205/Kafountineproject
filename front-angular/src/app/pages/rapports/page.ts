@@ -35,10 +35,6 @@ function buildModuleStats(overview: ReportsOverview | null): ModuleStat[] {
   const etatCivil = Number(overview?.etatCivilStats?.recettes || 0);
   const urbanisme = Number(overview?.urbanismeStats?.recettes || 0);
   const formations = Number(overview?.formationsStats?.budgetTotal || 0);
-  const tauxRecouvrement =
-    (overview?.txStats?.annee?.transactions || 0) > 0
-      ? Math.round(((overview?.txStats?.annee?.transactions || 0) / (overview?.totalContribuables || 1)) * 100)
-      : 0;
 
   const modules: ModuleStat[] = [
     {
@@ -49,7 +45,7 @@ function buildModuleStats(overview: ReportsOverview | null): ModuleStat[] {
       stats: {
         transactions: overview?.txStats?.annee?.transactions || 0,
         moyenne: taxes > 0 ? Math.round(taxes / (overview?.txStats?.annee?.transactions || 1)) : 0,
-        indicateur: `Taux de recouvrement : ${Math.min(100, tauxRecouvrement)} %`,
+        indicateur: `Taux de recouvrement : ${overview?.tauxRecouvrement ?? 0} %`,
       },
     },
     {
@@ -143,9 +139,8 @@ export class Rapports {
   protected readonly moduleStats = computed(() => buildModuleStats(this.overview()));
 
   protected readonly tauxRecouvrement = computed(() => {
-    return (this.overview()?.totalContribuables || 0) > 0
-    ? Math.min(100, Math.round(((this.overview()?.txStats?.annee?.transactions || 0) / (this.overview()?.totalContribuables || 1)) * 100))
-    : 0;
+    // Même taux que le tableau de bord, calculé par le serveur : recettes ÷ (recettes + impayés).
+    return this.overview()?.tauxRecouvrement ?? 0;
     });
 
   protected readonly evolutionMensuelle = computed(() => this.overview()?.evolutionMensuelle || []);

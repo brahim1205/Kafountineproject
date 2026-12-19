@@ -12,6 +12,7 @@ import { SuperAdminDashboard } from './super-admin-dashboard';
 const ticket = (numero: string, statut: string) => ({ id: numero, numero, montant: 500, statut, categorie: 'marche', service: 'Etals - Petit etalage', createdAt: '2026-12-01T09:00:00.000Z' });
 const attente = (enAttente: number) => ({ enAttente });
 const stats = {
+  evolutionSemaine: [18, 19].map((j) => ({ jour: `${new Date().getFullYear()}-12-${j}`, montant: j * 1000, transactions: 1 })),
   transactionsRecentes: [ticket('TX-1', 'PAYE'), ticket('TX-2', 'ANNULE'), ticket('TX-3', 'EN_ATTENTE')],
   // validations.total compte tous les dossiers d'urbanisme de l'année : il ne doit pas s'afficher.
   stats: { etatCivil: attente(8), urbanisme: attente(4), budget: attente(3), quaiPeche: attente(6), motos: { enRetard: 0 }, marche: {}, validations: { total: 999 } },
@@ -22,7 +23,7 @@ async function monter(composant: Type<unknown>) {
     providers: [
       provideRouter([]),
       { provide: AuthService, useValue: { userName: signal('Awa Sarr'), role: signal('super_admin') } },
-      { provide: YearService, useValue: { selectedYear: signal(2026) } },
+      { provide: YearService, useValue: { selectedYear: signal(new Date().getFullYear()) } },
       { provide: StatistiquesApi, useValue: { getGlobalStats: vi.fn(() => Promise.resolve(stats)) } },
     ],
   });
@@ -50,5 +51,11 @@ describe('tableaux de bord de l’administration', () => {
     expect(ligne('TX-3')).toContain('En attente');
     expect(element.textContent?.replace(/\s+/g, ' ')).toContain(`${total} dossiers et demandes en attente`);
     expect(element.textContent).not.toContain('999');
+  });
+
+  it('administrateur : la semaine met en avant le dernier jour, avec des montants lisibles', async () => {
+    const element = await monter(AdminDashboard);
+    expect(element.querySelector('.text-emerald-700.font-bold')?.textContent).toContain('-12-19');
+    expect(element.textContent).toContain('19 K');
   });
 });

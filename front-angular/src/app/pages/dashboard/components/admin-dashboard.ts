@@ -181,7 +181,7 @@ export class AdminDashboard {
   protected readonly totalEnAttente = computed(() => this.validations().reduce((somme, v) => somme + v.count, 0));
 
   protected evolutionSemaineSummary() {
-    return (this.evolutionSemaine().reduce((s, e) => s + e.montant, 0) / 1000000).toFixed(1);
+    return this.evolutionSemaine().reduce((s, e) => s + e.montant, 0).toLocaleString('fr-FR');
   }
 
   constructor() {

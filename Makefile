@@ -7,6 +7,7 @@ help:
 	@echo "  make backend-local     -> démarre PostgreSQL/Redis de dev, prépare la base, puis lance le backend"
 	@echo "  make backend-local-no-db -> lance seulement le backend (DB déjà prête)"
 	@echo "  make front-local       -> lance l'interface Angular en local"
+	@echo "  make demo / demo-stop  -> lance / arrête une démonstration complète avec des données fictives"
 	@echo "  make up-dev            -> démarre PostgreSQL et Redis de développement"
 	@echo "  make validate-prod-env -> vérifie que .env.prod ne contient pas de placeholders"
 	@echo "  make security-scan     -> vérifie secrets/fichiers runtime suivis par Git"
@@ -73,6 +74,13 @@ backend-local-no-db:
 front-local:
 	cd front-angular && (test -d node_modules || npm ci) && npm start
 
-.PHONY: hooks
+# Application complète avec des données fictives dans une base à part (jamais en production).
+demo:
+	bash ./scripts/demo-locale.sh start
+
+demo-stop:
+	bash ./scripts/demo-locale.sh stop
+
+.PHONY: hooks demo demo-stop
 hooks:
 	git config core.hooksPath .githooks

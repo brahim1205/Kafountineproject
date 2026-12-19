@@ -133,6 +133,9 @@ export class SuperAdminDashboard {
     { label: 'Quai de pêche', value: this.stats()?.stats?.quaiPeche?.enAttente || 0, icon: 'ri-ship-line', link: null, color: 'bg-sky-50 text-sky-700 border-sky-200' },
     ]);
 
+  /** Somme des lignes affichées dessous : seulement ce qui attend une décision. */
+  protected readonly totalEnAttente = computed(() => this.validations().reduce((somme, v) => somme + v.value, 0));
+
   protected evolutionSemaineSummary() {
     return this.evolutionSemaine().reduce((acc, jour) => acc + jour.montant, 0).toLocaleString('fr-FR');
   }
@@ -156,7 +159,7 @@ export class SuperAdminDashboard {
     contribuableNom?: string;
     }) => ({
     id: tx.numero || tx.id,
-    type: tx.type || tx.categorie || 'Transaction',
+    type: tx.service || tx.type || tx.categorie || 'Transaction',
     contribuable: tx.contribuable ? `${tx.contribuable.prenom || ''} ${tx.contribuable.nom || ''}`.trim() : tx.contribuableNom || '-',
     agent: tx.agent ? `${tx.agent.prenom || ''} ${tx.agent.nom || ''}`.trim() : '-',
     montant: tx.montant || 0,

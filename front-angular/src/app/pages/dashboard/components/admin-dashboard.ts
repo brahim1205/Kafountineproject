@@ -177,6 +177,9 @@ export class AdminDashboard {
     { label: 'Rapports', icon: 'ri-bar-chart-box-line', link: '/rapports', color: 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100' },
     ]);
 
+  /** Somme des lignes affichées dessous : seulement ce qui attend une décision. */
+  protected readonly totalEnAttente = computed(() => this.validations().reduce((somme, v) => somme + v.count, 0));
+
   protected evolutionSemaineSummary() {
     return (this.evolutionSemaine().reduce((s, e) => s + e.montant, 0) / 1000000).toFixed(1);
   }

@@ -62,9 +62,13 @@ export const typeLabel = (dossier: DossierUrbanisme, types: TaxService[]) => lib
 export const formatSurface = (surface?: number) => (surface ? `${surface.toLocaleString('fr-FR')} m²` : '-');
 export const formatDate = dateFr;
 
+/** Tarif au m² : « m2 », « m² », « m2/an », « par m² »… (même règle que le serveur). */
+export const auMetreCarre = (permis?: TaxService) =>
+  !!permis && (permis.calcul === 'surface' || /^(par )?m[2²](\/an)?$/i.test((permis.unite || '').trim()));
+
 /** Montant dû pour un permis : tarif × surface pour les tarifs au m² (1 m² minimum), sinon tarif forfaitaire. */
 export function montantPermis(permis: TaxService, surface?: number) {
-  return permis.unite === 'm²' ? permis.tarif * Math.max(1, surface || 1) : permis.tarif;
+  return auMetreCarre(permis) ? permis.tarif * Math.max(1, surface || 1) : permis.tarif;
 }
 
 export function receiptFor(dossier: DossierUrbanisme, types: TaxService[]): ReceiptData {
@@ -82,7 +86,7 @@ export function receiptFor(dossier: DossierUrbanisme, types: TaxService[]): Rece
     agent: dossier.agent || 'Agent Urbanisme',
     categorie: 'Urbanisme & habitat',
     service,
-    quantite: permis?.unite === 'm²' ? Math.max(1, dossier.surface || 1) : 1,
+    quantite: auMetreCarre(permis) ? Math.max(1, dossier.surface || 1) : 1,
     unite: permis?.unite,
     tarifUnitaire: permis?.tarif,
     statut: statut(dossier.statut).label,

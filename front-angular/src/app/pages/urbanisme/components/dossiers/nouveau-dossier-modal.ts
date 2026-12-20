@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal, comp
 import { DossierUrbanisme } from '../../../../services/urbanisme';
 import { TaxService } from '../../../../services/taxes';
 import { clearFieldValidationError, validateFormElement } from '../../../../shared/utils/form-validation';
-import { NATURES, montantPermis } from './dossiers';
+import { NATURES, auMetreCarre, montantPermis } from './dossiers';
 import { ContribuablesApi } from '../../../../services/contribuables';
 import { UrbanismeApi } from '../../../../services/urbanisme';
 import { Field } from './field';
@@ -41,7 +41,7 @@ export class NouveauDossierModal {
 
   protected readonly permis = computed(() => this.types().find((type) => type.id === this.typeId()));
 
-  protected readonly auMetreCarre = computed(() => this.permis()?.unite === 'm²');
+  protected readonly auMetreCarre = computed(() => auMetreCarre(this.permis()));
 
   protected readonly surfaceSaisie = computed(() => this.auMetreCarre() ? Number.parseInt(this.surface(), 10) || undefined : undefined);
 

@@ -356,6 +356,18 @@ describeIntegration('cohérence métier', () => {
       expect((await regisseur.put(`/urbanisme/${depose.body.data.id}`).send({ statut: 'VALIDE' })).status).toBe(200);
     });
 
+    it('enregistre un dossier d’urbanisme au tarif du catalogue, celui que l’écran affiche', async () => {
+      const services = (await agent.get('/transactions/categories/urbanisme-habitat/services')).body.data;
+      const montant = async (nom, surface) => {
+        const { id } = services.find((service) => service.nom === nom);
+        const depose = await agent.post('/urbanisme').send({ contribuableId, type: id, surface });
+        expect(depose.status).toBe(201);
+        return Number(depose.body.data.montant);
+      };
+      expect(await montant('Permis - Permis construire habitation', 180)).toBe(25000);
+      expect(await montant('Lotissement - Certificat d\'urbanisme', 250)).toBe(250000);
+    });
+
     it('interdit au régisseur de baisser le montant d’un ticket délivré, et recalcule au tarif si la quantité change', async () => {
       const cree = await ticket(agent, 1500);
       expect(cree.status).toBe(201);

@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
+import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -23,16 +25,22 @@ import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 /** Règles métier des dossiers d'urbanisme ; SQL dans {@link UrbanismeRepository}. */
 @Service
 public class UrbanismeService {
-  /** Type du catalogue : id, nom, tarif, unité. */
-  record Type(String id, String nom, double tarif, String unite) {}
+  static final String CATEGORIE = "urbanisme-habitat";
 
+  /** Type de dossier ; {@code auMetreCarre} : le tarif se multiplie par la surface. */
+  record Type(String id, String nom, double tarif, boolean auMetreCarre) {}
+
+  /** « m2 », « m² », « m2/an », « par m² »… */
+  private static final Pattern UNITE_SURFACE = Pattern.compile("(par )?m[2²](/an)?");
+
+  /** Anciens codes, hors du catalogue des tarifs (dossiers déjà enregistrés). */
   private static final Map<String, Type> TYPE_CATALOG = new LinkedHashMap<>();
 
   static {
-    Type permis = new Type("permis-construire", "Permis de construire", 5000, "m²");
-    Type travaux = new Type("autorisation-travaux", "Autorisation de travaux", 2500, "dossier");
-    Type conformite = new Type("certificat-conformite", "Certificat de conformité", 2000, "dossier");
-    Type titre = new Type("titre-foncier", "Titre foncier", 10000, "dossier");
+    Type permis = new Type("permis-construire", "Permis de construire", 25000, false);
+    Type travaux = new Type("autorisation-travaux", "Autorisation de travaux", 2500, false);
+    Type conformite = new Type("certificat-conformite", "Certificat de conformité", 2000, false);
+    Type titre = new Type("titre-foncier", "Titre foncier", 10000, false);
     TYPE_CATALOG.put("permis-construire", permis);
     TYPE_CATALOG.put("permis de construire", permis);
     TYPE_CATALOG.put("autorisation-travaux", travaux);
@@ -49,9 +57,11 @@ public class UrbanismeService {
   private final NumeroSequence numeros;
 
   private final CaisseOuverte caisse;
+  private final TaxCatalog catalog;
 
   public UrbanismeService(UrbanismeRepository dossiers, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros,
-      CaisseOuverte caisse) {
+      CaisseOuverte caisse, TaxCatalog catalog) {
+    this.catalog = catalog;
     this.caisse = caisse;
     this.dossiers = dossiers;
     this.contribuables = contribuables;
@@ -59,10 +69,21 @@ public class UrbanismeService {
     this.numeros = numeros;
   }
 
-  static Type resolveType(String type) {
+  /** Le type vient du catalogue des tarifs, celui que l'écran propose ; à défaut, d'un ancien code. */
+  Type resolveType(String type) {
     String normalized = type.strip().toLowerCase(Locale.ROOT);
+    for (TaxCatalog.Service service : catalog.listServices(CATEGORIE)) {
+      if (normalized.equals(service.id()) || normalized.equalsIgnoreCase(service.nom())) {
+        return new Type(service.id(), service.nom(), service.tarif(), auMetreCarre(service));
+      }
+    }
     Type known = TYPE_CATALOG.get(normalized);
-    return known != null ? known : new Type(normalized.isEmpty() ? "dossier-urbanisme" : normalized, type.strip(), 2500, "dossier");
+    return known != null ? known : new Type(normalized.isEmpty() ? "dossier-urbanisme" : normalized, type.strip(), 2500, false);
+  }
+
+  private static boolean auMetreCarre(TaxCatalog.Service service) {
+    return "surface".equals(service.calcul())
+        || service.unite() != null && UNITE_SURFACE.matcher(service.unite().strip().toLowerCase(Locale.ROOT)).matches();
   }
 
   static String normalizeStatus(String status) {
@@ -86,8 +107,8 @@ public class UrbanismeService {
     return UrbanismeVues.dossier(dossier);
   }
 
-  private static double montantOfficiel(Type type, Double surface) {
-    return type.unite().equals("m²") ? type.tarif() * Math.max(1, surface == null || surface == 0 ? 1 : surface) : type.tarif();
+  static double montantOfficiel(Type type, Double surface) {
+    return type.auMetreCarre() ? type.tarif() * Math.max(1, surface == null || surface == 0 ? 1 : surface) : type.tarif();
   }
 
   /** Valider ou rejeter un dossier : régisseur ou super administrateur. */

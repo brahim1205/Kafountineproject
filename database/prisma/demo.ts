@@ -308,14 +308,14 @@ async function main() {
 
   // ─── Urbanisme : mêmes types et montants que l'application ─────────────────
   const DOSSIERS: [string, string, number][] = [
-    ['autorisation-travaux', 'Autorisation de travaux', 2500], ['certificat-conformite', 'Certificat de conformité', 2000], ['titre-foncier', 'Titre foncier', 10000], ['permis-construire', 'Permis de construire', 0],
+    ['autorisation-travaux', 'Autorisation de travaux', 2500], ['certificat-conformite', 'Certificat de conformité', 2000], ['titre-foncier', 'Titre foncier', 10000], ['permis-construire', 'Permis de construire', 25000],
   ];
   const dossiers = Array.from({ length: 96 }, (_, i) => {
     const jour = i < 4 ? Date.parse(aujourdhui) - i * JOUR : ouverture + alea() * (Date.parse(aujourdhui) - ouverture);
     const date = heure(new Date(Date.parse(cle(new Date(jour)))));
     const [type, libelle, prix] = DOSSIERS[i % 12 === 11 ? 3 : i % 3];
     const surface = type === 'permis-construire' ? entre(9, 24) * 10 : null;
-    const montant = surface ? surface * 5000 : prix;
+    const montant = prix;
     const statut = (maintenant.getTime() - date.getTime()) / JOUR < 20 && i % 4 !== 1 ? 'EN_ATTENTE' : chance(0.1) ? 'REJETE' : 'VALIDE';
     const valide = statut === 'VALIDE';
     const agent = choix(agents);

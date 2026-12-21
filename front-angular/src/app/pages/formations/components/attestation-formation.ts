@@ -15,7 +15,7 @@ import { imprimerDocument } from '../../../utils/impression';
           <div class="h-full rounded border-4 border-double border-emerald-800 p-10 text-center">
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-gray-600">République du Sénégal · Région de Ziguinchor · Département de Bignona</p>
             <div class="mt-4 flex items-center justify-center gap-3">
-              <img src="/logo.jpeg" alt="Logo de la commune de Kafountine" class="h-14 w-14 rounded-full object-contain" />
+              <img src="/logo.webp" alt="Logo de la commune de Kafountine" width="305" height="396" class="h-24 w-auto" />
               <p class="text-lg font-semibold text-gray-900">Commune de Kafountine</p>
             </div>
             <h1 class="mt-8 text-4xl font-bold tracking-wide text-emerald-900">Attestation de formation</h1>

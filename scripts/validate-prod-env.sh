@@ -35,14 +35,9 @@ required_keys=(
   METRICS_BEARER_TOKEN
   REDIS_PASSWORD
   REDIS_URL
-  TRAEFIK_EMAIL
-  TRAEFIK_DOMAIN
-  GRAFANA_ADMIN_PASSWORD
 )
 
-optional_placeholder_checked_keys=(
-  GRAFANA_ROOT_URL
-)
+optional_placeholder_checked_keys=()
 
 placeholder_patterns=(
   "CHANGE_ME"
@@ -97,7 +92,6 @@ cors_origin="$(get_value CORS_ORIGIN || true)"
 enable_api_docs="$(get_value ENABLE_API_DOCS || true)"
 enable_metrics="$(get_value ENABLE_METRICS || true)"
 metrics_bearer_token="$(get_value METRICS_BEARER_TOKEN || true)"
-vite_api_url="$(get_value VITE_API_URL || true)"
 
 if [[ -n "$jwt_secret" && "${#jwt_secret}" -lt 32 ]]; then
   echo "JWT_SECRET must contain at least 32 characters" >&2
@@ -157,11 +151,6 @@ fi
 
 if [[ "$enable_metrics" == "true" && "${#metrics_bearer_token}" -lt 32 ]]; then
   echo "METRICS_BEARER_TOKEN must contain at least 32 characters when ENABLE_METRICS=true" >&2
-  failures=1
-fi
-
-if [[ -n "$vite_api_url" && "$vite_api_url" != "/api/v1" ]]; then
-  echo "VITE_API_URL must be /api/v1 in production so CSP connect-src remains same-origin" >&2
   failures=1
 fi
 

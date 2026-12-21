@@ -5,7 +5,7 @@ Une case vide reste à faire ou à confirmer par l'exploitant.
 
 ## Obligatoire avant déploiement
 
-- [ ] Rotater tous les secrets déjà exposés localement ou dans un ancien dépôt (`POSTGRES_PASSWORD`, `JWT_*`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `DATABASE_URL`) — à confirmer par l'exploitant
+- [ ] Rotater tous les secrets déjà exposés localement ou dans un ancien dépôt (`POSTGRES_PASSWORD`, `JWT_*`, `REDIS_PASSWORD`, `DATABASE_URL`) — à confirmer par l'exploitant
 - [x] Remplacer tous les placeholders de [`.env.prod`](./.env.prod) (le backend refuse de démarrer en production avec une configuration invalide ; il tourne)
 - [x] Vérifier les secrets GitHub Actions: `SSH_HOST`, `SSH_USERNAME`, `SSH_KEY` (déploiements, sauvegardes et alertes réussis). Les images sont publiées sur GHCR avec `GITHUB_TOKEN` : `DOCKER_USERNAME`/`DOCKER_PASSWORD` ne servent plus
 - [x] Vérifier le domaine, DNS et les certificats HTTPS du serveur (orbyteconsulting.tech en HTTPS, HSTS actif)

@@ -112,18 +112,14 @@
   <div class="flex h-16 items-center justify-between border-b border-gray-200 px-4">
     @if (expanded) {
       <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm border border-gray-100 overflow-hidden">
-          <img src="/logo-embleme.png" alt="Logo" class="w-full h-full object-contain p-0.5" />
-        </div>
+        <img src="/logo-petit.png" alt="Logo" class="h-10 w-10 shrink-0 rounded-full" />
         <div>
           <p class="text-sm font-bold text-gray-900">Kafountine</p>
           <p class="text-xs text-gray-600">Gestion Municipale</p>
         </div>
       </div>
     } @else {
-      <div class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm border border-gray-100 overflow-hidden">
-        <img src="/logo-embleme.png" alt="Logo" class="w-full h-full object-contain p-0.5" />
-      </div>
+      <img src="/logo-petit.png" alt="Logo" class="mx-auto h-10 w-10 shrink-0 rounded-full" />
     }
     @if (mobile) {
       <button type="button" (click)="mobileSidebarOpen.set(false)" class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100" aria-label="Fermer le menu">

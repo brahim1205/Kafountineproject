@@ -1,0 +1,71 @@
+name: Pare-feu serveur
+
+# Pare-feu ufw du serveur de production : seuls SSH, HTTP et HTTPS restent ouverts en entrée.
+# « diagnostic » ne modifie rien. « appliquer » arme un minuteur de secours (ufw désactivé dans
+# 10 minutes), active ufw, puis vérifie une NOUVELLE connexion SSH et le site : si tout répond, le
+# minuteur est annulé ; sinon ufw est retiré (ou se retire seul si SSH ne passe plus).
+# Ne touche ni à l'application ni à la base. Voir scripts/pare-feu.sh.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Action sur le serveur
+        type: choice
+        options: [diagnostic, appliquer, retirer]
+        default: diagnostic
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-pare-feu
+  cancel-in-progress: false
+
+jobs:
+  pare-feu:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 15
+    env:
+      HEALTH_URL: ${{ secrets.HEALTH_URL || 'https://orbyteconsulting.tech/ready' }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/production-ssh
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - name: Copier le script
+        # Copié puis exécuté depuis un fichier : lu sur l'entrée standard, apt-get ou sudo pourraient en avaler la suite.
+        run: ssh kafontine-production "umask 077 && cat > /tmp/kafontine-pare-feu.sh" < scripts/pare-feu.sh
+      - name: Diagnostic avant
+        run: ssh kafontine-production "bash /tmp/kafontine-pare-feu.sh diagnostic"
+      - name: Action demandée
+        if: inputs.mode != 'diagnostic'
+        run: ssh kafontine-production "bash /tmp/kafontine-pare-feu.sh $MODE"
+      - name: Vérifier une nouvelle connexion SSH et le site
+        id: verifier
+        if: inputs.mode == 'appliquer'
+        run: |
+          set -euo pipefail
+          sleep 5
+          ok=0
+          for essai in 1 2 3; do
+            if ssh -o ControlMaster=no -o ControlPath=none kafontine-production true \
+              && curl -fsS --max-time 20 "$HEALTH_URL" > /dev/null; then ok=1; break; fi
+            sleep 10
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::SSH ou site injoignable après activation : retrait du pare-feu."
+            exit 1
+          fi
+      - name: Confirmer (annuler le minuteur de secours)
+        if: inputs.mode == 'appliquer' && steps.verifier.outcome == 'success'
+        run: ssh kafontine-production "bash /tmp/kafontine-pare-feu.sh confirmer"
+      - name: Retirer le pare-feu après un échec
+        if: failure() && inputs.mode == 'appliquer'
+        run: |
+          ssh kafontine-production "bash /tmp/kafontine-pare-feu.sh retirer" \
+            || echo "::warning::Retrait impossible par SSH : le minuteur de secours désactivera ufw dans 10 minutes."

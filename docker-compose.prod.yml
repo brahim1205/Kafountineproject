@@ -84,7 +84,7 @@ services:
     environment:
       NGINX_BACKEND_URL: http://backend:3000
     ports:
-      - "${FRONT_PORT}:8080"
+      - "127.0.0.1:${FRONT_PORT}:8080"
     depends_on:
       - backend
 

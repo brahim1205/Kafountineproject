@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed, effect, untracked } from '@angular/core';
 import { GlobalStats, TopAgent, EvolutionJour, TransactionRecente } from '../../../services/statistiques';
 import { YearService } from '../../../core/year/year.service';
+import { jourCourt } from '../../../shared/utils/format';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { StatistiquesApi } from '../../../services/statistiques';
@@ -33,6 +34,7 @@ type DashboardTopAgent = TopAgent & {
 export class SuperAdminDashboard {
   protected readonly Math = Math;
   protected readonly periodes = periodes;
+  protected readonly jourCourt = jourCourt;
   protected readonly periodesCourtes = ['Aujourd\'hui', 'Semaine', 'Mois'] as const;
   protected readonly yearService = inject(YearService);
   protected readonly auth = inject(AuthService);

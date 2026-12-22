@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
 import { YearService } from '../../../core/year/year.service';
 import { StatistiquesApi } from '../../../services/statistiques';
+import { jourCourt } from '../../../shared/utils/format';
 import { AdminDashboard } from './admin-dashboard';
 import { SuperAdminDashboard } from './super-admin-dashboard';
 
@@ -55,7 +56,7 @@ describe('tableaux de bord de l’administration', () => {
 
   it('administrateur : la semaine met en avant le dernier jour, avec des montants lisibles', async () => {
     const element = await monter(AdminDashboard);
-    expect(element.querySelector('.text-emerald-700.font-bold')?.textContent).toContain('-12-19');
+    expect(element.querySelector('.text-emerald-700.font-bold')?.textContent).toContain(jourCourt(`${new Date().getFullYear()}-12-19`));
     expect(element.textContent).toContain('19 K');
   });
 });

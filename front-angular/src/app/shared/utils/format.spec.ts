@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aujourdhuiIso, dateFr, nombreFr } from './format';
+import { aujourdhuiIso, dateFr, jourCourt, nombreFr } from './format';
 
 describe('formats communs', () => {
   afterEach(() => vi.useRealTimers());
@@ -7,6 +7,12 @@ describe('formats communs', () => {
   it('sépare les milliers à la française', () => {
     expect(nombreFr(1500).replace(/\s/g, ' ')).toBe('1 500');
     expect(nombreFr(0)).toBe('0');
+  });
+
+  it('affiche un jour de graphique court, sans changer de jour', () => {
+    expect(jourCourt('2026-12-16')).toBe('mer. 16');
+    expect(jourCourt('2026-12-20T23:30:00Z')).toBe('dim. 20');
+    expect(jourCourt('inconnu')).toBe('inconnu');
   });
 
   it('affiche une date courte jour/mois/année', () => {

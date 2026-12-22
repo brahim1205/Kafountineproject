@@ -118,7 +118,7 @@
               <div class="w-full relative" [style.height]="'140px'">
                 <div [class]="`absolute bottom-0 w-full rounded-t-lg transition-all duration-500 ${isToday ? 'bg-gradient-to-t from-emerald-600 to-emerald-400' : 'bg-gradient-to-t from-gray-200 to-gray-100'}`" [style.height]="`${height}%`"></div>
               </div>
-              <span [class]="`text-xs font-medium ${isToday ? 'text-emerald-700 font-bold' : 'text-gray-500'}`">{{ item.jour }}</span>
+              <span [class]="`text-center text-xs leading-tight font-medium ${isToday ? 'text-emerald-700 font-bold' : 'text-gray-500'}`">{{ jourCourt(item.jour) }}</span>
             </div>
           }
         </div>

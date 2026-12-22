@@ -22,7 +22,7 @@ import sn.kafountine.gestionmunicipale.shared.config.JacksonConfig;
 @Service
 public class DashboardService {
   private static final Logger LOG = LoggerFactory.getLogger(DashboardService.class);
-  private static final String[] MONTHS = {"Jan", "Fev", "Mar", "Avr", "Mai", "Jun", "Jul", "Aou", "Sep", "Oct", "Nov", "Dec"};
+  private static final String[] MONTHS = {"Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."};
 
   private final DashboardRepository tableau;
   private final CategoryLabels labels;

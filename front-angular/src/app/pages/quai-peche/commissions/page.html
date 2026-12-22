@@ -101,7 +101,7 @@
                     <td class="px-6 py-4 text-sm text-gray-700">{{ item.temperatura ? `${item.temperatura}°C` : '-' }}</td>
                     <td class="px-6 py-4 text-sm text-gray-700">{{ formatToLocaleDateString(item) }}</td>
                     <td class="px-6 py-4">
-                      <span [class]="`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${item.statut === 'VALIDEE' ? 'bg-green-50 text-green-700' : item.statut === 'ENREGISTREE' ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`">{{ item.statut }}</span>
+                      <span [class]="`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${item.statut === 'VALIDEE' ? 'bg-green-50 text-green-700' : item.statut === 'ENREGISTREE' ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`">{{ item.statut === 'VALIDEE' ? 'Validée' : item.statut === 'ENREGISTREE' ? 'Enregistrée' : item.statut }}</span>
                     </td>
                     <td class="px-6 py-4 text-right">
                       <div class="flex items-center justify-end gap-2">

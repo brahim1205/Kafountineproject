@@ -15,7 +15,7 @@
         <h1 class="text-2xl font-bold text-gray-900">Bonjour,
           {{ userName().split(' ')[0] }}
           👋</h1>
-        <p class="text-gray-600 mt-1">Voici un apercu de la gestion municipal -
+        <p class="text-gray-600 mt-1">Voici un aperçu de la gestion municipale -
           <span class="font-semibold text-purple-600">Super Admin</span>
         </p>
       </div>
@@ -168,7 +168,7 @@
     </div>
     <div>
       <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">Repartition des recettes par module</h3>
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Répartition des recettes par module</h3>
         <div class="space-y-4">
           @for (module of modulesRecettes(); track index; let index = $index) {
             <div class="flex items-center gap-4">
@@ -194,7 +194,7 @@
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">Utilisateurs du systeme</h3>
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Utilisateurs du système</h3>
         <div class="grid grid-cols-2 gap-4">
           @for (stat of statsUtilisateurs(); track index; let index = $index) {
             <div class="text-center p-4 bg-gray-50 rounded-lg">
@@ -206,19 +206,19 @@
         </div>
       </div>
       <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">Acces rapides</h3>
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Accès rapides</h3>
         <div class="grid grid-cols-2 gap-3">
           <a routerLink="/utilisateurs" class="flex items-center gap-3 p-3 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors">
             <i class="ri-team-line text-xl"></i>
-            <span class="text-sm font-medium">Gerer utilisateurs</span>
+            <span class="text-sm font-medium">Gérer les utilisateurs</span>
           </a>
           <a routerLink="/audit" class="flex items-center gap-3 p-3 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors">
             <i class="ri-file-list-3-line text-xl"></i>
-            <span class="text-sm font-medium">Journal audit</span>
+            <span class="text-sm font-medium">Journal d’audit</span>
           </a>
           <a routerLink="/parametres" class="flex items-center gap-3 p-3 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors">
             <i class="ri-settings-3-line text-xl"></i>
-            <span class="text-sm font-medium">Parametres</span>
+            <span class="text-sm font-medium">Paramètres</span>
           </a>
           <a routerLink="/rapports" class="flex items-center gap-3 p-3 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors">
             <i class="ri-bar-chart-box-line text-xl"></i>

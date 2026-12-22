@@ -9,9 +9,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
+import sn.kafountine.gestionmunicipale.modules.notifications.AlerteRoles;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,9 +60,14 @@ public class UrbanismeService {
 
   private final CaisseOuverte caisse;
   private final TaxCatalog catalog;
+  private final AlerteRoles alertes;
+
+  /** Rôles prévenus sur-le-champ d'un dossier déposé : ceux qui peuvent le trancher. */
+  static final Set<String> ROLES_PREVENUS = Set.of("ADMIN", "SUPER_ADMIN", "REGISSEUR");
 
   public UrbanismeService(UrbanismeRepository dossiers, ContribuableLookup contribuables, AuditTrail auditTrail, NumeroSequence numeros,
-      CaisseOuverte caisse, TaxCatalog catalog) {
+      CaisseOuverte caisse, TaxCatalog catalog, AlerteRoles alertes) {
+    this.alertes = alertes;
     this.catalog = catalog;
     this.caisse = caisse;
     this.dossiers = dossiers;
@@ -116,6 +123,11 @@ public class UrbanismeService {
     return actor != null && ("SUPER_ADMIN".equalsIgnoreCase(actor.role()) || "REGISSEUR".equalsIgnoreCase(actor.role()));
   }
 
+  /** L'administrateur, en consultation seule ailleurs, tranche un dossier en attente : il n'en change que le statut. */
+  private static boolean estAdministrateur(Actor actor) {
+    return actor != null && "ADMIN".equalsIgnoreCase(actor.role());
+  }
+
   private static boolean recette(String statut) {
     return "VALIDE".equals(statut);
   }
@@ -146,7 +158,7 @@ public class UrbanismeService {
     String defaultStatus = role.equals("ADMIN") || role.equals("SUPER_ADMIN") ? "VALIDE" : "EN_ATTENTE";
     String numero = numeros.next(NumeroSequence.Series.URBANISME, year);
     String statut = input.statut() != null && !input.statut().isEmpty() ? normalizeStatus(input.statut()) : defaultStatus;
-    // L'agent dépose le dossier ; le valider ou le rejeter revient au régisseur.
+    // L'agent dépose le dossier ; le valider ou le rejeter revient au régisseur (ou à l'administrateur, en modification).
     if (!peutTrancher(actor) && !"EN_ATTENTE".equals(statut)) {
       throw AppException.forbidden("Un dossier déposé reste en attente : sa validation revient au régisseur.");
     }
@@ -156,6 +168,11 @@ public class UrbanismeService {
         statut, input.modePaiement() == null ? "ESPECE" : input.modePaiement(),
         recette(statut) ? Instant.now() : null, recette(statut) ? actor.userId() : null)).avec(DossierUrbanisme.Demandeur.de(contribuable), null, null);
     auditTrail.record(actor, "Création dossier urbanisme", "Urbanisme", "Dossier " + dossier.numero() + " créé (" + urbanismeType.nom() + ")");
+    if ("EN_ATTENTE".equals(statut)) {
+      alertes.alerter(ROLES_PREVENUS, "alerte", "Dossier d'urbanisme à valider",
+          "Dossier " + dossier.numero() + " (" + urbanismeType.nom() + ") déposé : il attend une validation.", montant,
+          contribuable.nomComplet(), null);
+    }
     return UrbanismeVues.dossier(dossier);
   }
 
@@ -175,10 +192,16 @@ public class UrbanismeService {
     double montant = input.montant() != null ? input.montant() : existing.montant();
     if (input.montant() != null && input.montant() < 0) throw AppException.validation("Le montant du dossier d'urbanisme est invalide.");
     String statut = input.statut() != null && !input.statut().isEmpty() ? normalizeStatus(input.statut()) : existing.statut();
-    if (!peutTrancher(actor) && !String.valueOf(statut).equals(existing.statut())) {
-      throw AppException.forbidden("La validation ou le rejet d'un dossier revient au régisseur.");
+    if (estAdministrateur(actor)) {
+      boolean autreChamp = input.type() != null || input.surface() != null || input.montant() != null || input.modePaiement() != null
+          || input.descriptionProvided() || input.localisationProvided() || input.natureProvided();
+      if (autreChamp || !"EN_ATTENTE".equals(existing.statut()) || "EN_ATTENTE".equals(statut)) {
+        throw AppException.forbidden("L'administrateur peut seulement valider ou rejeter un dossier en attente.");
+      }
+    } else if (!peutTrancher(actor) && !String.valueOf(statut).equals(existing.statut())) {
+      throw AppException.forbidden("La validation ou le rejet d'un dossier revient au régisseur ou à l'administrateur.");
     }
-    if (!peutTrancher(actor) && !"EN_ATTENTE".equals(existing.statut())) {
+    if (!peutTrancher(actor) && !estAdministrateur(actor) && !"EN_ATTENTE".equals(existing.statut())) {
       throw AppException.forbidden("Ce dossier a déjà été tranché : seul le régisseur peut le modifier.");
     }
     if (!(actor != null && actor.estSuperAdmin()) && (input.montant() != null || input.type() != null || input.surface() != null)) {

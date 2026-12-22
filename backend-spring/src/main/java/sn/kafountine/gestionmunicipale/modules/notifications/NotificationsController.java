@@ -1,13 +1,16 @@
 package sn.kafountine.gestionmunicipale.modules.notifications;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import sn.kafountine.gestionmunicipale.shared.http.Api;
 import sn.kafountine.gestionmunicipale.shared.security.Authenticated;
 import sn.kafountine.gestionmunicipale.shared.security.Roles;
@@ -19,9 +22,21 @@ import sn.kafountine.gestionmunicipale.shared.web.RequestContext;
 @RestController
 public class NotificationsController {
   private final NotificationService service;
+  private final NotificationFlux flux;
 
-  public NotificationsController(NotificationService service) {
+  public NotificationsController(NotificationService service, NotificationFlux flux) {
     this.service = service;
+    this.flux = flux;
+  }
+
+  /** Flux en temps réel : un évènement « notification » dès qu'une notification arrive pour le compte connecté. */
+  @GetMapping(value = "/api/v1/notifications/flux", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  @Authenticated
+  public SseEmitter flux(HttpServletResponse response) {
+    // Ni mise en tampon par nginx, ni mise en cache : chaque évènement part aussitôt.
+    response.setHeader("X-Accel-Buffering", "no");
+    response.setHeader("Cache-Control", "no-cache");
+    return flux.abonner(RequestContext.user().userId());
   }
 
   /** Notifications de l'année (par défaut l'année en cours), 50 au plus par défaut. */

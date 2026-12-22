@@ -6,5 +6,5 @@ motos -> caisse
 quaipeche -> transactions
 recouvrement -> motos
 transactions -> caisse, contribuables
-urbanisme -> caisse, transactions
+urbanisme -> caisse, notifications, transactions
 utilisateurs -> auth

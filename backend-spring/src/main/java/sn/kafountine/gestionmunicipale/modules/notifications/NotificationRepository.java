@@ -22,6 +22,10 @@ public interface NotificationRepository {
 
   void marquerToutesLues(int year, String userId);
 
+  /** Une notification pour chaque compte actif de ces rôles ; renvoie les comptes notifiés. */
+  List<String> insererPourRoles(java.util.Set<String> roles, String type, String titre, String message, Double montant, String contribuable,
+      String agent, int year, Instant now);
+
   /** Années présentes dans les données, de la plus récente à la plus ancienne. */
   List<Integer> annees();
 }

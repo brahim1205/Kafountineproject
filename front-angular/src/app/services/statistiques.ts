@@ -49,6 +49,8 @@ export interface GlobalStats {
   totalUsers?: number;
   totalAdmins?: number;
   totalAgents?: number;
+  /** Nombre de comptes par rôle serveur (ADMIN, AGENT, REGISSEUR…). */
+  utilisateursParRole?: Record<string, number>;
   alertes?: Array<{
     message: string;
     type?: string;

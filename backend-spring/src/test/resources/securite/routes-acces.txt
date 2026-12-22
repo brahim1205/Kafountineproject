@@ -49,6 +49,7 @@ GET /api/v1/motos/paiements -> ADMIN,AGENT,QUAI_PECHE,REGISSEUR,SERVICE_FINANCES
 GET /api/v1/motos/statistiques -> ADMIN,AGENT,QUAI_PECHE,REGISSEUR,SERVICE_FINANCES,SUPER_ADMIN
 GET /api/v1/motos/{id}/historique -> ADMIN,AGENT,QUAI_PECHE,REGISSEUR,SERVICE_FINANCES,SUPER_ADMIN
 GET /api/v1/notifications -> CONNECTE
+GET /api/v1/notifications/flux -> CONNECTE
 GET /api/v1/public/recus/{numero} -> PUBLIQUE
 GET /api/v1/quai-peche/statistiques -> ADMIN,QUAI_PECHE,REGISSEUR,SERVICE_FINANCES,SUPER_ADMIN
 GET /api/v1/quai-peche/{collection:pecheurs|embarcations|commissions|camions|expeditions} -> ADMIN,QUAI_PECHE,REGISSEUR,SERVICE_FINANCES,SUPER_ADMIN

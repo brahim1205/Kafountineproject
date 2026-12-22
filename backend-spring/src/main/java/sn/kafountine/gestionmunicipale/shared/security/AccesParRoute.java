@@ -3,6 +3,7 @@ package sn.kafountine.gestionmunicipale.shared.security;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -22,7 +23,8 @@ import org.springframework.web.util.ServletRequestPathUtils;
  * <ul>
  *   <li>fermé par défaut : une route de l'application n'est ouverte sans connexion que si elle porte {@link Public} ;</li>
  *   <li>{@link Roles} restreint aux rôles listés (403 sinon) ;</li>
- *   <li>l'administrateur (ADMIN) est en consultation seule : aucune écriture, sauf les quelques-unes listées.</li>
+ *   <li>l'administrateur (ADMIN) est en consultation seule : aucune écriture, sauf les quelques-unes listées
+ *   (dont trancher un dossier d'urbanisme, que le service limite au seul changement de statut).</li>
  * </ul>
  * Refusée sans authentification, la requête reçoit un 401 ; refusée authentifiée, un 403 (voir {@link ReponsesRefus}).
  * La décision est prise dans la chaîne de filtres, avant le contrôleur : un appel anonyme n'atteint ni la lecture ni
@@ -43,6 +45,9 @@ public final class AccesParRoute implements AuthorizationManager<RequestAuthoriz
       Pattern.compile("^/notifications/(read-all|[^/]+/read)$"),
       Pattern.compile("^/exports/(report|receipt)\\.pdf$"),
       Pattern.compile("^/audit/export$"));
+  /** Écritures permises à l'administrateur par méthode : valider ou rejeter un dossier d'urbanisme (PUT seulement, pas DELETE). */
+  private static final Map<String, List<Pattern>> ALLOWED_WRITES_BY_METHOD = Map.of(
+      "PUT", List.of(Pattern.compile("^/urbanisme/[^/]+$")));
   private static final String PACKAGE_APPLICATION = "sn.kafountine.gestionmunicipale";
   private static final AuthorizationDecision OUI = new AuthorizationDecision(true);
   private static final AuthorizationDecision NON = new AuthorizationDecision(false);
@@ -104,6 +109,8 @@ public final class AccesParRoute implements AuthorizationManager<RequestAuthoriz
     String path = request.getRequestURI().replaceFirst("^/api/v\\d+", "");
     if (path.isEmpty()) path = "/";
     String apiPath = path;
-    return ALLOWED_WRITES.stream().noneMatch(pattern -> pattern.matcher(apiPath).matches());
+    List<Pattern> parMethode = ALLOWED_WRITES_BY_METHOD.getOrDefault(request.getMethod().toUpperCase(Locale.ROOT), List.of());
+    return ALLOWED_WRITES.stream().noneMatch(pattern -> pattern.matcher(apiPath).matches())
+        && parMethode.stream().noneMatch(pattern -> pattern.matcher(apiPath).matches());
   }
 }

@@ -33,6 +33,7 @@ type DashboardTopAgent = TopAgent & {
 export class SuperAdminDashboard {
   protected readonly Math = Math;
   protected readonly periodes = periodes;
+  protected readonly periodesCourtes = ['Aujourd\'hui', 'Semaine', 'Mois'] as const;
   protected readonly yearService = inject(YearService);
   protected readonly auth = inject(AuthService);
   protected readonly statistiquesApi = inject(StatistiquesApi);

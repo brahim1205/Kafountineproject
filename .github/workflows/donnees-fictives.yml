@@ -1,0 +1,61 @@
+name: Données fictives
+
+# Données FICTIVES de démonstration pour le tableau de bord du régisseur, en production.
+# « apercu » ne modifie rien : comptages, puis essai complet annulé (ROLLBACK).
+# « inserer » sauvegarde la base, retire puis recrée les données fictives aux dates du jour
+# (à relancer le jour d'une démonstration). « retirer » sauvegarde la base, puis les supprime toutes,
+# à faire avant la remise au client. Tout ce qui est fictif porte un identifiant « fictif-… ».
+# Voir scripts/donnees-fictives.sh. Les journaux ne montrent que des comptages.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Action sur la base de production
+        type: choice
+        options: [apercu, inserer, retirer]
+        default: apercu
+      confirmer:
+        description: Je confirme l'écriture dans la base de production (obligatoire pour inserer et retirer)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-donnees-fictives
+  cancel-in-progress: false
+
+jobs:
+  donnees-fictives:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 15
+    env:
+      MODE: ${{ inputs.mode }}
+    steps:
+      - name: Vérifier la confirmation
+        if: inputs.mode != 'apercu' && !inputs.confirmer
+        run: |
+          echo "::error::« $MODE » écrit dans la base de production : relancez en cochant la confirmation."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/production-ssh
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - name: Copier les scripts
+        run: |
+          set -euo pipefail
+          ssh kafontine-production "umask 077 && rm -rf /tmp/kafontine-fictif && mkdir -p /tmp/kafontine-fictif/sql"
+          ssh kafontine-production "cat > /tmp/kafontine-fictif/donnees-fictives.sh" < scripts/donnees-fictives.sh
+          for f in inserer retirer; do
+            ssh kafontine-production "cat > /tmp/kafontine-fictif/sql/donnees-fictives-$f.sql" < "scripts/sql/donnees-fictives-$f.sql"
+          done
+      - name: Action demandée
+        run: ssh kafontine-production "bash /tmp/kafontine-fictif/donnees-fictives.sh $MODE"
+      - name: Nettoyer
+        if: always()
+        run: ssh kafontine-production "rm -rf /tmp/kafontine-fictif" || true

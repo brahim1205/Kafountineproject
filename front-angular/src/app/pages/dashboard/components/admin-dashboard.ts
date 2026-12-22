@@ -25,6 +25,7 @@ interface FormattedTransaction {
 })
 export class AdminDashboard {
   protected readonly periodes = periodes;
+  protected readonly periodesCourtes = ['Aujourd\'hui', 'Semaine', 'Mois'] as const;
   protected readonly Math = Math;
   protected readonly window = window;
   protected readonly yearService = inject(YearService);

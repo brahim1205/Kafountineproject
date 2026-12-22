@@ -20,7 +20,7 @@
   </div>
 } @else {
   <div class="space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-gray-900">Bonjour, Mr le Maire 👋</h1>
         <p class="text-sm text-gray-600 mt-1">Vue d'ensemble de la Commune de Kafountine - Année
@@ -34,10 +34,10 @@
             - Consultation seule</span>
         </div>
       }
-      <div class="w-full sm:w-auto overflow-x-auto">
-        <div class="inline-flex min-w-max items-center gap-1 bg-gray-100 rounded-full p-1">
+      <div class="w-full lg:w-auto lg:shrink-0">
+        <div class="flex w-full items-center gap-1 bg-gray-100 rounded-full p-1 sm:inline-flex sm:w-auto">
           @for (p of periodes; track i; let i = $index) {
-            <button (click)="periodeActive.set(i)" [class]="`px-4 py-2 rounded-full text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${periodeActive() === i ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`">{{ p }}</button>
+            <button (click)="periodeActive.set(i)" [class]="`flex-auto px-3 sm:px-4 py-2 rounded-full text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${periodeActive() === i ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`"><span class="sm:hidden">{{ periodesCourtes[i] }}</span><span class="hidden sm:inline">{{ p }}</span></button>
           }
         </div>
       </div>
@@ -113,8 +113,8 @@
           @for (item of evolutionSemaine(); track idx; let idx = $index; let dernier = $last) {
             @let height = (item.montant / maxEvol()) * 100;
             @let isToday = dernier && isCurrentYear();
-            <div class="flex-1 flex flex-col items-center gap-2">
-              <span class="text-xs font-semibold text-gray-700">{{ Math.round(item.montant / 1000).toLocaleString('fr-FR') }} K</span>
+            <div class="flex-1 min-w-0 flex flex-col items-center gap-2">
+              <span class="text-[10px] font-semibold text-gray-700 whitespace-nowrap sm:text-xs">{{ Math.round(item.montant / 1000).toLocaleString('fr-FR') }} K</span>
               <div class="w-full relative" [style.height]="'140px'">
                 <div [class]="`absolute bottom-0 w-full rounded-t-lg transition-all duration-500 ${isToday ? 'bg-gradient-to-t from-emerald-600 to-emerald-400' : 'bg-gradient-to-t from-gray-200 to-gray-100'}`" [style.height]="`${height}%`"></div>
               </div>

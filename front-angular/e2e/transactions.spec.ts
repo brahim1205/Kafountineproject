@@ -15,9 +15,9 @@ test.describe('Transactions', () => {
   test('should filter transactions by category', async ({ page }) => {
     await page.goto('/taxes');
 
-    await page.getByRole('button', { name: /Etat civil/ }).click();
+    await page.getByRole('button', { name: /État civil/ }).click();
     await expect(page).toHaveURL(/taxes\/etat-civil/);
-    await expect(page.getByRole('heading', { name: 'Etat civil', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'État civil', exact: true })).toBeVisible();
   });
 
   test('should search transactions', async ({ page }) => {

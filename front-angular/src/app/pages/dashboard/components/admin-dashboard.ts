@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed, effect, untracked } from '@angular/core';
 import { GlobalStats, TopAgent, EvolutionJour, TransactionRecente } from '../../../services/statistiques';
 import { YearService } from '../../../core/year/year.service';
+import { jourCourt } from '../../../shared/utils/format';
 import { RouterLink } from '@angular/router';
 import { StatistiquesApi } from '../../../services/statistiques';
 
@@ -25,6 +26,7 @@ interface FormattedTransaction {
 })
 export class AdminDashboard {
   protected readonly periodes = periodes;
+  protected readonly jourCourt = jourCourt;
   protected readonly periodesCourtes = ['Aujourd\'hui', 'Semaine', 'Mois'] as const;
   protected readonly Math = Math;
   protected readonly window = window;

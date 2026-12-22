@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Repository;
 import sn.kafountine.gestionmunicipale.shared.persistence.Db;
 
@@ -51,6 +52,19 @@ public class JdbcNotificationRepository implements NotificationRepository {
   public void marquerToutesLues(int year, String userId) {
     db.update("UPDATE \"AppNotification\" SET \"lu\" = true, \"readAt\" = CURRENT_TIMESTAMP, \"updatedAt\" = CURRENT_TIMESTAMP WHERE \"year\" = :year AND \"lu\" = false AND (\"userId\" IS NULL OR \"userId\" = :userId)",
         Db.params("year", year, "userId", userId));
+  }
+
+  @Override
+  public List<String> insererPourRoles(Set<String> roles, String type, String titre, String message, Double montant, String contribuable,
+      String agent, int year, Instant now) {
+    if (roles.isEmpty()) return List.of();
+    return db.list("""
+        INSERT INTO "AppNotification" ("id","userId","type","titre","message","montant","contribuable","agent","lu","readAt","year","createdAt","updatedAt")
+        SELECT gen_random_uuid()::text, u."id", :type, :titre, :message, :montant, :contribuable, :agent, false, NULL, :year, :now, :now
+        FROM "User" u WHERE u."role"::text IN (:roles) AND u."isActive" = true
+        RETURNING "userId"
+        """, Db.params("type", type, "titre", titre, "message", message, "montant", montant, "contribuable", contribuable, "agent", agent,
+            "year", year, "now", Timestamp.from(now), "roles", roles)).stream().map(r -> Db.str(r, "userId")).toList();
   }
 
   @Override

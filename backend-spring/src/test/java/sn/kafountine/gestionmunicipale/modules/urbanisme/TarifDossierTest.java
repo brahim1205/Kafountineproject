@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import sn.kafountine.gestionmunicipale.modules.caisse.CaisseOuverte;
+import sn.kafountine.gestionmunicipale.modules.notifications.AlerteRoles;
 import sn.kafountine.gestionmunicipale.modules.transactions.JdbcTaxCatalog;
 import sn.kafountine.gestionmunicipale.modules.transactions.TaxCatalog;
 import sn.kafountine.gestionmunicipale.shared.audit.AuditTrail;
@@ -28,7 +29,7 @@ class TarifDossierTest {
     List<TaxCatalog.Service> tarifs = new JdbcTaxCatalog(null, new ObjectMapper()).fallbackServices().get("urbanisme-habitat");
     when(catalog.listServices("urbanisme-habitat")).thenReturn(tarifs);
     service = new UrbanismeService(mock(UrbanismeRepository.class), mock(ContribuableLookup.class), mock(AuditTrail.class),
-        mock(NumeroSequence.class), mock(CaisseOuverte.class), catalog);
+        mock(NumeroSequence.class), mock(CaisseOuverte.class), catalog, mock(AlerteRoles.class));
   }
 
   @ParameterizedTest

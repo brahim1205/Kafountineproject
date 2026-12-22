@@ -138,6 +138,7 @@ public class DashboardService {
     long totalUsers = orElse(() -> tableau.nombreUtilisateurs(null), 0L);
     long totalAdmins = orElse(() -> tableau.nombreUtilisateurs("ADMIN"), 0L);
     long totalAgents = orElse(() -> tableau.nombreUtilisateurs("AGENT"), 0L);
+    Map<String, Long> utilisateursParRole = orElse(tableau::utilisateursParRole, Map.of());
     long totalFormations = orElse(() -> tableau.nombreFormations(year), 0L);
     DashboardVues.Motos motos = orElse(() -> motos(year), new DashboardVues.Motos(0, 0));
     DashboardVues.Marche marche = orElse(() -> marche(year), new DashboardVues.Marche(0, 0));
@@ -178,7 +179,7 @@ public class DashboardService {
 
     return new DashboardVues.Statistiques(totalContribuables, totalRecettes, totalFormations, transactionsAujourdhui, transactionsSemaine,
         transactionsMois, recettesAujourdhui, recettesMois, tauxRecouvrement(totalRecettes, impayes), totalTransactions, totalUsers, totalAdmins,
-        totalAgents, alertes, stats, recettesParSource, categories, recentTransactions(year), meilleursAgents(year), evolutionSemaine,
+        totalAgents, utilisateursParRole, alertes, stats, recettesParSource, categories, recentTransactions(year), meilleursAgents(year), evolutionSemaine,
         evolutionMensuelle);
   }
 

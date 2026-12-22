@@ -7,7 +7,9 @@ test.describe('Noms accessibles', () => {
     test(`tous les contrôles de ${route} sont nommés`, async ({ page }) => {
       await loginAsAdmin(page);
       await page.goto(route);
-      await page.waitForLoadState('networkidle');
+      // Pas de « networkidle » : le flux des notifications en temps réel garde une connexion ouverte.
+      await expect(page.locator('main')).toBeVisible();
+      await expect(page.locator('main .animate-spin')).toHaveCount(0, { timeout: 15_000 });
       const unnamed = await page.locator('main button, main select, main input, main textarea').evaluateAll((elements) =>
         elements
           .filter((element) => {

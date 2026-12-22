@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.kafountine.gestionmunicipale.shared.audit.Actor;
@@ -12,13 +13,21 @@ import sn.kafountine.gestionmunicipale.shared.errors.AppException;
 
 /** Notifications et années ; SQL dans {@link NotificationRepository}. */
 @Service
-public class NotificationService {
+public class NotificationService implements AlerteRoles {
   private final NotificationRepository notifications;
   private final AuditTrail auditTrail;
+  private final NotificationFlux flux;
 
-  public NotificationService(NotificationRepository notifications, AuditTrail auditTrail) {
+  public NotificationService(NotificationRepository notifications, AuditTrail auditTrail, NotificationFlux flux) {
     this.notifications = notifications;
     this.auditTrail = auditTrail;
+    this.flux = flux;
+  }
+
+  @Override
+  public void alerter(Set<String> roles, String type, String titre, String message, Double montant, String contribuable, String agent) {
+    List<String> notifies = notifications.insererPourRoles(roles, type, titre, message, montant, contribuable, agent, Year.now().getValue(), Instant.now());
+    flux.signaler(notifies);
   }
 
   /** Trois notifications de départ pour une année qui n'en a aucune. */

@@ -155,6 +155,14 @@ class AccesParRouteTest {
   }
 
   @Test
+  void lAdministrateurTrancheUnDossierDUrbanismeSansPouvoirLeSupprimer() throws Exception {
+    passe(requete("PUT", "/api/v1/urbanisme/d1", "ADMIN"), "connectee");
+    refuse(403, "Compte en consultation seule", requete("DELETE", "/api/v1/urbanisme/d1", "ADMIN"), "connectee");
+    refuse(403, "Compte en consultation seule", requete("POST", "/api/v1/urbanisme", "ADMIN"), "connectee");
+    refuse(403, "Compte en consultation seule", requete("PUT", "/api/v1/etat-civil/d1", "ADMIN"), "connectee");
+  }
+
+  @Test
   void uneRouteInconnueEstLaisseeASpringMvc() throws Exception {
     when(routes.getHandler(any())).thenReturn(null);
     MockHttpServletRequest request = requete("GET", "/api/v1/nexiste-pas", null);

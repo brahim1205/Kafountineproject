@@ -356,6 +356,21 @@ describeIntegration('cohérence métier', () => {
       expect((await regisseur.put(`/urbanisme/${depose.body.data.id}`).send({ statut: 'VALIDE' })).status).toBe(200);
     });
 
+    it('laisse l’administrateur valider ou rejeter un dossier en attente, sans rien d’autre', async () => {
+      const lecteur = await login('admin@kafountine.gouv.sn');
+      const base = { contribuableId, type: 'autorisation-construire' };
+      expect((await lecteur.post('/urbanisme').send(base)).status).toBe(403);
+      const depose = await agent.post('/urbanisme').send(base);
+      expect(depose.status).toBe(201);
+      const id = depose.body.data.id;
+      expect((await lecteur.put(`/urbanisme/${id}`).send({ statut: 'REJETE', montant: 1 })).status).toBe(403);
+      expect((await lecteur.delete(`/urbanisme/${id}`)).status).toBe(403);
+      const rejete = await lecteur.put(`/urbanisme/${id}`).send({ statut: 'REJETE' });
+      expect(rejete.status).toBe(200);
+      expect(rejete.body.data.statut).toBe('REJETE');
+      expect((await lecteur.put(`/urbanisme/${id}`).send({ statut: 'VALIDE' })).status).toBe(403);
+    });
+
     it('enregistre un dossier d’urbanisme au tarif du catalogue, celui que l’écran affiche', async () => {
       const services = (await agent.get('/transactions/categories/urbanisme-habitat/services')).body.data;
       const montant = async (nom, surface) => {

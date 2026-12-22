@@ -45,16 +45,16 @@ describe('ValidationDossiers', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['regisseur', 'super_admin'])('propose de valider et de rejeter au rôle %s', async (role) => {
+  it.each(['regisseur', 'admin', 'super_admin'])('propose de valider et de rejeter au rôle %s', async (role) => {
     const { boutons } = await monter(role);
     expect(boutons()).toEqual(expect.arrayContaining(['Valider', 'Rejeter']));
   });
 
-  it.each(['agent', 'admin'])('laisse le rôle %s en consultation', async (role) => {
+  it.each(['agent', 'service_finances'])('laisse le rôle %s en consultation', async (role) => {
     const { element, boutons } = await monter(role);
     expect(boutons()).not.toContain('Valider');
     expect(boutons()).not.toContain('Rejeter');
-    expect(element.textContent).toContain('elle est faite par le régisseur ou le super administrateur');
+    expect(element.textContent).toContain("elle est faite par le régisseur ou l'administrateur");
   });
 
   it('ne propose rien sur une année passée, même au régisseur', async () => {

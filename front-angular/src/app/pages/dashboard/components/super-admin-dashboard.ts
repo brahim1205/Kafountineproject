@@ -6,6 +6,18 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { StatistiquesApi } from '../../../services/statistiques';
 import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
+import { roleLabels } from '../../../layout/menu';
+import { UiRole } from '../../../core/auth/auth.models';
+
+const ROLES_AFFICHES: { role: UiRole; icon: string; color: string }[] = [
+  { role: 'super_admin', icon: 'ri-shield-star-line', color: 'text-purple-600' },
+  { role: 'admin', icon: 'ri-admin-line', color: 'text-red-600' },
+  { role: 'regisseur', icon: 'ri-safe-2-line', color: 'text-amber-600' },
+  { role: 'agent', icon: 'ri-user-line', color: 'text-blue-600' },
+  { role: 'service_finances', icon: 'ri-bank-line', color: 'text-emerald-600' },
+  { role: 'quai_peche', icon: 'ri-ship-line', color: 'text-sky-600' },
+  { role: 'etat_civil', icon: 'ri-file-user-line', color: 'text-rose-600' },
+];
 
 const periodes = ['Aujourd\'hui', 'Cette semaine', 'Ce mois'] as const;
 
@@ -125,11 +137,16 @@ export class SuperAdminDashboard {
     };
     }) || []);
 
-  protected readonly statsUtilisateurs = computed(() => [
-    { label: 'Total utilisateurs', value: String(this.stats()?.totalUsers || 0), icon: 'ri-team-line', color: 'text-indigo-600' },
-    { label: 'Administrateurs', value: String(this.stats()?.totalAdmins || 0), icon: 'ri-admin-line', color: 'text-red-600' },
-    { label: 'Agents', value: String(this.stats()?.totalAgents || 0), icon: 'ri-user-line', color: 'text-blue-600' },
-    ]);
+  /** Le total, puis un compteur par rôle, dans l'ordre des libellés du menu. */
+  protected readonly statsUtilisateurs = computed(() => {
+    const parRole = this.stats()?.utilisateursParRole ?? {};
+    return [
+      { label: 'Total utilisateurs', value: String(this.stats()?.totalUsers || 0), icon: 'ri-team-line', color: 'text-indigo-600' },
+      ...ROLES_AFFICHES.map(({ role, icon, color }) => ({
+        label: roleLabels[role], value: String(parRole[role.toUpperCase()] || 0), icon, color,
+      })),
+    ];
+  });
 
   protected readonly validations = computed(() => [
     { label: 'Urbanisme', value: this.stats()?.stats?.urbanisme?.enAttente || 0, icon: 'ri-building-line', link: '/urbanisme', color: 'bg-rose-50 text-rose-700 border-rose-200' },

@@ -122,6 +122,15 @@ public class JdbcDashboardRepository implements DashboardRepository {
   }
 
   @Override
+  public Map<String, Long> utilisateursParRole() {
+    Map<String, Long> parRole = new LinkedHashMap<>();
+    for (Map<String, Object> row : db.list("SELECT \"role\"::text AS role, COUNT(*)::bigint AS nombre FROM \"User\" GROUP BY 1 ORDER BY 1", Db.params())) {
+      parRole.put(Db.str(row, "role"), (long) Db.num(row, "nombre"));
+    }
+    return parRole;
+  }
+
+  @Override
   public Identite contribuable(String id) {
     return Identite.depuis(db.one("SELECT \"id\", \"nom\", \"prenom\" FROM \"Contribuable\" WHERE \"id\" = :id", Db.params("id", id)));
   }

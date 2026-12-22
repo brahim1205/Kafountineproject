@@ -41,6 +41,7 @@ export class NotificationPanel {
 
   constructor() {
     effect(() => {
+      this.service.arrivees();
       if (!this.isOpen()) return;
       this.service.list(this.year.selectedYear()).subscribe((data) => this.notifications.set(data));
     });

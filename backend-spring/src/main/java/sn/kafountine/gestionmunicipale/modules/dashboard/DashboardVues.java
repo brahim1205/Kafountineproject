@@ -1,6 +1,7 @@
 package sn.kafountine.gestionmunicipale.modules.dashboard;
 
 import java.util.List;
+import java.util.Map;
 
 /** Réponses de l'API du tableau de bord : DTO typés. */
 public final class DashboardVues {
@@ -39,7 +40,7 @@ public final class DashboardVues {
 
   public record Statistiques(long totalContribuables, double totalRecettes, long totalFormations, long transactionsAujourdhui,
       long transactionsSemaine, long transactionsMois, double recettesAujourdhui, double recettesMois, long tauxRecouvrement,
-      long totalTransactions, long totalUsers, long totalAdmins, long totalAgents, List<Alerte> alertes, Indicateurs stats,
+      long totalTransactions, long totalUsers, long totalAdmins, long totalAgents, Map<String, Long> utilisateursParRole, List<Alerte> alertes, Indicateurs stats,
       List<Source> recettesParSource, List<Categorie> categories, List<TicketRecent> transactionsRecentes, List<MeilleurAgent> topAgents,
       List<Jour> evolutionSemaine, List<Mois> evolutionMensuelle) {}
 

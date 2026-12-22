@@ -71,6 +71,9 @@ public interface DashboardRepository {
   /** Nombre de comptes, d'un seul rôle si `role` est donné. */
   long nombreUtilisateurs(String role);
 
+  /** Nombre de comptes par rôle (rôle → nombre), sans les rôles sans compte. */
+  Map<String, Long> utilisateursParRole();
+
   Identite contribuable(String id);
 
   /** Identité des contribuables (id, nom, prénom, NIN, téléphone), par id. */

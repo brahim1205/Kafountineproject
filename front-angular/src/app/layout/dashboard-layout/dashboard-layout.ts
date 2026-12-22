@@ -122,8 +122,12 @@ export class DashboardLayout {
       this.document.body.style.overflow = this.mobileViewport() && this.mobileSidebarOpen() ? 'hidden' : '';
     });
 
+    // Temps réel : une notification signalée par le serveur recharge la cloche (avec le son).
+    destroyRef.onDestroy(this.notifications.ecouter());
+
     effect(() => {
       this.showNotifications();
+      this.notifications.arrivees();
       this.notifications.list(this.year.selectedYear()).subscribe((data) => this.onNotifications(data.filter((n) => !n.lu).length));
     });
 

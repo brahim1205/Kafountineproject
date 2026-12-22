@@ -13,12 +13,13 @@
 
   <div [class]="'min-w-0 transition-all duration-300 ' + (sidebarOpen() ? 'md:ml-64' : 'md:ml-20')">
     <header class="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b border-gray-200 bg-white px-4 py-3 sm:px-6">
-      <div class="flex min-w-0 flex-1 items-center gap-3">
+      <div class="flex flex-shrink-0 items-center">
         <button type="button" (click)="toggleSidebar()" class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100" aria-label="Menu">
           <i [class]="(mobileViewport() || sidebarOpen() ? 'ri-menu-fold-line' : 'ri-menu-unfold-line') + ' text-xl'"></i>
         </button>
+      </div>
 
-        <div #searchBox [class.invisible]="!canSearch()" class="relative order-3 w-full min-w-0 md:order-none md:max-w-xl">
+      <div #searchBox [class.invisible]="!canSearch()" [class.hidden]="!canSearch() && mobileViewport()" class="relative order-last w-full min-w-0 md:order-none md:w-auto md:max-w-xl md:flex-1">
           <div class="relative">
             <i class="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
             <input
@@ -51,7 +52,6 @@
               </div>
             </div>
           }
-        </div>
       </div>
 
       <div class="ml-auto flex items-center gap-2 sm:gap-3">
@@ -77,7 +77,7 @@
         <div class="relative">
           <button type="button" (click)="showUserMenu.set(!showUserMenu())" class="flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-gray-100 cursor-pointer sm:gap-3 sm:px-3">
             <div [class]="'w-9 h-9 rounded-full flex items-center justify-center font-semibold text-sm ' + avatarClass()">{{ userInitials() }}</div>
-            <div class="hidden text-left sm:block">
+            <div class="hidden text-left lg:block">
               <p class="text-sm font-medium text-gray-900">{{ userName() }}</p>
               <p class="text-xs text-gray-600">{{ roleLabel() }}{{ canWrite() ? '' : ' · consultation' }}</p>
             </div>

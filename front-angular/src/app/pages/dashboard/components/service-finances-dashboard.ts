@@ -6,6 +6,7 @@ import { YearService } from '../../../core/year/year.service';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ApiService } from '../../../core/api/api.service';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 type LigneBudgetaire = {
   id: string;
@@ -42,7 +43,7 @@ type BudgetStats = {
   selector: 'app-service-finances-dashboard',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LigneBudgetModal, DepenseModal],
+  imports: [LibelleTarifPipe, LigneBudgetModal, DepenseModal],
   templateUrl: './service-finances-dashboard.html',
 })
 export class ServiceFinancesDashboard {

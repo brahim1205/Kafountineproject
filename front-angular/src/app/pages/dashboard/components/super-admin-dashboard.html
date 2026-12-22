@@ -140,7 +140,7 @@
             @for (tx of transactionsRecentes().slice(0, 10); track index; let index = $index) {
               <tr class="border-b border-gray-100 hover:bg-gray-50">
                 <td class="py-3 px-4 text-sm font-mono text-gray-600">{{ tx.id }}</td>
-                <td class="py-3 px-4 text-sm text-gray-900">{{ tx.type }}</td>
+                <td class="py-3 px-4 text-sm text-gray-900">{{ tx.type | libelleTarif }}</td>
                 <td class="py-3 px-4 text-sm text-gray-600">{{ tx.contribuable }}</td>
                 <td class="py-3 px-4 text-sm text-gray-600">{{ tx.agent }}</td>
                 <td class="py-3 px-4 text-sm font-semibold text-gray-900 text-right">{{ tx.montant.toLocaleString('fr-FR') }}

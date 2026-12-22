@@ -4,6 +4,7 @@ import { YearService } from '../../../core/year/year.service';
 import { jourCourt } from '../../../shared/utils/format';
 import { RouterLink } from '@angular/router';
 import { StatistiquesApi } from '../../../services/statistiques';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 const periodes = ['Aujourd\'hui', 'Cette semaine', 'Ce mois'] as const;
 
@@ -21,7 +22,7 @@ interface FormattedTransaction {
   selector: 'app-admin-dashboard',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [LibelleTarifPipe, RouterLink],
   templateUrl: './admin-dashboard.html',
 })
 export class AdminDashboard {

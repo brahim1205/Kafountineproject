@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, input, output, computed, effect, un
 import { QRCodeSVG } from './qr-code-svg';
 import { imprimerDocument } from '../../utils/impression';
 import { buildReceiptQrData, formatDateInFrench, normalizeRecuData, numberToWords } from './recu-pdf.utils';
+import { LibelleTarifPipe } from '../../shared/pipes/libelle-tarif.pipe';
 
 @Component({
   selector: 'app-recu-pdf',
   host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [QRCodeSVG],
+  imports: [LibelleTarifPipe, QRCodeSVG],
   templateUrl: './recu-pdf.html',
   styleUrl: './recu-pdf.css',
   encapsulation: ViewEncapsulation.None,

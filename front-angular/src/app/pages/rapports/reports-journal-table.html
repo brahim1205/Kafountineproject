@@ -35,7 +35,7 @@
                 </td>
                 <td class="px-6 py-4">
                   <div class="flex flex-col gap-1.5">
-                    <span class="text-sm font-semibold text-gray-800 leading-tight">{{ item.type }}</span>
+                    <span class="text-sm font-semibold text-gray-800 leading-tight">{{ item.type | libelleTarif }}</span>
                     <span [class]="`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${getModuleBadge(item.module).color}`">
                       <i [class]="getModuleBadge(item.module).icon"></i>{{ item.module }}</span>
                   </div>
@@ -44,7 +44,7 @@
                   <p class="text-sm font-medium text-gray-900">{{ item.person }}</p>
                 </td>
                 <td class="px-6 py-4">
-                  <p class="text-sm text-gray-600 line-clamp-1 max-w-xs" [title]="item.description">{{ item.description }}</p>
+                  <p class="text-sm text-gray-600 line-clamp-1 max-w-xs" [title]="item.description">{{ item.description | libelleTarif }}</p>
                 </td>
                 <td class="px-6 py-4 text-right whitespace-nowrap">
                   <p [class]="`text-sm font-black ${item.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`">{{ item.amount >= 0 ? '+' : '' }}{{ item.amount.toLocaleString('fr-FR') }}<span class="ml-1 text-[10px] font-bold">FCFA</span>

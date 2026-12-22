@@ -8,6 +8,7 @@ import { TaxesApi } from '../../../services/taxes';
 import { MotosApi } from '../../../services/motos';
 import { UrbanismeApi } from '../../../services/urbanisme';
 import { MarcheApi } from '../../../services/marche';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 type AgentCollecte = {
   id: string;
@@ -47,7 +48,7 @@ const toCollecte = (t: TransactionItem): AgentCollecte => {
   selector: 'app-agent-dashboard',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RecuPDF],
+  imports: [LibelleTarifPipe, RouterLink, RecuPDF],
   templateUrl: './agent-dashboard.html',
 })
 export class AgentDashboard {

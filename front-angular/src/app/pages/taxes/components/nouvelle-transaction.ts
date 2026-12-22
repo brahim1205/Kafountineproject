@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TaxesApi } from '../../../services/taxes';
 import { ContribuablesApi } from '../../../services/contribuables';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 type ReceiptTransaction = {
   numero: string;
@@ -34,7 +35,7 @@ type ReceiptTransaction = {
   selector: 'app-nouvelle-transaction',
   host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModePaiement, RecuPDF],
+  imports: [LibelleTarifPipe, ModePaiement, RecuPDF],
   templateUrl: './nouvelle-transaction.html',
 })
 export class NouvelleTransaction {

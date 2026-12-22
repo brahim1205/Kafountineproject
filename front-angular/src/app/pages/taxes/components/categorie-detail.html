@@ -21,8 +21,8 @@
           <i class="ri-file-list-3-line text-3xl text-emerald-600"></i>
         </div>
         <div>
-          <h1 class="text-2xl font-bold text-gray-900">{{ categorie()!.nom }}</h1>
-          <p class="text-sm text-gray-600">{{ categorie()!.description || '' }}</p>
+          <h1 class="text-2xl font-bold text-gray-900">{{ categorie()!.nom | libelleTarif }}</h1>
+          <p class="text-sm text-gray-600">{{ categorie()!.description || '' | libelleTarif }}</p>
         </div>
       </div>
     </div>
@@ -67,11 +67,11 @@
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         @for (service of services(); track service.id) {
           <div class="p-4 border border-gray-200 rounded-lg hover:border-emerald-300 hover:shadow-sm transition-all">
-            <h3 class="font-medium text-gray-900 mb-2">{{ service.nom }}</h3>
+            <h3 class="font-medium text-gray-900 mb-2">{{ service.nom | libelleTarif }}</h3>
             <div class="flex items-baseline gap-2">
               <span class="text-xl font-bold text-emerald-700">{{ service.tarif.toLocaleString() }}</span>
               <span class="text-sm text-gray-600">FCFA /
-                {{ service.unite }}</span>
+                {{ service.unite | libelleTarif }}</span>
             </div>
           </div>
         }
@@ -126,7 +126,7 @@
                     <div class="text-xs text-gray-500">{{ formatToLocaleTimeString(transaction) }}</div>
                   </td>
                   <td class="px-6 py-4">
-                    <span class="text-sm text-gray-900">{{ transaction.service }}</span>
+                    <span class="text-sm text-gray-900">{{ transaction.service | libelleTarif }}</span>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="text-sm text-gray-900">{{ transaction.contribuable?.prenom }}&ngsp;{{ transaction.contribuable?.nom }}</div>
@@ -181,11 +181,11 @@
               </div>
               <div>
                 <p class="text-sm text-gray-600 mb-1">Catégorie</p>
-                <p class="text-base font-medium text-gray-900">{{ selectedTransaction()!.categorie }}</p>
+                <p class="text-base font-medium text-gray-900">{{ selectedTransaction()!.categorie | libelleTarif }}</p>
               </div>
               <div>
                 <p class="text-sm text-gray-600 mb-1">Service</p>
-                <p class="text-base font-medium text-gray-900">{{ selectedTransaction()!.service }}</p>
+                <p class="text-base font-medium text-gray-900">{{ selectedTransaction()!.service | libelleTarif }}</p>
               </div>
               <div>
                 <p class="text-sm text-gray-600 mb-1">Contribuable</p>

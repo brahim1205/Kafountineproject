@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api.service';
+import { LibelleTarifPipe } from '../../shared/pipes/libelle-tarif.pipe';
 
 type Recu = { numero: string; service: string; objet: string; montant: number; date: string; etat: 'VALIDE' | 'ANNULE' | 'EN_ATTENTE' };
 
@@ -20,7 +21,7 @@ const ETATS: Record<Recu['etat'], { titre: string; detail: string; classe: strin
   selector: 'app-verification',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [LibelleTarifPipe, RouterLink],
   templateUrl: './verification.html',
 })
 export class Verification {

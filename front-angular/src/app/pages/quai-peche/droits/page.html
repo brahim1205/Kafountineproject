@@ -15,8 +15,8 @@
         @for (d of droits(); track d.nom; let i = $index) {
           <label [class]="'cursor-pointer rounded-lg border p-3 text-sm transition-colors ' + (choix() === i ? 'border-emerald-600 bg-emerald-50' : 'border-gray-200 hover:bg-gray-50')">
             <input type="radio" name="droit" class="sr-only" [checked]="choix() === i" (change)="choix.set(i)" />
-            <span class="block font-medium text-gray-900">{{ d.libelle }}</span>
-            <span class="block text-gray-600">{{ montant(d.tarif) }} / {{ d.unite }}</span>
+            <span class="block font-medium text-gray-900">{{ d.libelle | libelleTarif }}</span>
+            <span class="block text-gray-600">{{ montant(d.tarif) }} / {{ d.unite | libelleTarif }}</span>
             <span class="block text-xs text-gray-400">Arrêté, art. {{ d.article }}</span>
           </label>
         } @empty {

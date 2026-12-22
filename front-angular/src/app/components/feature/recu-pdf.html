@@ -61,7 +61,7 @@
                   </div>
                   <div>
                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1" [style.font-family]="'sans-serif'">Objet du paiement</p>
-                    <p class="text-sm font-semibold text-gray-800 leading-normal" [style.font-family]="'sans-serif'">{{ recuData().type }}</p>
+                    <p class="text-sm font-semibold text-gray-800 leading-normal" [style.font-family]="'sans-serif'">{{ recuData().type | libelleTarif }}</p>
                     @if (recuData().reference) {
                       <p class="text-[10px] text-gray-500 mt-1 font-medium italic" [style.font-family]="'sans-serif'">Réf:
                         {{ recuData().reference }}</p>

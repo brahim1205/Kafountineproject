@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, computed } from '@an
 import { Tarif } from '../../../services/settings';
 import { PRIMARY_BUTTON } from './ui';
 import { SectionHeader } from './section-header';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 const COLUMNS = ['Catégorie', 'Nom du tarif', 'Montant', 'Unité', 'Statut'];
 
@@ -9,7 +10,7 @@ const COLUMNS = ['Catégorie', 'Nom du tarif', 'Montant', 'Unité', 'Statut'];
   selector: 'app-tarifs-tab',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SectionHeader],
+  imports: [LibelleTarifPipe, SectionHeader],
   templateUrl: './tarifs-tab.html',
 })
 export class TarifsTab {

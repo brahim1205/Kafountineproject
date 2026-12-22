@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output, computed } from '@angular/core';
 import { RecetteRow } from '../types';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 const HEADERS = ['N° Ticket', 'Type', 'Contribuable', 'Agent', 'Montant', 'Date & Heure'];
 
@@ -9,7 +10,7 @@ const ACTION_CLASS = 'w-8 h-8 flex items-center justify-center text-gray-600 hov
   selector: 'app-recettes-table',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [],
+  imports: [LibelleTarifPipe, ],
   templateUrl: './recettes-table.html',
 })
 export class RecettesTable {

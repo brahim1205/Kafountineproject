@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, signal, computed } from '@angular/core';
+import { LibelleTarifPipe } from '../../shared/pipes/libelle-tarif.pipe';
 
 interface JournalItem {
   id: string;
@@ -14,7 +15,7 @@ interface JournalItem {
   selector: 'app-reports-journal-table',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [],
+  imports: [LibelleTarifPipe, ],
   templateUrl: './reports-journal-table.html',
 })
 export class ReportsJournalTable {

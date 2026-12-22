@@ -6,6 +6,7 @@ import { NATURES, auMetreCarre, montantPermis } from './dossiers';
 import { ContribuablesApi } from '../../../../services/contribuables';
 import { UrbanismeApi } from '../../../../services/urbanisme';
 import { Field } from './field';
+import { LibelleTarifPipe } from '../../../../shared/pipes/libelle-tarif.pipe';
 
 const INPUT_CLASS =
   'w-full pl-12 pr-4 py-3 bg-gray-50 border-none rounded-2xl text-sm font-bold text-gray-900 focus:ring-2 focus:ring-emerald-500 transition-all';
@@ -14,7 +15,7 @@ const INPUT_CLASS =
   selector: 'app-nouveau-dossier-modal',
   host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Field],
+  imports: [LibelleTarifPipe, Field],
   templateUrl: './nouveau-dossier-modal.html',
 })
 export class NouveauDossierModal {

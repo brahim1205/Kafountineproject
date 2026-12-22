@@ -116,7 +116,7 @@
           <tbody>
             @for (ligne of j.lignes; track ligne.source + ligne.numero) {
               <tr class="border-b border-gray-100">
-                <td class="py-2 px-3">{{ heure(ligne.date) }}</td><td class="py-2 px-3">{{ ligne.source }}</td><td class="py-2 px-3 text-gray-900">{{ ligne.numero }}</td><td class="py-2 px-3">{{ ligne.libelle }}</td><td class="py-2 px-3">{{ libelleMode(ligne.mode) }}</td><td class="py-2 px-3 text-right font-medium">{{ montant(ligne.montant) }}</td>
+                <td class="py-2 px-3">{{ heure(ligne.date) }}</td><td class="py-2 px-3">{{ ligne.source | libelleTarif }}</td><td class="py-2 px-3 text-gray-900">{{ ligne.numero }}</td><td class="py-2 px-3">{{ ligne.libelle | libelleTarif }}</td><td class="py-2 px-3">{{ libelleMode(ligne.mode) }}</td><td class="py-2 px-3 text-right font-medium">{{ montant(ligne.montant) }}</td>
               </tr>
             } @empty {
               <tr><td colspan="6" class="py-4 px-3 text-center text-gray-500">Aucune recette enregistrée ce jour.</td></tr>

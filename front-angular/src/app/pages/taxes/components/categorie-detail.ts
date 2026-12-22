@@ -6,6 +6,7 @@ import { YearService } from '../../../core/year/year.service';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TaxesApi } from '../../../services/taxes';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 const PAGE_SIZE = 50;
 
@@ -13,7 +14,7 @@ const PAGE_SIZE = 50;
   selector: 'app-categorie-detail',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Pagination, RecuPDF],
+  imports: [LibelleTarifPipe, Pagination, RecuPDF],
   templateUrl: './categorie-detail.html',
 })
 export class CategorieDetail {

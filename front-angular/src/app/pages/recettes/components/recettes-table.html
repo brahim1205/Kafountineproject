@@ -18,7 +18,7 @@
             @for (row of rows(); track row.id) {
               <tr class="hover:bg-gray-50 transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ row.ticketNumber }}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ row.type }}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ row.type | libelleTarif }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ row.contributor }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ row.agent }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{{ row.amount.toLocaleString('fr-FR') }}

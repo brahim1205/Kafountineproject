@@ -32,7 +32,7 @@
         <p class="mt-1 text-sm">{{ ETATS[r.etat].detail }}</p>
         <dl class="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div><dt class="opacity-70">Numéro</dt><dd class="font-semibold">{{ r.numero }}</dd></div>
-          <div><dt class="opacity-70">Service</dt><dd class="font-semibold">{{ r.service }}</dd></div>
+          <div><dt class="opacity-70">Service</dt><dd class="font-semibold">{{ r.service | libelleTarif }}</dd></div>
           <div class="col-span-2"><dt class="opacity-70">Objet</dt><dd class="font-semibold">{{ r.objet }}</dd></div>
           <div><dt class="opacity-70">Montant</dt><dd class="font-semibold">{{ montant(r.montant) }}</dd></div>
           <div><dt class="opacity-70">Date</dt><dd class="font-semibold">{{ date(r.date) }}</dd></div>

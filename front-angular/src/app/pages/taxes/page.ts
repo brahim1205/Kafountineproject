@@ -4,12 +4,13 @@ import { YearService } from '../../core/year/year.service';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { TaxesApi } from '../../services/taxes';
+import { LibelleTarifPipe } from '../../shared/pipes/libelle-tarif.pipe';
 
 @Component({
   selector: 'app-taxes-page',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [],
+  imports: [LibelleTarifPipe, ],
   templateUrl: './page.html',
 })
 export class TaxesPage {

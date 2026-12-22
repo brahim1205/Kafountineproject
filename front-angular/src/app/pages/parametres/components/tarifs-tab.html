@@ -21,20 +21,20 @@
         <tbody class="divide-y divide-gray-200">
           @for (tarif of tarifs(); track tarif.id) {
             <tr class="hover:bg-gray-50">
-              <td class="px-4 py-3 text-sm text-gray-900">{{ tarif.categorie }}</td>
-              <td class="px-4 py-3 text-sm text-gray-900">{{ tarif.nom }}</td>
+              <td class="px-4 py-3 text-sm text-gray-900">{{ tarif.categorie | libelleTarif }}</td>
+              <td class="px-4 py-3 text-sm text-gray-900">{{ tarif.nom | libelleTarif }}</td>
               <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ tarif.montant.toLocaleString() }}
                 FCFA</td>
-              <td class="px-4 py-3 text-sm text-gray-600">{{ tarif.unite }}</td>
+              <td class="px-4 py-3 text-sm text-gray-600">{{ tarif.unite | libelleTarif }}</td>
               <td class="px-4 py-3 text-sm">
                 <span [class]="`px-2 py-1 text-xs font-medium rounded-full ${tarif.actif ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`">{{ tarif.actif ? 'Actif' : 'Inactif' }}</span>
               </td>
               @if (!readOnly()) {
                 <td class="px-4 py-3">
-                  <button (click)="edit.emit(tarif)" class="text-emerald-600 hover:text-emerald-700 mr-3" [attr.aria-label]="`Modifier ${tarif.nom}`">
+                  <button (click)="edit.emit(tarif)" class="text-emerald-600 hover:text-emerald-700 mr-3" [attr.aria-label]="`Modifier ${(tarif.nom | libelleTarif)}`">
                     <i class="ri-edit-line"></i>
                   </button>
-                  <button (click)="delete.emit(tarif)" class="text-red-600 hover:text-red-700" [attr.aria-label]="`Supprimer ${tarif.nom}`">
+                  <button (click)="delete.emit(tarif)" class="text-red-600 hover:text-red-700" [attr.aria-label]="`Supprimer ${(tarif.nom | libelleTarif)}`">
                     <i class="ri-delete-bin-line"></i>
                   </button>
                 </td>

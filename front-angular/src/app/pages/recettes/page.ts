@@ -12,6 +12,7 @@ import { RecettesTable } from './components/recettes-table';
 import { TicketDetailModal } from './components/ticket-detail-modal';
 import { INPUT_CLASS, toRecetteRow, ReceiptData, RecetteRow } from './types';
 import { YearService } from '../../core/year/year.service';
+import { libelleTarif } from '../../shared/utils/libelle-tarif';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { TaxesApi } from '../../services/taxes';
@@ -103,14 +104,17 @@ export class Recettes {
     if (!this.canSeeYearStats()) {
     exporterLignes(format, 'Recettes', `recettes_${dateDuJour()}`, [
     ['N° Ticket', 'Type', 'Contribuable', 'Agent', 'Montant', 'Date', 'Heure'],
-    ...this.rows().map((row) => [row.ticketNumber, row.type, row.contributor, row.agent, row.amount, row.date, row.time]),
+    ...this.rows().map((row) => [row.ticketNumber, libelleTarif(row.type), row.contributor, row.agent, row.amount, row.date, row.time]),
     ]);
     return;
     }
     try {
     this.exporting.set(true);
     const csv = await this.taxesApi.transactionsCsv({ year: this.selectedYear(), categorie: this.categorie() || undefined, search: this.search() || undefined });
-    exporter(format, tableauDepuisCsv(csv, `Recettes ${this.selectedYear()}`, `recettes_${this.selectedYear()}_${dateDuJour()}`, this.categorie() ? `Catégorie : ${this.categorie()}` : 'Toutes catégories'));
+    const tableau = tableauDepuisCsv(csv, `Recettes ${this.selectedYear()}`, `recettes_${this.selectedYear()}_${dateDuJour()}`, this.categorie() ? `Catégorie : ${this.categorie()}` : 'Toutes catégories');
+    const colonnesTarif = ['Catégorie', 'Service'].map((nom) => tableau.colonnes.indexOf(nom)).filter((i) => i >= 0);
+    tableau.lignes = tableau.lignes.map((l) => l.map((v, i) => (colonnesTarif.includes(i) && typeof v === 'string' ? libelleTarif(v) : v)));
+    exporter(format, tableau);
     }
     catch (error) {
     this.toast.show(getErrorMessage(error, "Impossible d'exporter les tickets."), 'error');

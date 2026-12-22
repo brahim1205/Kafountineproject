@@ -8,6 +8,7 @@ import { AnnulationModal } from '../../shared/ui/annulation-modal/annulation-mod
 import { libelleMode } from '../../shared/ui/mode-paiement/mode-paiement';
 import { getErrorMessage } from '../../shared/utils/form-validation';
 import { aujourdhuiIso } from '../../shared/utils/format';
+import { LibelleTarifPipe } from '../../shared/pipes/libelle-tarif.pipe';
 
 const SUPERVISEURS = new Set<string>(['admin', 'super_admin', 'regisseur', 'service_finances']);
 
@@ -15,7 +16,7 @@ const SUPERVISEURS = new Set<string>(['admin', 'super_admin', 'regisseur', 'serv
   selector: 'app-caisse',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnnulationModal, RouterLink],
+  imports: [LibelleTarifPipe, AnnulationModal, RouterLink],
   templateUrl: './page.html',
 })
 export class Caisse {

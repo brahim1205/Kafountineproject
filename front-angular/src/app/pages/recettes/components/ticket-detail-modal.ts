@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output, computed } from '@angular/core';
 import { Modal } from '../../../components/feature/modal';
 import { RecetteRow } from '../types';
+import { libelleTarif } from '../../../shared/utils/libelle-tarif';
 
 @Component({
   selector: 'app-ticket-detail-modal',
@@ -19,7 +20,7 @@ export class TicketDetailModal {
 
   protected readonly items = computed(() => [
     ['N° Ticket', this.row().ticketNumber],
-    ['Type', this.row().type],
+    ['Type', libelleTarif(this.row().type)],
     ['Contribuable', this.row().contributor],
     ['Agent', this.row().agent],
     ['Montant', `${this.row().amount.toLocaleString('fr-FR')} FCFA`],

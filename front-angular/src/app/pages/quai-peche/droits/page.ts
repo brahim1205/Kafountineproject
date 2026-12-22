@@ -6,6 +6,7 @@ import { RecuPDF } from '../../../components/feature/recu-pdf';
 import { TaxesApi, TaxService } from '../../../services/taxes';
 import { ModePaiement } from '../../../shared/ui/mode-paiement/mode-paiement';
 import { getErrorMessage } from '../../../shared/utils/form-validation';
+import { LibelleTarifPipe } from '../../../shared/pipes/libelle-tarif.pipe';
 
 /** Droits du quai de l'arrêté du 8 mai 2024 que l'agent du quai enregistre lui-même (le serveur refuse les autres). */
 const DROITS = [
@@ -23,7 +24,7 @@ const INPUT_CLASS = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm 
   selector: 'app-droits-quai',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PayeurField, ModePaiement, RecuPDF, RouterLink],
+  imports: [LibelleTarifPipe, PayeurField, ModePaiement, RecuPDF, RouterLink],
   templateUrl: './page.html',
 })
 export class DroitsQuaiPage {

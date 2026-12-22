@@ -49,7 +49,7 @@ function buildModuleStats(overview: ReportsOverview | null): ModuleStat[] {
       },
     },
     {
-      name: 'Marche',
+      name: 'Marché',
       amount: marche,
       icon: 'ri-store-2-line',
       couleur: 'bg-cyan-500',
@@ -71,13 +71,13 @@ function buildModuleStats(overview: ReportsOverview | null): ModuleStat[] {
       },
     },
     {
-      name: 'Etat Civil',
+      name: 'État civil',
       amount: etatCivil,
       icon: 'ri-file-text-line',
       couleur: 'bg-amber-500',
       stats: {
         actesDelivres: overview?.etatCivilStats?.demandesDelivrees || 0,
-        principalesDemandes: ['Naissance', 'Mariage', 'Deces', 'Certificat'],
+        principalesDemandes: ['Naissance', 'Mariage', 'Décès', 'Certificat'],
         indicateur: `Demandes en attente : ${overview?.etatCivilStats?.demandesEnAttente || 0}`,
       },
     },

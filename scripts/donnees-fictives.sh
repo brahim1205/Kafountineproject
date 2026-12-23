@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Données fictives de démonstration pour le tableau de bord du régisseur.
+# Données fictives de démonstration pour tous les tableaux de bord.
 #   bash scripts/donnees-fictives.sh apercu    comptages, puis essai complet annulé (ROLLBACK) : rien n'est modifié
 #   bash scripts/donnees-fictives.sh inserer   sauvegarde, puis retire et recrée les données fictives (dates du jour)
 #   bash scripts/donnees-fictives.sh retirer   sauvegarde, puis retire toutes les données fictives
@@ -37,9 +37,23 @@ SELECT 'Recettes du jour (toutes)', count(*) || ' tickets, ' || COALESCE(sum("mo
 SELECT 'Caisses à valider', count(*) FROM "CashClosure" WHERE "statut" = 'CLOTUREE';
 SELECT 'Motos (dont en retard)', count(*) || ' (' || count(*) FILTER (WHERE "enRetard" OR "prochainPaiement" < now()) || ')'
   FROM "MotoRegistration";
-SELECT 'Lignes fictives', (SELECT count(*) FROM "User" WHERE "id" LIKE 'fictif-%') + (SELECT count(*) FROM "Contribuable" WHERE "id" LIKE 'fictif-%')
-  + (SELECT count(*) FROM "Transaction" WHERE "id" LIKE 'fictif-%') + (SELECT count(*) FROM "CashClosure" WHERE "id" LIKE 'fictif-%')
-  + (SELECT count(*) FROM "MotoRegistration" WHERE "id" LIKE 'fictif-%') + (SELECT count(*) FROM "MotoPayment" WHERE "id" LIKE 'fictif-%');
+SELECT 'État civil (en attente)', count(*) || ' (' || count(*) FILTER (WHERE "statut" = 'EN_ATTENTE') || ')' FROM "EtatCivilRequest";
+SELECT 'Urbanisme (en attente)', count(*) || ' (' || count(*) FILTER (WHERE "statut" = 'EN_ATTENTE') || ')' FROM "UrbanismeCase";
+SELECT 'Commissions (à valider)', count(*) || ' (' || count(*) FILTER (WHERE "statut" = 'ENREGISTREE') || ')' FROM "FishCommission";
+SELECT 'Expéditions', count(*) FROM "ShippingExpedition";
+SELECT 'Loyers du marché (impayés)', count(*) || ' (' || count(*) FILTER (WHERE "statut" <> 'PAYE') || ')' FROM "MarketPayment";
+SELECT 'Demandes budgétaires (en attente)', count(*) || ' (' || count(*) FILTER (WHERE "statut" = 'EN_ATTENTE') || ')' FROM "BudgetRequest";
+SELECT 'Lignes fictives', sum(n) FROM (
+  SELECT count(*) AS n FROM "User" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "Contribuable" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "Transaction" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "CashClosure" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "MotoRegistration" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "MotoPayment" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "EtatCivilRequest" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "UrbanismeCase" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "Fisherman" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "FishingBoat" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "FishCommission" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "RefrigeratedTruck" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "ShippingExpedition" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "MarketPlace" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "MarketPayment" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "BudgetLine" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "BudgetRequest" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "AuditLog" WHERE "id" LIKE 'fictif-%'
+  UNION ALL SELECT count(*) FROM "Incident" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "AppNotification" WHERE "id" LIKE 'fictif-%') t;
 SQL
 comptages() { printf '%s\n' "$COMPTAGES_SQL" | psql_run -At -F ' : '; }
 

@@ -89,6 +89,33 @@ SELECT 'fictif-tx-' || num, 'TK-' || extract(year FROM jour)::int || '-' || lpad
        d, extract(year FROM jour)::int, d, d  -- la caisse date les tickets par « createdAt » : même heure que le ticket
 FROM tickets;
 
+-- ─── Tickets des vrais comptes agent : leur tableau de bord ne montre que les tickets du compte connecté ───
+-- Identifiants « fictif-txagent-… » (retirés avec le reste), numéros « TA-… » hors des séries réelles ; 30 derniers jours.
+WITH services AS (
+  SELECT row_number() OVER (ORDER BY t."nom") - 1 AS k, count(*) OVER () AS n, t."categoryId" AS categorie, t."nom", t."tarif"
+  FROM "MunicipalTariffItem" t
+  WHERE t."isActive" AND t."nom" IN ('Etals - Petit etalage', 'Etals - Grand etalage', 'Etals - Marchand ambulant', 'Commerces sedentaires - Boutique',
+                                     'Ateliers artisanaux - Couture', 'Abattoirs - Petit ruminant', 'Taxe ordures menageres - Boutique simple',
+                                     'Transport sable - Camion 8 m3')
+),
+agents AS (SELECT "id" AS agent FROM "User" WHERE "role" = 'AGENT' AND "isActive" AND "id" NOT LIKE 'fictif-%'),
+lignes AS (
+  SELECT j.jour, j.age, a.agent, r.i AS rang, pg_temp.fictif_h('ta-' || j.jour || '-' || a.agent || '-' || r.i) AS h
+  FROM fictif_jours j CROSS JOIN agents a CROSS JOIN generate_series(1, 7) AS r(i)
+  WHERE j.age <= 30 AND r.i <= CASE WHEN j.dow = 7 THEN 1 WHEN j.age = 0 THEN 5 ELSE 3 + pg_temp.fictif_h('ta-' || j.jour || a.agent) % 5 END
+),
+tickets AS (
+  SELECT l.*, s.categorie, s."nom" AS service, s."tarif", CASE WHEN s."tarif" >= 1000 THEN 1 + l.h % 3 ELSE 5 + l.h % 20 END AS quantite,
+         row_number() OVER (ORDER BY l.jour, l.agent, l.rang) AS num, pg_temp.fictif_heure(l.jour, l.h) AS d
+  FROM lignes l JOIN services s ON s.k = l.h % s.n
+)
+INSERT INTO "Transaction" ("id", "numero", "contribuableId", "agentId", "categorie", "service", "quantite", "tarifUnitaire",
+                           "montant", "modePaiement", "statut", "date", "year", "createdAt", "updatedAt")
+SELECT 'fictif-txagent-' || num, 'TA-' || extract(year FROM jour)::int || '-' || lpad(num::text, 5, '0'), 'fictif-contrib-' || (1 + (h / 7) % 40),
+       agent, categorie, service, quantite, "tarif", "tarif" * quantite, CASE WHEN h % 4 = 0 THEN 'MOBILE_MONEY' ELSE 'ESPECE' END,
+       CASE WHEN h % 67 = 0 AND age > 0 THEN 'ANNULE' ELSE 'PAYE' END, d, extract(year FROM jour)::int, d, d
+FROM tickets;
+
 -- ─── État civil : demandes des jours ouvrés (et d'aujourd'hui) ───────────────────────────────────
 -- Récentes : près de la moitié en attente ; 4 % rejetées ; les autres délivrées (et encaissées).
 WITH actes AS (
@@ -335,7 +362,9 @@ SELECT 'fictif-cloture-' || c."agentId" || '-' || c.jour, c.jour, c."agentId", c
        CASE WHEN c.validee THEN COALESCE((SELECT "prenom" || ' ' || "nom" FROM "User" WHERE "role" = 'REGISSEUR' AND "isActive" AND "id" NOT LIKE 'fictif-%'
                                           ORDER BY "createdAt" LIMIT 1), 'Régisseur') END, CASE WHEN c.validee THEN c.jour + interval '1 day 9 hours' END,
        c.jour + time '18:00', c.jour + time '18:00'
-FROM clotures c JOIN "User" u ON u."id" = c."agentId";
+FROM clotures c JOIN "User" u ON u."id" = c."agentId"
+-- Un vrai compte agent qui a déjà clôturé ce jour-là garde sa vraie clôture.
+ON CONFLICT ("jour", "agentId") DO NOTHING;
 
 -- ─── Budget : lignes de l'année et demandes (en attente, approuvées, rejetée) ───────────────────
 -- Une ligne au même code qu'une vraie ligne de l'année est laissée de côté (la vraie reste intacte).

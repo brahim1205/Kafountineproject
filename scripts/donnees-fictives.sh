@@ -26,12 +26,12 @@ fi
 psql_run() { eval "$PSQL" '"$@"'; }
 
 read -r -d '' COMPTAGES_SQL <<'SQL' || true
-SELECT 'Comptes ' || role || CASE WHEN "id" LIKE 'fictif-%' THEN ' (fictifs)' ELSE '' END, count(*)
-  FROM "User" GROUP BY role, "id" LIKE 'fictif-%' ORDER BY 1;
-SELECT 'Recettes du mois' || CASE WHEN "id" LIKE 'fictif-%' THEN ' (fictives)' ELSE ' (réelles)' END,
+SELECT 'Comptes ' || role || CASE WHEN "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' THEN ' (fictifs)' ELSE '' END, count(*)
+  FROM "User" GROUP BY role, "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' ORDER BY 1;
+SELECT 'Recettes du mois' || CASE WHEN "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' THEN ' (fictives)' ELSE ' (réelles)' END,
        count(*) || ' tickets, ' || COALESCE(sum("montant"), 0)::bigint || ' FCFA'
   FROM "Transaction" WHERE "statut" = 'PAYE' AND "date" >= date_trunc('month', current_date)
-  GROUP BY "id" LIKE 'fictif-%' ORDER BY 1;
+  GROUP BY "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' ORDER BY 1;
 SELECT 'Recettes du jour (toutes)', count(*) || ' tickets, ' || COALESCE(sum("montant"), 0)::bigint || ' FCFA'
   FROM "Transaction" WHERE "statut" = 'PAYE' AND "date" >= current_date;
 SELECT 'Caisses à valider', count(*) FROM "CashClosure" WHERE "statut" = 'CLOTUREE';
@@ -44,16 +44,16 @@ SELECT 'Expéditions', count(*) FROM "ShippingExpedition";
 SELECT 'Loyers du marché (impayés)', count(*) || ' (' || count(*) FILTER (WHERE "statut" <> 'PAYE') || ')' FROM "MarketPayment";
 SELECT 'Demandes budgétaires (en attente)', count(*) || ' (' || count(*) FILTER (WHERE "statut" = 'EN_ATTENTE') || ')' FROM "BudgetRequest";
 SELECT 'Lignes fictives', sum(n) FROM (
-  SELECT count(*) AS n FROM "User" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "Contribuable" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "Transaction" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "CashClosure" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "MotoRegistration" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "MotoPayment" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "EtatCivilRequest" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "UrbanismeCase" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "Fisherman" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "FishingBoat" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "FishCommission" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "RefrigeratedTruck" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "ShippingExpedition" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "MarketPlace" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "MarketPayment" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "BudgetLine" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "BudgetRequest" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "AuditLog" WHERE "id" LIKE 'fictif-%'
-  UNION ALL SELECT count(*) FROM "Incident" WHERE "id" LIKE 'fictif-%' UNION ALL SELECT count(*) FROM "AppNotification" WHERE "id" LIKE 'fictif-%') t;
+  SELECT count(*) AS n FROM "User" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "Contribuable" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "Transaction" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "CashClosure" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "MotoRegistration" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "MotoPayment" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "EtatCivilRequest" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "UrbanismeCase" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "Fisherman" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "FishingBoat" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "FishCommission" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "RefrigeratedTruck" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "ShippingExpedition" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "MarketPlace" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "MarketPayment" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "BudgetLine" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "BudgetRequest" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "AuditLog" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)'
+  UNION ALL SELECT count(*) FROM "Incident" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' UNION ALL SELECT count(*) FROM "AppNotification" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)') t;
 SQL
 comptages() { printf '%s\n' "$COMPTAGES_SQL" | psql_run -At -F ' : '; }
 

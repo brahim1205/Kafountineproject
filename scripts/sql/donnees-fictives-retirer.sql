@@ -3,24 +3,24 @@
 -- Aucune donnée réelle n'a un tel identifiant (les vrais identifiants sont des UUID ou des codes métier).
 -- Lancé dans la transaction ouverte par scripts/donnees-fictives.sh.
 
-DELETE FROM "AppNotification"    WHERE "id" LIKE 'fictif-%';
-DELETE FROM "AuditLog"           WHERE "id" LIKE 'fictif-%';
-DELETE FROM "Incident"           WHERE "id" LIKE 'fictif-%';
-DELETE FROM "BudgetRequest"      WHERE "id" LIKE 'fictif-%';
-DELETE FROM "BudgetLine"         WHERE "id" LIKE 'fictif-%';
-DELETE FROM "ShippingExpedition" WHERE "id" LIKE 'fictif-%' OR "camionId" LIKE 'fictif-%' OR "transactionId" LIKE 'fictif-%';
-DELETE FROM "RefrigeratedTruck"  WHERE "id" LIKE 'fictif-%';
-DELETE FROM "FishCommission"     WHERE "id" LIKE 'fictif-%' OR "pecheurId" LIKE 'fictif-%';
-DELETE FROM "FishingBoat"        WHERE "id" LIKE 'fictif-%' OR "pecheurId" LIKE 'fictif-%';
-DELETE FROM "Fisherman"          WHERE "id" LIKE 'fictif-%';
-DELETE FROM "MarketPayment"      WHERE "id" LIKE 'fictif-%' OR "placeId" LIKE 'fictif-%' OR "agentId" LIKE 'fictif-%';
-DELETE FROM "MarketPlace"        WHERE "id" LIKE 'fictif-%';
-DELETE FROM "EtatCivilRequest"   WHERE "id" LIKE 'fictif-%' OR "contribuableId" LIKE 'fictif-%' OR "agentId" LIKE 'fictif-%' OR "encaissePar" LIKE 'fictif-%';
-DELETE FROM "UrbanismeCase"      WHERE "id" LIKE 'fictif-%' OR "contribuableId" LIKE 'fictif-%' OR "agentId" LIKE 'fictif-%' OR "encaissePar" LIKE 'fictif-%';
-DELETE FROM "MotoPayment"        WHERE "id" LIKE 'fictif-%' OR "motoId" LIKE 'fictif-%' OR "agentId" LIKE 'fictif-%';
-DELETE FROM "MotoHolderChange"   WHERE "motoId" LIKE 'fictif-%';
-DELETE FROM "MotoRegistration"   WHERE "id" LIKE 'fictif-%' OR "proprietaireId" LIKE 'fictif-%' OR "conducteurId" LIKE 'fictif-%';
-DELETE FROM "CashClosure"        WHERE "id" LIKE 'fictif-%' OR "agentId" LIKE 'fictif-%';
-DELETE FROM "Transaction"        WHERE "id" LIKE 'fictif-%' OR "agentId" LIKE 'fictif-%' OR "contribuableId" LIKE 'fictif-%';
-DELETE FROM "Contribuable"       WHERE "id" LIKE 'fictif-%';
-DELETE FROM "User"               WHERE "id" LIKE 'fictif-%';
+DELETE FROM "AppNotification"    WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "AuditLog"           WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "Incident"           WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "BudgetRequest"      WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "BudgetLine"         WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "ShippingExpedition" WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "camionId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "transactionId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "RefrigeratedTruck"  WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "FishCommission"     WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "pecheurId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "FishingBoat"        WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "pecheurId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "Fisherman"          WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "MarketPayment"      WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "placeId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "agentId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "MarketPlace"        WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "EtatCivilRequest"   WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "contribuableId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "agentId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "encaissePar" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "UrbanismeCase"      WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "contribuableId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "agentId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "encaissePar" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "MotoPayment"        WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "motoId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "agentId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "MotoHolderChange"   WHERE "motoId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "MotoRegistration"   WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "proprietaireId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "conducteurId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "CashClosure"        WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "agentId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "Transaction"        WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "agentId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)' OR "contribuableId" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "Contribuable"       WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';
+DELETE FROM "User"               WHERE "id" ~ '^(fictif-|f1c71f00-0000-4000-8000-)';

@@ -1,5 +1,5 @@
 -- Données FICTIVES de démonstration pour TOUS les tableaux de bord (vidéo, soutenance) : de début d'année à aujourd'hui.
--- Tout porte un identifiant « fictif-… » (jamais affiché) : donnees-fictives-retirer.sql les retire toutes, et
+-- Tout porte d'abord un identifiant « fictif-… », converti à la fin en UUID au préfixe fixe (jamais affiché) : donnees-fictives-retirer.sql les retire toutes, et
 -- uniquement elles. Les numéros affichés (TK-, DA-, DU-, CM-, EX-, TQ-, RL-, RM-) n'emploient aucun préfixe des
 -- séries réelles (TX-, EC-, URB-, CF-, EXP-, MAR-, MOTO-) : les compteurs des vrais numéros n'en tiennent pas compte.
 -- Lancé dans la transaction ouverte par scripts/donnees-fictives.sh, juste après donnees-fictives-retirer.sql.
@@ -436,3 +436,32 @@ JOIN (VALUES (1, 'ADMIN,SUPER_ADMIN,REGISSEUR', 'alerte', 'Motos en retard', 'Pl
              (8, 'AGENT', 'info', 'Caisse à clôturer', 'Pensez à clôturer votre caisse ce soir.', 3, false))
      AS n(k, roles, type, titre, message, heures, lu) ON u."role"::text = ANY (string_to_array(n.roles, ','))
 WHERE u."isActive" AND u."id" NOT LIKE 'fictif-%';
+
+-- ─── Identifiants au format UUID ───────────────────────────────────────────────────────────────
+-- Le serveur n'accepte qu'un UUID comme identifiant de fiche (payer une moto, valider un dossier, une caisse…).
+-- Chaque « fictif-… » devient un UUID valide au préfixe fixe « f1c71f00-0000-4000-8000- », que donnees-fictives-retirer.sql
+-- reconnaît (un UUID aléatoire réel n'a aucune chance de l'avoir). Les clés étrangères suivent (ON UPDATE CASCADE).
+CREATE OR REPLACE FUNCTION pg_temp.fictif_uuid(ancien text) RETURNS text LANGUAGE sql IMMUTABLE AS
+  $$ SELECT 'f1c71f00-0000-4000-8000-' || substr(md5(ancien), 1, 12) $$;
+UPDATE "EtatCivilRequest" SET "encaissePar" = pg_temp.fictif_uuid("encaissePar") WHERE "encaissePar" LIKE 'fictif-%';
+UPDATE "UrbanismeCase"    SET "encaissePar" = pg_temp.fictif_uuid("encaissePar") WHERE "encaissePar" LIKE 'fictif-%';
+UPDATE "User"         SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "Contribuable" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "Transaction" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "CashClosure" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "EtatCivilRequest" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "UrbanismeCase" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "Fisherman" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "FishingBoat" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "FishCommission" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "RefrigeratedTruck" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "ShippingExpedition" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "MarketPlace" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "MarketPayment" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "MotoRegistration" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "MotoPayment" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "BudgetLine" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "BudgetRequest" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "AuditLog" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "Incident" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';
+UPDATE "AppNotification" SET "id" = pg_temp.fictif_uuid("id") WHERE "id" LIKE 'fictif-%';

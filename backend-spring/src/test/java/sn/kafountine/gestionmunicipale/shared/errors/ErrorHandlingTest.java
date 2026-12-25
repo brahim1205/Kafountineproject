@@ -35,4 +35,10 @@ class ErrorHandlingTest {
   void uneErreurMetierGardeSonCodeEtSonMessage() {
     attendu(409, "Cette caisse est déjà clôturée.", handling.app(AppException.conflict("Cette caisse est déjà clôturée."), request));
   }
+
+  @Test
+  void unClientPartiNEstPasUnIncident() {
+    handling.clientParti();
+    verifyNoInteractions(incidents);
+  }
 }

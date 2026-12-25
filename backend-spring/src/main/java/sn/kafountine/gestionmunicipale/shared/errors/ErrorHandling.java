@@ -18,6 +18,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import sn.kafountine.gestionmunicipale.shared.config.Env;
@@ -95,6 +96,15 @@ public class ErrorHandling {
   @ExceptionHandler(EmptyResultDataAccessException.class)
   public ResponseEntity<Map<String, Object>> missing(HttpServletRequest request) {
     return app(AppException.notFound("Ressource introuvable"), request);
+  }
+
+  /**
+   * Client parti en cours de réponse (onglet fermé, page quittée, flux des notifications coupé par le navigateur) :
+   * la connexion n'existe plus, il n'y a rien à répondre et ce n'est pas un incident.
+   */
+  @ExceptionHandler(AsyncRequestNotUsableException.class)
+  public void clientParti() {
+    // rien à faire : la réponse ne peut plus partir
   }
 
   @ExceptionHandler(Exception.class)

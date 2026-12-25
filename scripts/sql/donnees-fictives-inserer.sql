@@ -289,15 +289,15 @@ SELECT 'fictif-loyer-' || place || '-' || rang, place, "tarif", NULL,
        CASE WHEN h % 4 = 0 THEN 'MOBILE_MONEY' ELSE 'ESPECE' END
 FROM numerotes;
 
--- ─── Motos : 24 motos, adhésion puis cotisation mensuelle due le 10 ; une sur quatre en retard ───
+-- ─── Motos : 40 motos, adhésion puis cotisation mensuelle due le 10 ; une sur deux en retard (1 à 4 mois) ───
 CREATE TEMP TABLE fictif_motos ON COMMIT DROP AS
 WITH base AS (
   SELECT i, pg_temp.fictif_h('moto-' || i) AS h,
-         LEAST(LEAST(date_trunc('year', current_date)::date, current_date - 60) + i * 9, current_date - 45) AS inscription,
+         LEAST(LEAST(date_trunc('year', current_date)::date, current_date - 60) + (i * 7) % 200, current_date - 150) AS inscription,
          (date_trunc('month', current_date) + CASE WHEN extract(day FROM current_date) > 10 THEN interval '1 month' ELSE interval '0' END
           + interval '9 days')::date AS echeance_a_jour,
-         CASE WHEN i % 4 = 1 THEN 1 + i % 3 ELSE 0 END AS retard
-  FROM generate_series(1, 24) AS i
+         CASE WHEN i % 2 = 1 THEN 1 + (i / 2) % 4 ELSE 0 END AS retard
+  FROM generate_series(1, 40) AS i
 )
 SELECT b.*, GREATEST((b.echeance_a_jour - b.retard * interval '1 month')::date, (date_trunc('month', b.inscription) + interval '1 month 9 days')::date) AS prochain
 FROM base b;
